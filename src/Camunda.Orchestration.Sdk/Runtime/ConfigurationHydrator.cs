@@ -299,6 +299,17 @@ public static class ConfigurationHydrator
         var eventualPollDefaultMs = ParseSchemaInt(ConfigKeys.EventualPollDefaultMs);
         var jobCommandLeaseMarginMs = ParseSchemaInt(ConfigKeys.JobCommandRetryLeaseMarginMs);
 
+        if (jobCommandLeaseMarginMs < 0)
+        {
+            errors.Add(new ConfigErrorDetail
+            {
+                Code = ConfigErrorCode.InvalidInteger,
+                Key = ConfigKeys.JobCommandRetryLeaseMarginMs,
+                Message = $"Invalid value '{jobCommandLeaseMarginMs}'. Expected an integer >= 0.",
+            });
+            jobCommandLeaseMarginMs = 0;
+        }
+
         // Job-command retry of unfenced failJob/throwError after an unknown outcome (#584).
         var unfencedRaw = rawMap.GetValueOrDefault(ConfigKeys.JobCommandRetryUnfenced,
             ConfigSchema.StringDefault(ConfigKeys.JobCommandRetryUnfenced))!.Trim().ToLowerInvariant();

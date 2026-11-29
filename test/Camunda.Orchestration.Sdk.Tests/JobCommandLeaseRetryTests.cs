@@ -382,6 +382,38 @@ public class JobCommandLeaseRetryTests
     }
 
     [Fact]
+    public void Negative_lease_margin_in_config_is_rejected()
+    {
+        Assert.Throws<CamundaConfigurationException>(() => new CamundaClient(new CamundaOptions
+        {
+            Config = Config(c => c["CAMUNDA_JOB_COMMAND_RETRY_LEASE_MARGIN_MS"] = "-60000"),
+        }));
+    }
+
+    [Fact]
+    public void Negative_lease_margin_in_typed_options_is_rejected()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new JobCommandRetryConfig { LeaseMarginMs = -1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new JobCommandRetryOptions { LeaseMarginMs = -1 });
+        Assert.Equal(0, new JobCommandRetryOptions { LeaseMarginMs = 0 }.LeaseMarginMs);
+    }
+
+    [Theory]
+    [MemberData(nameof(AllCommands))]
+    public async Task Permanent_rejection_of_a_direct_command_is_logged_once_at_warning(string command)
+    {
+        var handler = new StubHandler(_ => Status(400));
+        var logs = new LogCapture();
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler, LoggerFactory = logs });
+
+        await Assert.ThrowsAnyAsync<Exception>(() => Invoke(client, command, leased: false));
+
+        Assert.Equal(1, handler.Count($"/v2/jobs/1/{command}"));
+        var warning = Assert.Single(logs.Entries, e => e.Level == LogLevel.Warning);
+        Assert.Contains("failed after 1 attempt(s)", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Worker_option_beats_client_value_per_property()
     {
         var client = new JobCommandRetryConfig { UnfencedFailAndError = UnfencedJobCommandRetry.WithinLease, LeaseMarginMs = 500 };

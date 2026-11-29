@@ -35,7 +35,14 @@ public sealed class JobCommandRetryConfig
     public UnfencedJobCommandRetry UnfencedFailAndError { get; init; } = UnfencedJobCommandRetry.Off;
 
     /// <summary>Safety margin (ms) before the job deadline at which <see cref="UnfencedJobCommandRetry.WithinLease"/> retries stop. Default 2000.</summary>
-    public int LeaseMarginMs { get; init; } = ConfigSchema.IntDefault(ConfigKeys.JobCommandRetryLeaseMarginMs);
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public int LeaseMarginMs
+    {
+        get => _leaseMarginMs;
+        init => _leaseMarginMs = JobCommandRetrySettings.ValidateLeaseMargin(value);
+    }
+
+    private readonly int _leaseMarginMs = ConfigSchema.IntDefault(ConfigKeys.JobCommandRetryLeaseMarginMs);
 }
 
 /// <summary>
@@ -48,7 +55,14 @@ public sealed class JobCommandRetryOptions
     public UnfencedJobCommandRetry? UnfencedFailAndError { get; init; }
 
     /// <summary>Overrides <see cref="JobCommandRetryConfig.LeaseMarginMs"/> for this worker.</summary>
-    public int? LeaseMarginMs { get; init; }
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public int? LeaseMarginMs
+    {
+        get => _leaseMarginMs;
+        init => _leaseMarginMs = value is { } v ? JobCommandRetrySettings.ValidateLeaseMargin(v) : null;
+    }
+
+    private readonly int? _leaseMarginMs;
 }
 
 /// <summary>Effective job-command retry settings, after precedence is applied.</summary>
@@ -56,7 +70,16 @@ internal readonly record struct JobCommandRetrySettings(UnfencedJobCommandRetry 
 {
     public static JobCommandRetrySettings Resolve(JobCommandRetryOptions? worker, JobCommandRetryConfig client) =>
         new(worker?.UnfencedFailAndError ?? client.UnfencedFailAndError,
-            worker?.LeaseMarginMs ?? client.LeaseMarginMs);
+            ValidateLeaseMargin(worker?.LeaseMarginMs ?? client.LeaseMarginMs));
+
+    /// <summary>
+    /// A negative margin would move the within-lease cutoff past the job deadline, letting an
+    /// unfenced retry hit another worker's re-activation, so it is rejected.
+    /// </summary>
+    public static int ValidateLeaseMargin(int value) => value >= 0
+        ? value
+        : throw new ArgumentOutOfRangeException(nameof(JobCommandRetryConfig.LeaseMarginMs), value,
+            "LeaseMarginMs must be zero or greater.");
 }
 
 /// <summary>

@@ -228,6 +228,14 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 attempt.JobKey, command, attempts);
             throw;
         }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpSdkException or HttpRequestException)
+        {
+            // A permanent rejection (e.g. 400): SendVoidAsync logs job-command failures only at
+            // Debug, so report it here once (#584).
+            _logger.LogWarning(ex, "job {JobKey}: {Command} failed after {Attempts} attempt(s)",
+                attempt.JobKey, command, attempts);
+            throw;
+        }
     }
 
     private static bool IsStatus(Exception ex, int status) => ex switch
