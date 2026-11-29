@@ -91,7 +91,7 @@
 
 
 <h1 id="Camunda_Orchestration_Sdk_CamundaClient_CompleteJobAsync_" data-uid="Camunda.Orchestration.Sdk.CamundaClient.CompleteJobAsync*" class="text-break">
-Method CompleteJobAsync  <a class="header-action link-secondary" title="View source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/CamundaClient.Generated.cs/#L1211"><i class="bi bi-code-slash"></i></a>
+Method CompleteJobAsync  <a class="header-action link-secondary" title="View source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/CamundaClient.Workers.cs/#L70"><i class="bi bi-code-slash"></i></a>
 </h1>
 
 <div class="facts text-secondary">
@@ -106,6 +106,49 @@ Method CompleteJobAsync  <a class="header-action link-secondary" title="View sou
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+<a id="Camunda_Orchestration_Sdk_CamundaClient_CompleteJobAsync_" data-uid="Camunda.Orchestration.Sdk.CamundaClient.CompleteJobAsync*"></a>
+
+<h3 id="Camunda_Orchestration_Sdk_CamundaClient_CompleteJobAsync_Camunda_Orchestration_Sdk_ActivatedJob_Camunda_Orchestration_Sdk_JobCompletionRequest_System_Threading_CancellationToken_" data-uid="Camunda.Orchestration.Sdk.CamundaClient.CompleteJobAsync(Camunda.Orchestration.Sdk.ActivatedJob,Camunda.Orchestration.Sdk.JobCompletionRequest,System.Threading.CancellationToken)">
+  CompleteJobAsync(ActivatedJob, JobCompletionRequest?, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/CamundaClient.Workers.cs/#L70"><i class="bi bi-code-slash"></i></a>
+</h3>
+
+<div class="markdown level1 summary"><p>Complete an activated job. When the job was activated with a lease, its
+<a class="xref" href="Camunda.Orchestration.Sdk.ActivatedJob.JobLeaseToken.html#Camunda_Orchestration_Sdk_ActivatedJob_JobLeaseToken">JobLeaseToken</a> is sent with the command (a leased job rejects a
+command without it), and the job's deadline governs the job-command retry rule.</p>
+</div>
+<div class="markdown level1 conceptual"></div>
+
+<div class="codewrapper">
+  <pre><code class="lang-csharp hljs">public Task CompleteJobAsync(ActivatedJob job, JobCompletionRequest? body = null, CancellationToken ct = default)</code></pre>
+</div>
+
+<h4 class="section">Parameters</h4>
+<dl class="parameters">
+  <dt><code>job</code> <a class="xref" href="Camunda.Orchestration.Sdk.ActivatedJob.html">ActivatedJob</a></dt>
+  <dd></dd>
+  <dt><code>body</code> <a class="xref" href="Camunda.Orchestration.Sdk.JobCompletionRequest.html">JobCompletionRequest</a></dt>
+  <dd></dd>
+  <dt><code>ct</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+  <dd></dd>
+</dl>
+
+<h4 class="section">Returns</h4>
+<dl class="parameters">
+  <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task">Task</a></dt>
+  <dd></dd>
+</dl>
 
 
 
@@ -184,7 +227,7 @@ Complete a job with the given payload, which allows completing the associated se
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/CamundaClient.Generated.cs/#L1211" class="edit-link">Edit this page</a>
+          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/CamundaClient.Workers.cs/#L70" class="edit-link">Edit this page</a>
         </div>
 
 

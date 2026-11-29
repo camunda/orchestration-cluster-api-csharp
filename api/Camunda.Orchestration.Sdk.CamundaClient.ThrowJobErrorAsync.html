@@ -91,7 +91,7 @@
 
 
 <h1 id="Camunda_Orchestration_Sdk_CamundaClient_ThrowJobErrorAsync_" data-uid="Camunda.Orchestration.Sdk.CamundaClient.ThrowJobErrorAsync*" class="text-break">
-Method ThrowJobErrorAsync  <a class="header-action link-secondary" title="View source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/CamundaClient.Generated.cs/#L11143"><i class="bi bi-code-slash"></i></a>
+Method ThrowJobErrorAsync  <a class="header-action link-secondary" title="View source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/CamundaClient.Workers.cs/#L113"><i class="bi bi-code-slash"></i></a>
 </h1>
 
 <div class="facts text-secondary">
@@ -106,6 +106,49 @@ Method ThrowJobErrorAsync  <a class="header-action link-secondary" title="View s
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+<a id="Camunda_Orchestration_Sdk_CamundaClient_ThrowJobErrorAsync_" data-uid="Camunda.Orchestration.Sdk.CamundaClient.ThrowJobErrorAsync*"></a>
+
+<h3 id="Camunda_Orchestration_Sdk_CamundaClient_ThrowJobErrorAsync_Camunda_Orchestration_Sdk_ActivatedJob_Camunda_Orchestration_Sdk_JobErrorRequest_System_Threading_CancellationToken_" data-uid="Camunda.Orchestration.Sdk.CamundaClient.ThrowJobErrorAsync(Camunda.Orchestration.Sdk.ActivatedJob,Camunda.Orchestration.Sdk.JobErrorRequest,System.Threading.CancellationToken)">
+  ThrowJobErrorAsync(ActivatedJob, JobErrorRequest, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/CamundaClient.Workers.cs/#L113"><i class="bi bi-code-slash"></i></a>
+</h3>
+
+<div class="markdown level1 summary"><p>Throw a BPMN error for an activated job. When the job was activated with a lease, its
+<a class="xref" href="Camunda.Orchestration.Sdk.ActivatedJob.JobLeaseToken.html#Camunda_Orchestration_Sdk_ActivatedJob_JobLeaseToken">JobLeaseToken</a> is sent with the command, and the job's deadline
+bounds <a class="xref" href="Camunda.Orchestration.Sdk.UnfencedJobCommandRetry.html#Camunda_Orchestration_Sdk_UnfencedJobCommandRetry_WithinLease">WithinLease</a> retries.</p>
+</div>
+<div class="markdown level1 conceptual"></div>
+
+<div class="codewrapper">
+  <pre><code class="lang-csharp hljs">public Task ThrowJobErrorAsync(ActivatedJob job, JobErrorRequest body, CancellationToken ct = default)</code></pre>
+</div>
+
+<h4 class="section">Parameters</h4>
+<dl class="parameters">
+  <dt><code>job</code> <a class="xref" href="Camunda.Orchestration.Sdk.ActivatedJob.html">ActivatedJob</a></dt>
+  <dd></dd>
+  <dt><code>body</code> <a class="xref" href="Camunda.Orchestration.Sdk.JobErrorRequest.html">JobErrorRequest</a></dt>
+  <dd></dd>
+  <dt><code>ct</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+  <dd></dd>
+</dl>
+
+<h4 class="section">Returns</h4>
+<dl class="parameters">
+  <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task">Task</a></dt>
+  <dd></dd>
+</dl>
 
 
 
@@ -192,7 +235,7 @@ Reports a business error (i.e. non-technical) that occurs while processing a job
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/CamundaClient.Generated.cs/#L11143" class="edit-link">Edit this page</a>
+          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/CamundaClient.Workers.cs/#L113" class="edit-link">Edit this page</a>
         </div>
 
 

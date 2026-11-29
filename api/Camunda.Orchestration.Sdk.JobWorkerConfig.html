@@ -166,6 +166,15 @@ Class JobWorkerConfig  <a class="header-action link-secondary" title="View sourc
 </dd>
   </dl>
   <dl class="jumplist">
+    <dt><a class="xref" href="Camunda.Orchestration.Sdk.JobWorkerConfig.JobCommandRetry.html#Camunda_Orchestration_Sdk_JobWorkerConfig_JobCommandRetry">JobCommandRetry</a></dt>
+    <dd><p>Per-worker override of the job-command retry rule for <code>failJob</code>/<code>throwError</code>
+sent without a lease token after an unknown outcome. Each property that is set overrides
+the client value (<code>CamundaConfig.JobCommandRetry</code>, from explicit config, then
+<code>CAMUNDA_JOB_COMMAND_RETRY_UNFENCED</code> / <code>CAMUNDA_JOB_COMMAND_RETRY_LEASE_MARGIN_MS</code>,
+then the default <a class="xref" href="Camunda.Orchestration.Sdk.UnfencedJobCommandRetry.html#Camunda_Orchestration_Sdk_UnfencedJobCommandRetry_Off">Off</a> / 2000 ms).</p>
+</dd>
+  </dl>
+  <dl class="jumplist">
     <dt><a class="xref" href="Camunda.Orchestration.Sdk.JobWorkerConfig.JobTimeoutMs.html#Camunda_Orchestration_Sdk_JobWorkerConfig_JobTimeoutMs">JobTimeoutMs</a></dt>
     <dd><p>How long (in ms) the job is reserved for this worker before the broker
 makes it available to other workers.

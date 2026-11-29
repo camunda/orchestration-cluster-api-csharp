@@ -14227,6 +14227,15 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CamundaClient.ChangeClusterModeAsync
   fullName: Camunda.Orchestration.Sdk.CamundaClient.ChangeClusterModeAsync
   nameWithType: CamundaClient.ChangeClusterModeAsync
+- uid: Camunda.Orchestration.Sdk.CamundaClient.CompleteJobAsync(Camunda.Orchestration.Sdk.ActivatedJob,Camunda.Orchestration.Sdk.JobCompletionRequest,System.Threading.CancellationToken)
+  name: CompleteJobAsync(ActivatedJob, JobCompletionRequest?, CancellationToken)
+  href: api/Camunda.Orchestration.Sdk.CamundaClient.CompleteJobAsync.html#Camunda_Orchestration_Sdk_CamundaClient_CompleteJobAsync_Camunda_Orchestration_Sdk_ActivatedJob_Camunda_Orchestration_Sdk_JobCompletionRequest_System_Threading_CancellationToken_
+  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.CompleteJobAsync(Camunda.Orchestration.Sdk.ActivatedJob,Camunda.Orchestration.Sdk.JobCompletionRequest,System.Threading.CancellationToken)
+  name.vb: CompleteJobAsync(ActivatedJob, JobCompletionRequest, CancellationToken)
+  fullName: Camunda.Orchestration.Sdk.CamundaClient.CompleteJobAsync(Camunda.Orchestration.Sdk.ActivatedJob, Camunda.Orchestration.Sdk.JobCompletionRequest?, System.Threading.CancellationToken)
+  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.CompleteJobAsync(Camunda.Orchestration.Sdk.ActivatedJob, Camunda.Orchestration.Sdk.JobCompletionRequest, System.Threading.CancellationToken)
+  nameWithType: CamundaClient.CompleteJobAsync(ActivatedJob, JobCompletionRequest?, CancellationToken)
+  nameWithType.vb: CamundaClient.CompleteJobAsync(ActivatedJob, JobCompletionRequest, CancellationToken)
 - uid: Camunda.Orchestration.Sdk.CamundaClient.CompleteJobAsync(Camunda.Orchestration.Sdk.JobKey,Camunda.Orchestration.Sdk.JobCompletionRequest,System.Threading.CancellationToken)
   name: CompleteJobAsync(JobKey, JobCompletionRequest?, CancellationToken)
   href: api/Camunda.Orchestration.Sdk.CamundaClient.CompleteJobAsync.html#Camunda_Orchestration_Sdk_CamundaClient_CompleteJobAsync_Camunda_Orchestration_Sdk_JobKey_Camunda_Orchestration_Sdk_JobCompletionRequest_System_Threading_CancellationToken_
@@ -14899,6 +14908,15 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CamundaClient.EvaluateExpressionAsync
   fullName: Camunda.Orchestration.Sdk.CamundaClient.EvaluateExpressionAsync
   nameWithType: CamundaClient.EvaluateExpressionAsync
+- uid: Camunda.Orchestration.Sdk.CamundaClient.FailJobAsync(Camunda.Orchestration.Sdk.ActivatedJob,Camunda.Orchestration.Sdk.JobFailRequest,System.Threading.CancellationToken)
+  name: FailJobAsync(ActivatedJob, JobFailRequest?, CancellationToken)
+  href: api/Camunda.Orchestration.Sdk.CamundaClient.FailJobAsync.html#Camunda_Orchestration_Sdk_CamundaClient_FailJobAsync_Camunda_Orchestration_Sdk_ActivatedJob_Camunda_Orchestration_Sdk_JobFailRequest_System_Threading_CancellationToken_
+  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.FailJobAsync(Camunda.Orchestration.Sdk.ActivatedJob,Camunda.Orchestration.Sdk.JobFailRequest,System.Threading.CancellationToken)
+  name.vb: FailJobAsync(ActivatedJob, JobFailRequest, CancellationToken)
+  fullName: Camunda.Orchestration.Sdk.CamundaClient.FailJobAsync(Camunda.Orchestration.Sdk.ActivatedJob, Camunda.Orchestration.Sdk.JobFailRequest?, System.Threading.CancellationToken)
+  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.FailJobAsync(Camunda.Orchestration.Sdk.ActivatedJob, Camunda.Orchestration.Sdk.JobFailRequest, System.Threading.CancellationToken)
+  nameWithType: CamundaClient.FailJobAsync(ActivatedJob, JobFailRequest?, CancellationToken)
+  nameWithType.vb: CamundaClient.FailJobAsync(ActivatedJob, JobFailRequest, CancellationToken)
 - uid: Camunda.Orchestration.Sdk.CamundaClient.FailJobAsync(Camunda.Orchestration.Sdk.JobKey,Camunda.Orchestration.Sdk.JobFailRequest,System.Threading.CancellationToken)
   name: FailJobAsync(JobKey, JobFailRequest?, CancellationToken)
   href: api/Camunda.Orchestration.Sdk.CamundaClient.FailJobAsync.html#Camunda_Orchestration_Sdk_CamundaClient_FailJobAsync_Camunda_Orchestration_Sdk_JobKey_Camunda_Orchestration_Sdk_JobFailRequest_System_Threading_CancellationToken_
@@ -17185,6 +17203,12 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CamundaClient.TakeRuntimeBackupAsync
   fullName: Camunda.Orchestration.Sdk.CamundaClient.TakeRuntimeBackupAsync
   nameWithType: CamundaClient.TakeRuntimeBackupAsync
+- uid: Camunda.Orchestration.Sdk.CamundaClient.ThrowJobErrorAsync(Camunda.Orchestration.Sdk.ActivatedJob,Camunda.Orchestration.Sdk.JobErrorRequest,System.Threading.CancellationToken)
+  name: ThrowJobErrorAsync(ActivatedJob, JobErrorRequest, CancellationToken)
+  href: api/Camunda.Orchestration.Sdk.CamundaClient.ThrowJobErrorAsync.html#Camunda_Orchestration_Sdk_CamundaClient_ThrowJobErrorAsync_Camunda_Orchestration_Sdk_ActivatedJob_Camunda_Orchestration_Sdk_JobErrorRequest_System_Threading_CancellationToken_
+  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.ThrowJobErrorAsync(Camunda.Orchestration.Sdk.ActivatedJob,Camunda.Orchestration.Sdk.JobErrorRequest,System.Threading.CancellationToken)
+  fullName: Camunda.Orchestration.Sdk.CamundaClient.ThrowJobErrorAsync(Camunda.Orchestration.Sdk.ActivatedJob, Camunda.Orchestration.Sdk.JobErrorRequest, System.Threading.CancellationToken)
+  nameWithType: CamundaClient.ThrowJobErrorAsync(ActivatedJob, JobErrorRequest, CancellationToken)
 - uid: Camunda.Orchestration.Sdk.CamundaClient.ThrowJobErrorAsync(Camunda.Orchestration.Sdk.JobKey,Camunda.Orchestration.Sdk.JobErrorRequest,System.Threading.CancellationToken)
   name: ThrowJobErrorAsync(JobKey, JobErrorRequest, CancellationToken)
   href: api/Camunda.Orchestration.Sdk.CamundaClient.ThrowJobErrorAsync.html#Camunda_Orchestration_Sdk_CamundaClient_ThrowJobErrorAsync_Camunda_Orchestration_Sdk_JobKey_Camunda_Orchestration_Sdk_JobErrorRequest_System_Threading_CancellationToken_
@@ -17596,6 +17620,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CamundaConfig.HttpRetry
   fullName: Camunda.Orchestration.Sdk.CamundaConfig.HttpRetry
   nameWithType: CamundaConfig.HttpRetry
+- uid: Camunda.Orchestration.Sdk.CamundaConfig.JobCommandRetry
+  name: JobCommandRetry
+  href: api/Camunda.Orchestration.Sdk.CamundaConfig.JobCommandRetry.html#Camunda_Orchestration_Sdk_CamundaConfig_JobCommandRetry
+  commentId: P:Camunda.Orchestration.Sdk.CamundaConfig.JobCommandRetry
+  fullName: Camunda.Orchestration.Sdk.CamundaConfig.JobCommandRetry
+  nameWithType: CamundaConfig.JobCommandRetry
+- uid: Camunda.Orchestration.Sdk.CamundaConfig.JobCommandRetry*
+  name: JobCommandRetry
+  href: api/Camunda.Orchestration.Sdk.CamundaConfig.JobCommandRetry.html
+  commentId: Overload:Camunda.Orchestration.Sdk.CamundaConfig.JobCommandRetry
+  fullName: Camunda.Orchestration.Sdk.CamundaConfig.JobCommandRetry
+  nameWithType: CamundaConfig.JobCommandRetry
 - uid: Camunda.Orchestration.Sdk.CamundaConfig.LogLevel
   name: LogLevel
   href: api/Camunda.Orchestration.Sdk.CamundaConfig.LogLevel.html#Camunda_Orchestration_Sdk_CamundaConfig_LogLevel
@@ -34474,6 +34510,66 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.JobChangeset.Timeout
   fullName: Camunda.Orchestration.Sdk.JobChangeset.Timeout
   nameWithType: JobChangeset.Timeout
+- uid: Camunda.Orchestration.Sdk.JobCommandRetryConfig
+  name: JobCommandRetryConfig
+  href: api/Camunda.Orchestration.Sdk.JobCommandRetryConfig.html
+  commentId: T:Camunda.Orchestration.Sdk.JobCommandRetryConfig
+  fullName: Camunda.Orchestration.Sdk.JobCommandRetryConfig
+  nameWithType: JobCommandRetryConfig
+- uid: Camunda.Orchestration.Sdk.JobCommandRetryConfig.LeaseMarginMs
+  name: LeaseMarginMs
+  href: api/Camunda.Orchestration.Sdk.JobCommandRetryConfig.LeaseMarginMs.html#Camunda_Orchestration_Sdk_JobCommandRetryConfig_LeaseMarginMs
+  commentId: P:Camunda.Orchestration.Sdk.JobCommandRetryConfig.LeaseMarginMs
+  fullName: Camunda.Orchestration.Sdk.JobCommandRetryConfig.LeaseMarginMs
+  nameWithType: JobCommandRetryConfig.LeaseMarginMs
+- uid: Camunda.Orchestration.Sdk.JobCommandRetryConfig.LeaseMarginMs*
+  name: LeaseMarginMs
+  href: api/Camunda.Orchestration.Sdk.JobCommandRetryConfig.LeaseMarginMs.html
+  commentId: Overload:Camunda.Orchestration.Sdk.JobCommandRetryConfig.LeaseMarginMs
+  fullName: Camunda.Orchestration.Sdk.JobCommandRetryConfig.LeaseMarginMs
+  nameWithType: JobCommandRetryConfig.LeaseMarginMs
+- uid: Camunda.Orchestration.Sdk.JobCommandRetryConfig.UnfencedFailAndError
+  name: UnfencedFailAndError
+  href: api/Camunda.Orchestration.Sdk.JobCommandRetryConfig.UnfencedFailAndError.html#Camunda_Orchestration_Sdk_JobCommandRetryConfig_UnfencedFailAndError
+  commentId: P:Camunda.Orchestration.Sdk.JobCommandRetryConfig.UnfencedFailAndError
+  fullName: Camunda.Orchestration.Sdk.JobCommandRetryConfig.UnfencedFailAndError
+  nameWithType: JobCommandRetryConfig.UnfencedFailAndError
+- uid: Camunda.Orchestration.Sdk.JobCommandRetryConfig.UnfencedFailAndError*
+  name: UnfencedFailAndError
+  href: api/Camunda.Orchestration.Sdk.JobCommandRetryConfig.UnfencedFailAndError.html
+  commentId: Overload:Camunda.Orchestration.Sdk.JobCommandRetryConfig.UnfencedFailAndError
+  fullName: Camunda.Orchestration.Sdk.JobCommandRetryConfig.UnfencedFailAndError
+  nameWithType: JobCommandRetryConfig.UnfencedFailAndError
+- uid: Camunda.Orchestration.Sdk.JobCommandRetryOptions
+  name: JobCommandRetryOptions
+  href: api/Camunda.Orchestration.Sdk.JobCommandRetryOptions.html
+  commentId: T:Camunda.Orchestration.Sdk.JobCommandRetryOptions
+  fullName: Camunda.Orchestration.Sdk.JobCommandRetryOptions
+  nameWithType: JobCommandRetryOptions
+- uid: Camunda.Orchestration.Sdk.JobCommandRetryOptions.LeaseMarginMs
+  name: LeaseMarginMs
+  href: api/Camunda.Orchestration.Sdk.JobCommandRetryOptions.LeaseMarginMs.html#Camunda_Orchestration_Sdk_JobCommandRetryOptions_LeaseMarginMs
+  commentId: P:Camunda.Orchestration.Sdk.JobCommandRetryOptions.LeaseMarginMs
+  fullName: Camunda.Orchestration.Sdk.JobCommandRetryOptions.LeaseMarginMs
+  nameWithType: JobCommandRetryOptions.LeaseMarginMs
+- uid: Camunda.Orchestration.Sdk.JobCommandRetryOptions.LeaseMarginMs*
+  name: LeaseMarginMs
+  href: api/Camunda.Orchestration.Sdk.JobCommandRetryOptions.LeaseMarginMs.html
+  commentId: Overload:Camunda.Orchestration.Sdk.JobCommandRetryOptions.LeaseMarginMs
+  fullName: Camunda.Orchestration.Sdk.JobCommandRetryOptions.LeaseMarginMs
+  nameWithType: JobCommandRetryOptions.LeaseMarginMs
+- uid: Camunda.Orchestration.Sdk.JobCommandRetryOptions.UnfencedFailAndError
+  name: UnfencedFailAndError
+  href: api/Camunda.Orchestration.Sdk.JobCommandRetryOptions.UnfencedFailAndError.html#Camunda_Orchestration_Sdk_JobCommandRetryOptions_UnfencedFailAndError
+  commentId: P:Camunda.Orchestration.Sdk.JobCommandRetryOptions.UnfencedFailAndError
+  fullName: Camunda.Orchestration.Sdk.JobCommandRetryOptions.UnfencedFailAndError
+  nameWithType: JobCommandRetryOptions.UnfencedFailAndError
+- uid: Camunda.Orchestration.Sdk.JobCommandRetryOptions.UnfencedFailAndError*
+  name: UnfencedFailAndError
+  href: api/Camunda.Orchestration.Sdk.JobCommandRetryOptions.UnfencedFailAndError.html
+  commentId: Overload:Camunda.Orchestration.Sdk.JobCommandRetryOptions.UnfencedFailAndError
+  fullName: Camunda.Orchestration.Sdk.JobCommandRetryOptions.UnfencedFailAndError
+  nameWithType: JobCommandRetryOptions.UnfencedFailAndError
 - uid: Camunda.Orchestration.Sdk.JobCompletionRequest
   name: JobCompletionRequest
   href: api/Camunda.Orchestration.Sdk.JobCompletionRequest.html
@@ -37528,6 +37624,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.JobWorkerConfig.FetchVariables
   fullName: Camunda.Orchestration.Sdk.JobWorkerConfig.FetchVariables
   nameWithType: JobWorkerConfig.FetchVariables
+- uid: Camunda.Orchestration.Sdk.JobWorkerConfig.JobCommandRetry
+  name: JobCommandRetry
+  href: api/Camunda.Orchestration.Sdk.JobWorkerConfig.JobCommandRetry.html#Camunda_Orchestration_Sdk_JobWorkerConfig_JobCommandRetry
+  commentId: P:Camunda.Orchestration.Sdk.JobWorkerConfig.JobCommandRetry
+  fullName: Camunda.Orchestration.Sdk.JobWorkerConfig.JobCommandRetry
+  nameWithType: JobWorkerConfig.JobCommandRetry
+- uid: Camunda.Orchestration.Sdk.JobWorkerConfig.JobCommandRetry*
+  name: JobCommandRetry
+  href: api/Camunda.Orchestration.Sdk.JobWorkerConfig.JobCommandRetry.html
+  commentId: Overload:Camunda.Orchestration.Sdk.JobWorkerConfig.JobCommandRetry
+  fullName: Camunda.Orchestration.Sdk.JobWorkerConfig.JobCommandRetry
+  nameWithType: JobWorkerConfig.JobCommandRetry
 - uid: Camunda.Orchestration.Sdk.JobWorkerConfig.JobTimeoutMs
   name: JobTimeoutMs
   href: api/Camunda.Orchestration.Sdk.JobWorkerConfig.JobTimeoutMs.html#Camunda_Orchestration_Sdk_JobWorkerConfig_JobTimeoutMs
@@ -52375,6 +52483,24 @@ references:
   fullName.vb: Camunda.Orchestration.Sdk.TypedVariablesException.New
   nameWithType: TypedVariablesException.TypedVariablesException
   nameWithType.vb: TypedVariablesException.New
+- uid: Camunda.Orchestration.Sdk.UnfencedJobCommandRetry
+  name: UnfencedJobCommandRetry
+  href: api/Camunda.Orchestration.Sdk.UnfencedJobCommandRetry.html
+  commentId: T:Camunda.Orchestration.Sdk.UnfencedJobCommandRetry
+  fullName: Camunda.Orchestration.Sdk.UnfencedJobCommandRetry
+  nameWithType: UnfencedJobCommandRetry
+- uid: Camunda.Orchestration.Sdk.UnfencedJobCommandRetry.Off
+  name: Off
+  href: api/Camunda.Orchestration.Sdk.UnfencedJobCommandRetry.html#Camunda_Orchestration_Sdk_UnfencedJobCommandRetry_Off
+  commentId: F:Camunda.Orchestration.Sdk.UnfencedJobCommandRetry.Off
+  fullName: Camunda.Orchestration.Sdk.UnfencedJobCommandRetry.Off
+  nameWithType: UnfencedJobCommandRetry.Off
+- uid: Camunda.Orchestration.Sdk.UnfencedJobCommandRetry.WithinLease
+  name: WithinLease
+  href: api/Camunda.Orchestration.Sdk.UnfencedJobCommandRetry.html#Camunda_Orchestration_Sdk_UnfencedJobCommandRetry_WithinLease
+  commentId: F:Camunda.Orchestration.Sdk.UnfencedJobCommandRetry.WithinLease
+  fullName: Camunda.Orchestration.Sdk.UnfencedJobCommandRetry.WithinLease
+  nameWithType: UnfencedJobCommandRetry.WithinLease
 - uid: Camunda.Orchestration.Sdk.UpdateClusterVariableRequest
   name: UpdateClusterVariableRequest
   href: api/Camunda.Orchestration.Sdk.UpdateClusterVariableRequest.html
