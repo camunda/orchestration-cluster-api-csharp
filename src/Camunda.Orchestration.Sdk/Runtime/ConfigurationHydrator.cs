@@ -297,6 +297,39 @@ public static class ConfigurationHydrator
         var oauthRetryMax = ParseSchemaInt(ConfigKeys.OAuthRetryMax);
         var oauthRetryBaseDelayMs = ParseSchemaInt(ConfigKeys.OAuthRetryBaseDelayMs);
         var eventualPollDefaultMs = ParseSchemaInt(ConfigKeys.EventualPollDefaultMs);
+        var jobCommandLeaseMarginMs = ParseSchemaInt(ConfigKeys.JobCommandRetryLeaseMarginMs);
+
+        if (jobCommandLeaseMarginMs < 0)
+        {
+            errors.Add(new ConfigErrorDetail
+            {
+                Code = ConfigErrorCode.InvalidInteger,
+                Key = ConfigKeys.JobCommandRetryLeaseMarginMs,
+                Message = $"Invalid value '{jobCommandLeaseMarginMs}'. Expected an integer >= 0.",
+            });
+            jobCommandLeaseMarginMs = 0;
+        }
+
+        // Job-command retry of unfenced failJob/throwError after an unknown outcome (#584).
+        var unfencedRaw = rawMap.GetValueOrDefault(ConfigKeys.JobCommandRetryUnfenced,
+            ConfigSchema.StringDefault(ConfigKeys.JobCommandRetryUnfenced))!.Trim().ToLowerInvariant();
+        var unfenced = UnfencedJobCommandRetry.Off;
+        switch (unfencedRaw)
+        {
+            case "off":
+                break;
+            case "within-lease":
+                unfenced = UnfencedJobCommandRetry.WithinLease;
+                break;
+            default:
+                errors.Add(new ConfigErrorDetail
+                {
+                    Code = ConfigErrorCode.InvalidEnum,
+                    Key = ConfigKeys.JobCommandRetryUnfenced,
+                    Message = $"Invalid value '{unfencedRaw}'. Expected one of: off, within-lease.",
+                });
+                break;
+        }
 
         // Whether to use RestAddress verbatim (skip the automatic /v2 suffix).
         var restAddressExact = ParseSchemaBool(ConfigKeys.RestAddressExact);
@@ -396,6 +429,11 @@ public static class ConfigurationHydrator
             Eventual = new EventualConfig
             {
                 PollDefaultMs = eventualPollDefaultMs,
+            },
+            JobCommandRetry = new JobCommandRetryConfig
+            {
+                UnfencedFailAndError = unfenced,
+                LeaseMarginMs = jobCommandLeaseMarginMs,
             },
             WorkerDefaults = hasWorkerDefaults
                 ? new WorkerDefaultsConfig

@@ -1758,6 +1758,7 @@ TYPE Camunda.Orchestration.Sdk.CamundaClient : class interfaces=[Camunda.Orchest
   METHOD System.Threading.Tasks.Task CancelBatchOperationAsync(Camunda.Orchestration.Sdk.BatchOperationKey batchOperationKey, System.Object body, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task CancelBatchOperationAsync(Camunda.Orchestration.Sdk.BatchOperationKey batchOperationKey, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task CancelProcessInstanceAsync(Camunda.Orchestration.Sdk.ProcessInstanceKey processInstanceKey, Camunda.Orchestration.Sdk.CancelProcessInstanceRequest? body = null, System.Threading.CancellationToken ct = null)
+  METHOD System.Threading.Tasks.Task CompleteJobAsync(Camunda.Orchestration.Sdk.ActivatedJob job, Camunda.Orchestration.Sdk.JobCompletionRequest? body = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task CompleteJobAsync(Camunda.Orchestration.Sdk.JobKey jobKey, Camunda.Orchestration.Sdk.JobCompletionRequest? body = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task CompleteUserTaskAsync(Camunda.Orchestration.Sdk.UserTaskKey userTaskKey, Camunda.Orchestration.Sdk.UserTaskCompletionRequest? body = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task CreateElementInstanceVariablesAsync(Camunda.Orchestration.Sdk.ElementInstanceKey elementInstanceKey, Camunda.Orchestration.Sdk.SetVariableRequest body, System.Threading.CancellationToken ct = null)
@@ -1779,6 +1780,7 @@ TYPE Camunda.Orchestration.Sdk.CamundaClient : class interfaces=[Camunda.Orchest
   METHOD System.Threading.Tasks.Task DeleteTenantAsync(Camunda.Orchestration.Sdk.TenantId tenantId, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task DeleteTenantClusterVariableAsync(Camunda.Orchestration.Sdk.TenantId tenantId, Camunda.Orchestration.Sdk.ClusterVariableName name, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task DeleteUserAsync(Camunda.Orchestration.Sdk.Username username, System.Threading.CancellationToken ct = null)
+  METHOD System.Threading.Tasks.Task FailJobAsync(Camunda.Orchestration.Sdk.ActivatedJob job, Camunda.Orchestration.Sdk.JobFailRequest? body = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task FailJobAsync(Camunda.Orchestration.Sdk.JobKey jobKey, Camunda.Orchestration.Sdk.JobFailRequest? body = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task GetStatusAsync(System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task MigrateProcessInstanceAsync(Camunda.Orchestration.Sdk.ProcessInstanceKey processInstanceKey, Camunda.Orchestration.Sdk.ProcessInstanceMigrationInstruction body, System.Threading.CancellationToken ct = null)
@@ -1798,6 +1800,7 @@ TYPE Camunda.Orchestration.Sdk.CamundaClient : class interfaces=[Camunda.Orchest
   METHOD System.Threading.Tasks.Task SuspendBatchOperationAsync(Camunda.Orchestration.Sdk.BatchOperationKey batchOperationKey, System.Object body, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task SuspendBatchOperationAsync(Camunda.Orchestration.Sdk.BatchOperationKey batchOperationKey, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task SuspendProcessInstanceAsync(Camunda.Orchestration.Sdk.ProcessInstanceKey processInstanceKey, Camunda.Orchestration.Sdk.SuspendProcessInstanceRequest? body = null, System.Threading.CancellationToken ct = null)
+  METHOD System.Threading.Tasks.Task ThrowJobErrorAsync(Camunda.Orchestration.Sdk.ActivatedJob job, Camunda.Orchestration.Sdk.JobErrorRequest body, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task ThrowJobErrorAsync(Camunda.Orchestration.Sdk.JobKey jobKey, Camunda.Orchestration.Sdk.JobErrorRequest body, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task UnassignClientFromGroupAsync(Camunda.Orchestration.Sdk.GroupId groupId, Camunda.Orchestration.Sdk.ClientId clientId, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task UnassignClientFromTenantAsync(Camunda.Orchestration.Sdk.TenantId tenantId, Camunda.Orchestration.Sdk.ClientId clientId, System.Threading.CancellationToken ct = null)
@@ -2001,6 +2004,7 @@ TYPE Camunda.Orchestration.Sdk.CamundaConfig : sealed class
   PROP Camunda.Orchestration.Sdk.BackpressureConfig Backpressure { get; init; }
   PROP Camunda.Orchestration.Sdk.EventualConfig? Eventual { get; init; }
   PROP Camunda.Orchestration.Sdk.HttpRetryConfig HttpRetry { get; init; }
+  PROP Camunda.Orchestration.Sdk.JobCommandRetryConfig JobCommandRetry { get; init; }
   PROP Camunda.Orchestration.Sdk.OAuthConfig OAuth { get; init; }
   PROP Camunda.Orchestration.Sdk.TlsConfig? Tls { get; init; }
   PROP Camunda.Orchestration.Sdk.ValidationConfig Validation { get; init; }
@@ -4345,6 +4349,16 @@ TYPE Camunda.Orchestration.Sdk.JobChangeset : sealed class
   PROP System.Int32? Retries { get; set; } [JsonPropertyName("retries")]
   PROP System.Int64? Timeout { get; set; } [JsonPropertyName("timeout")]
 
+TYPE Camunda.Orchestration.Sdk.JobCommandRetryConfig : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.UnfencedJobCommandRetry UnfencedFailAndError { get; init; }
+  PROP System.Int32 LeaseMarginMs { get; init; }
+
+TYPE Camunda.Orchestration.Sdk.JobCommandRetryOptions : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.UnfencedJobCommandRetry? UnfencedFailAndError { get; init; }
+  PROP System.Int32? LeaseMarginMs { get; init; }
+
 TYPE Camunda.Orchestration.Sdk.JobCompletionRequest : sealed class
   CTOR ()
   PROP Camunda.Orchestration.Sdk.BusinessId? BusinessId { get; set; } [JsonPropertyName("businessId")]
@@ -4743,6 +4757,7 @@ TYPE Camunda.Orchestration.Sdk.JobWorker : sealed class interfaces=[System.IAsyn
 
 TYPE Camunda.Orchestration.Sdk.JobWorkerConfig : sealed class
   CTOR ()
+  PROP Camunda.Orchestration.Sdk.JobCommandRetryOptions? JobCommandRetry { get; init; }
   PROP Camunda.Orchestration.Sdk.TenantFilterEnum? TenantFilter { get; init; }
   PROP System.Boolean AutoStart { get; init; }
   PROP System.Boolean WithLease { get; init; }
@@ -6723,6 +6738,11 @@ TYPE Camunda.Orchestration.Sdk.TypedVariables : static class
 TYPE Camunda.Orchestration.Sdk.TypedVariablesException : class base=System.Exception interfaces=[System.Runtime.Serialization.ISerializable]
   CTOR (System.String message)
   CTOR (System.String message, System.Exception innerException)
+
+TYPE Camunda.Orchestration.Sdk.UnfencedJobCommandRetry : enum interfaces=[System.IComparable,System.IConvertible,System.IFormattable,System.ISpanFormattable]
+  underlying=System.Int32
+  MEMBER Off = 0
+  MEMBER WithinLease = 1
 
 TYPE Camunda.Orchestration.Sdk.UpdateClusterVariableRequest : sealed class
   CTOR ()

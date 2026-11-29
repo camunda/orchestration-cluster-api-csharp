@@ -55,10 +55,76 @@ public partial class CamundaClient : IAsyncDisposable
             TenantId = config.TenantId,
             TenantFilter = config.TenantFilter,
             WithLease = config.WithLease,
+            JobCommandRetry = config.JobCommandRetry,
         };
         var worker = new JobWorker(this, merged, handler, _loggerFactory, _jsonOptions, _timeProvider, _randomSource);
         _workers.Add(worker);
         return worker;
+    }
+
+    /// <summary>
+    /// Complete an activated job. When the job was activated with a lease, its
+    /// <see cref="ActivatedJob.JobLeaseToken"/> is sent with the command (a leased job rejects a
+    /// command without it), and the job's deadline governs the job-command retry rule.
+    /// </summary>
+    public async Task CompleteJobAsync(ActivatedJob job, JobCompletionRequest? body = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        var request = job.JobLeaseToken is { } lease
+            ? new JobCompletionRequest
+            {
+                Variables = body?.Variables,
+                Result = body?.Result,
+                BusinessId = body?.BusinessId,
+                JobLeaseToken = lease,
+            }
+            : body;
+        using (JobCommandScope.Enter(job.Deadline, job.CommandRetrySettings ?? JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
+            await CompleteJobAsync(job.JobKey, request, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Fail an activated job. When the job was activated with a lease, its
+    /// <see cref="ActivatedJob.JobLeaseToken"/> is sent with the command, and the job's deadline
+    /// bounds <see cref="UnfencedJobCommandRetry.WithinLease"/> retries.
+    /// </summary>
+    public async Task FailJobAsync(ActivatedJob job, JobFailRequest? body = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        var request = job.JobLeaseToken is { } lease
+            ? new JobFailRequest
+            {
+                Retries = body?.Retries,
+                ErrorMessage = body?.ErrorMessage,
+                RetryBackOff = body?.RetryBackOff,
+                Variables = body?.Variables,
+                JobLeaseToken = lease,
+            }
+            : body;
+        using (JobCommandScope.Enter(job.Deadline, job.CommandRetrySettings ?? JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
+            await FailJobAsync(job.JobKey, request, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Throw a BPMN error for an activated job. When the job was activated with a lease, its
+    /// <see cref="ActivatedJob.JobLeaseToken"/> is sent with the command, and the job's deadline
+    /// bounds <see cref="UnfencedJobCommandRetry.WithinLease"/> retries.
+    /// </summary>
+    public async Task ThrowJobErrorAsync(ActivatedJob job, JobErrorRequest body, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        ArgumentNullException.ThrowIfNull(body);
+        var request = job.JobLeaseToken is { } lease
+            ? new JobErrorRequest
+            {
+                ErrorCode = body.ErrorCode,
+                ErrorMessage = body.ErrorMessage,
+                Variables = body.Variables,
+                JobLeaseToken = lease,
+            }
+            : body;
+        using (JobCommandScope.Enter(job.Deadline, job.CommandRetrySettings ?? JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
+            await ThrowJobErrorAsync(job.JobKey, request, ct).ConfigureAwait(false);
     }
 
     /// <summary>
