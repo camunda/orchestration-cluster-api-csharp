@@ -102,8 +102,7 @@ internal static class HttpRetryExecutor
     /// <summary>
     /// Whether the failure proves the command was not applied: HTTP 429/503, or a connection
     /// failure before the request was sent. Any 500 (including RESOURCE_EXHAUSTED) is treated
-    /// as an unknown outcome and never retried for job commands (#579); it still feeds the
-    /// backpressure manager independently of retry eligibility.
+    /// as an unknown outcome and never retried for job commands (#579).
     /// </summary>
     internal static bool IsNotApplied(Exception ex) => ex switch
     {
