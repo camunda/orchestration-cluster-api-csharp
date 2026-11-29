@@ -1,0 +1,174 @@
+namespace Camunda.Orchestration.Sdk;
+
+/// <summary>
+/// Whether job commands that are <em>not</em> fenced by a job lease token (<c>failJob</c> and
+/// <c>throwError</c>) are retried after an unknown outcome (HTTP 504 or another 5xx except 503,
+/// a client timeout, or a connection lost after the request was sent).
+/// </summary>
+public enum UnfencedJobCommandRetry
+{
+    /// <summary>
+    /// Do not retry an unfenced <c>failJob</c>/<c>throwError</c> after an unknown outcome
+    /// (default). Retry only when the command was certainly not applied (429, 503, or a
+    /// connection failure before sending).
+    /// </summary>
+    Off,
+
+    /// <summary>
+    /// Retry them, but only while this worker can still hold the job's lease: retries stop at
+    /// <c>deadline - leaseMargin</c>. After that, another worker may have re-activated the job,
+    /// and a late retry would fail or error-throw that worker's activation.
+    /// </summary>
+    WithinLease,
+}
+
+/// <summary>
+/// Client-level job-command retry settings. Hydrated from <c>CAMUNDA_JOB_COMMAND_RETRY_UNFENCED</c>
+/// (<c>off</c> | <c>within-lease</c>) and <c>CAMUNDA_JOB_COMMAND_RETRY_LEASE_MARGIN_MS</c>
+/// (default 2000), or from <c>JobCommandRetry:UnfencedFailAndError</c> /
+/// <c>JobCommandRetry:LeaseMarginMs</c> in explicit config. A job worker can override both with
+/// <see cref="JobWorkerConfig.JobCommandRetry"/>.
+/// </summary>
+public sealed class JobCommandRetryConfig
+{
+    /// <summary>Retry of unfenced <c>failJob</c>/<c>throwError</c> after an unknown outcome. Default <see cref="UnfencedJobCommandRetry.Off"/>.</summary>
+    public UnfencedJobCommandRetry UnfencedFailAndError { get; init; } = UnfencedJobCommandRetry.Off;
+
+    /// <summary>Safety margin (ms) before the job deadline at which <see cref="UnfencedJobCommandRetry.WithinLease"/> retries stop. Default 2000.</summary>
+    public int LeaseMarginMs { get; init; } = ConfigSchema.IntDefault(ConfigKeys.JobCommandRetryLeaseMarginMs);
+}
+
+/// <summary>
+/// Per-worker override of <see cref="JobCommandRetryConfig"/>. A <c>null</c> property falls back
+/// to the client value (explicit config, then environment, then default).
+/// </summary>
+public sealed class JobCommandRetryOptions
+{
+    /// <summary>Overrides <see cref="JobCommandRetryConfig.UnfencedFailAndError"/> for this worker.</summary>
+    public UnfencedJobCommandRetry? UnfencedFailAndError { get; init; }
+
+    /// <summary>Overrides <see cref="JobCommandRetryConfig.LeaseMarginMs"/> for this worker.</summary>
+    public int? LeaseMarginMs { get; init; }
+}
+
+/// <summary>Effective job-command retry settings, after precedence is applied.</summary>
+internal readonly record struct JobCommandRetrySettings(UnfencedJobCommandRetry Unfenced, int LeaseMarginMs)
+{
+    public static JobCommandRetrySettings Resolve(JobCommandRetryOptions? worker, JobCommandRetryConfig client) =>
+        new(worker?.UnfencedFailAndError ?? client.UnfencedFailAndError,
+            worker?.LeaseMarginMs ?? client.LeaseMarginMs);
+}
+
+/// <summary>
+/// Ambient context for one job command, flowing from the caller that knows the job (the worker,
+/// or the <see cref="ActivatedJob"/> overloads on the client) into the client's retry loop.
+/// Only the job deadline and the retry settings travel this way; the lease token travels on the
+/// request body and is observed by <see cref="CamundaClient.SendVoidAsync"/>.
+/// </summary>
+internal sealed class JobCommandScope
+{
+    private static readonly AsyncLocal<JobCommandScope?> Current = new();
+
+    public required long DeadlineMs { get; init; }
+    public required JobCommandRetrySettings Settings { get; init; }
+
+    public static JobCommandScope? Ambient => Current.Value;
+
+    /// <summary>Sets the ambient scope until the returned handle is disposed.</summary>
+    public static IDisposable Enter(long deadlineMs, JobCommandRetrySettings settings)
+    {
+        var previous = Current.Value;
+        Current.Value = new JobCommandScope { DeadlineMs = deadlineMs, Settings = settings };
+        return new Restore(previous);
+    }
+
+    private sealed class Restore(JobCommandScope? previous) : IDisposable
+    {
+        public void Dispose() => Current.Value = previous;
+    }
+}
+
+/// <summary>What the client learned about one job command while sending it.</summary>
+internal sealed class JobCommandAttempt
+{
+    private static readonly AsyncLocal<JobCommandAttempt?> Current = new();
+
+    public static JobCommandAttempt? Ambient
+    {
+        get => Current.Value;
+        set => Current.Value = value;
+    }
+
+    public string? JobKey { get; set; }
+
+    /// <summary>Whether the request carried a job lease token.</summary>
+    public bool Fenced { get; set; }
+
+    public static bool HasLeaseToken(object? body) => body switch
+    {
+        JobCompletionRequest c => c.JobLeaseToken is not null,
+        JobFailRequest f => f.JobLeaseToken is not null,
+        JobErrorRequest e => e.JobLeaseToken is not null,
+        _ => false,
+    };
+
+    /// <summary>Extracts the job key from <c>/jobs/{key}/...</c>.</summary>
+    public static string? KeyFromPath(string path)
+    {
+        var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2 ? Uri.UnescapeDataString(parts[1]) : null;
+    }
+}
+
+/// <summary>
+/// The job-command retry rule (#584): retry depends on whether the command is fenced by a job
+/// lease token.
+/// <list type="bullet">
+/// <item>Not applied (429, 503, connection failure before send): always retried.</item>
+/// <item>Unknown outcome: <c>completeJob</c> and any fenced command are retried; an unfenced
+/// <c>failJob</c>/<c>throwError</c> only under <see cref="UnfencedJobCommandRetry.WithinLease"/>
+/// with a known deadline, and only while the retry lands before <c>deadline - margin</c>.</item>
+/// </list>
+/// </summary>
+internal static class JobCommandRetryPolicy
+{
+    public static string CommandName(string operationId) => operationId switch
+    {
+        "throwJobError" => "throwError",
+        _ => operationId,
+    };
+
+    public static RetryDecision Classify(
+        Exception ex, string operationId, bool fenced, JobCommandScope? scope)
+    {
+        if (HttpRetryExecutor.IsNotApplied(ex))
+            return HttpRetryExecutor.ClassifyJobCommand(ex);
+
+        if (!HttpRetryExecutor.IsOutcomeUnknown(ex))
+            return HttpRetryExecutor.ClassifyJobCommand(ex);
+
+        if (operationId == "completeJob" || fenced)
+            return new RetryDecision(true, fenced ? "unknown-outcome (fenced)" : "unknown-outcome (complete)");
+
+        if (scope is { Settings.Unfenced: UnfencedJobCommandRetry.WithinLease })
+            return new RetryDecision(true, "unknown-outcome (within lease)");
+
+        return HttpRetryExecutor.ClassifyJobCommand(ex);
+    }
+
+    /// <summary>
+    /// For an unfenced fail/throwError retried after an unknown outcome, whether the next attempt
+    /// (after <paramref name="delay"/>) still starts before <c>deadline - margin</c>.
+    /// Every other retry is allowed.
+    /// </summary>
+    public static bool AllowRetryAfter(
+        Exception ex, string operationId, bool fenced, JobCommandScope? scope, long nowMs, TimeSpan delay)
+    {
+        if (HttpRetryExecutor.IsNotApplied(ex) || operationId == "completeJob" || fenced)
+            return true;
+        if (scope is null)
+            return false;
+        var cutoff = scope.DeadlineMs - scope.Settings.LeaseMarginMs;
+        return nowMs + (long)delay.TotalMilliseconds < cutoff;
+    }
+}

@@ -51,6 +51,7 @@ public sealed class CamundaConfig
     public string? UserAgent { get; init; }
     public EventualConfig? Eventual { get; init; }
     public WorkerDefaultsConfig? WorkerDefaults { get; init; }
+    public JobCommandRetryConfig JobCommandRetry { get; init; } = new();
     public TlsConfig? Tls { get; init; }
 }
 

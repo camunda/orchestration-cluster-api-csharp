@@ -306,6 +306,8 @@ The SDK uses environment variables for configuration, matching the [JS SDK](http
 | `CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS` | Total HTTP retry attempts (initial + retries) | `3` |
 | `CAMUNDA_SDK_HTTP_RETRY_BASE_DELAY_MS` | HTTP retry base backoff (ms) | `100` |
 | `CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS` | HTTP retry max backoff cap (ms) | `2000` |
+| `CAMUNDA_JOB_COMMAND_RETRY_UNFENCED` | Retry unfenced failJob/throwError after an unknown outcome: `off` or `within-lease` | `off` |
+| `CAMUNDA_JOB_COMMAND_RETRY_LEASE_MARGIN_MS` | Margin before the job deadline at which `within-lease` retries stop (ms) | `2000` |
 | `CAMUNDA_SDK_EVENTUAL_POLL_DEFAULT_MS` | Default eventual consistency poll interval (ms) | `500` |
 | `ZEEBE_REST_ADDRESS` | Alias for `CAMUNDA_REST_ADDRESS` | — |
 | `CAMUNDA_MTLS_CERT` | Inline PEM client certificate | — |
@@ -389,13 +391,61 @@ Automatic retry with exponential backoff and jitter for transient failures (429,
 
 #### Job commands
 
-Job commands (`CompleteJobAsync`, `FailJobAsync`, `ThrowJobErrorAsync`) are not idempotent: if a command was applied but the response was lost, a retry gets `404 Job not found`. They therefore follow a stricter rule:
+Job commands (`CompleteJobAsync`, `FailJobAsync`, `ThrowJobErrorAsync`) are not idempotent: if a command was applied but the response was lost, a retry gets `404 Job not found`, or acts on a later activation of the job. Whether they are retried depends on the error class and on whether the command is **fenced by a job lease token**.
 
-- They are retried **only when the server says the command was not applied**: HTTP `429`, `503`, or a connection failure before the request was sent (connection refused, DNS, TLS handshake).
-- They are **never** retried on `500`, `502`, `504`, a client timeout, or a connection lost after the request was sent. The outcome of these is unknown: the command may have been applied.
-- When a job worker's completion has an unknown outcome, the worker does **not** send a follow-up `failJob`. It logs a warning ("outcome unknown; the job may have completed, otherwise it will time out and be re-activated") and frees the slot. If the command was not applied, the job timeout makes the job available again.
-- A `404` on a job command is logged at warning level as "job not found (already completed, failed or timed out)", without a stack trace.
-- If completion fails with a permanent error (for example HTTP `400`, or variables that cannot be serialized), the worker fails the job as it does for a handler error, so it can reach an incident.
+Error classes:
+
+- **not-applied**: HTTP `429`, `503`, or a connection failure before the request was sent (connection refused, DNS, TLS handshake).
+- **unknown**: `500`, `502`, `504`, a client timeout, or a connection lost after the request was sent. The command may have been applied.
+
+| Command | Lease token present | No lease token |
+|---|---|---|
+| `completeJob` | Retry not-applied and unknown | Retry not-applied and unknown |
+| `failJob` | Retry not-applied and unknown | Retry not-applied only (default). Unknown is governed by the switch below. |
+| `throwError` (BPMN error) | Retry not-applied and unknown | Same as `failJob` |
+
+On Camunda 8.10+, a job worker created with `WithLease = true` activates jobs with a lease, and each job carries `JobLeaseToken`. The worker sends the token on complete, fail and throwError. When you issue a command yourself, pass the `ActivatedJob` (`client.CompleteJobAsync(job, ...)`, `FailJobAsync(job, ...)`, `ThrowJobErrorAsync(job, ...)`) and the token is attached for you. A command with the current token is applied; a stale token is rejected with `409`, so a retry can never act on another worker's activation. `completeJob` is always safe to retry: the handler's work is done, and a late completion only completes the job early (the other worker then gets `404`).
+
+Outcome of a retry:
+
+- `404` on a retry (any command): the first attempt landed, or the job is gone. Treated as done, logged at debug.
+- `409` on a retry of a leased command: the job was re-activated (stale token). Treated as done, logged at info.
+- Retries exhausted: the SDK does **not** send `failJob` (the engine is unreachable, so it would fail the same way). It logs one warning, "job <key>: <command> outcome unknown after N attempts; the job will time out and be re-activated".
+
+An error from the SDK's own job command is never turned into `failJob`. `failJob` is only sent for errors thrown by your handler's code. A `404`/`409` on a first attempt is logged at warning level without a stack trace.
+
+**Handlers must be idempotent.** When a command's outcome is unknown, the job times out and is re-activated, and your handler runs again. This is already true under at-least-once delivery.
+
+##### Unfenced `failJob` / `throwError` after an unknown outcome
+
+| Setting | Env var | Default | Values |
+|---|---|---|---|
+| `JobCommandRetry:UnfencedFailAndError` | `CAMUNDA_JOB_COMMAND_RETRY_UNFENCED` | `off` | `off`, `within-lease` |
+| `JobCommandRetry:LeaseMarginMs` | `CAMUNDA_JOB_COMMAND_RETRY_LEASE_MARGIN_MS` | `2000` | milliseconds |
+
+- `off` (default): an unfenced `failJob`/`throwError` is not retried after an unknown outcome.
+- `within-lease`: it is retried, but only while this worker can still hold the job: retries stop at `deadline - margin`, with `deadline` from the activated job. Commands issued by job key carry no deadline and are not retried.
+
+The trade-off: before the job deadline no other worker can hold the job, so a retry that lands only shortens the time until the job is re-activated or the error path is taken. After the deadline another worker may have re-activated the job, and a late retry would fail or error-throw that worker's activation. That is why retries stop at the deadline and there is no `always` value. Jobs activated without `WithLease` are unfenced, so the default leaves their `failJob` behaviour unchanged.
+
+A job worker can override both values with `JobWorkerConfig.JobCommandRetry`. Precedence: per-worker option, then explicit client config, then environment, then the default `off`.
+
+<!-- snippet-source: docs/examples/ReadmeExamples.cs | regions: JobCommandRetry -->
+```csharp
+client.CreateJobWorker(new JobWorkerConfig
+{
+    JobType = "payment",
+    JobTimeoutMs = 30_000,
+    JobCommandRetry = new JobCommandRetryOptions
+    {
+        UnfencedFailAndError = UnfencedJobCommandRetry.WithinLease,
+        LeaseMarginMs = 5_000,
+    },
+}, async (job, ct) =>
+{
+    await SendNotification(job.GetVariables<NotificationInput>()!, ct);
+});
+```
 
 All other operations keep the retry policy above.
 
@@ -994,6 +1044,7 @@ client.CreateJobWorker(config, async (job, ct) =>
 |---|---|---|
 | `JobType` | *(required)* | BPMN task type to subscribe to |
 | `JobTimeoutMs` | *(env / required)* | Job lock duration (ms). Falls back to `CAMUNDA_WORKER_TIMEOUT` env var. |
+| `JobCommandRetry` | *(client config)* | Per-worker override of `UnfencedFailAndError` / `LeaseMarginMs` for job-command retry. See [Job commands](#job-commands). |
 | `MaxConcurrentJobs` | `10` | Max in-flight jobs per worker. Falls back to `CAMUNDA_WORKER_MAX_CONCURRENT_JOBS` env var, then `10`. |
 | `PollIntervalMs` | `500` | Delay between polls when idle |
 | `PollTimeoutMs` | `null` | Long-poll timeout (null = broker default). Falls back to `CAMUNDA_WORKER_REQUEST_TIMEOUT` env var. |

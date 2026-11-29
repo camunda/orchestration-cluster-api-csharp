@@ -15,6 +15,7 @@ internal static class HttpRetryExecutor
         TimeProvider timeProvider,
         IRandomSource randomSource,
         Func<Exception, RetryDecision>? classifier = null,
+        Func<Exception, TimeSpan, bool>? allowRetryAfter = null,
         CancellationToken ct = default)
     {
         Exception? lastError = null;
@@ -48,6 +49,15 @@ internal static class HttpRetryExecutor
                     config.MaxDelayMs);
                 var jitter = (int)(delay * 0.2 * (randomSource.NextDouble() - 0.5));
                 var sleepMs = delay + jitter;
+
+                // A caller-imposed cutoff (e.g. a job lease deadline) can veto a retry that
+                // would only start after it.
+                if (allowRetryAfter is not null && !allowRetryAfter(ex, TimeSpan.FromMilliseconds(sleepMs)))
+                {
+                    if (logger.IsEnabled(LogLevel.Debug))
+                        logger.LogDebug("Retry stopped: next attempt would start after the cutoff ({Reason})", decision.Reason);
+                    throw;
+                }
 
                 if (logger.IsEnabled(LogLevel.Debug))
                     logger.LogDebug("Retry attempt {Attempt}/{Max} after {Delay}ms: {Reason}",
