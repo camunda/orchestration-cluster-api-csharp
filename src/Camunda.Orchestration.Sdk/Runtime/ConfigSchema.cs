@@ -40,6 +40,8 @@ internal static class ConfigKeys
     public const string BackpressureFloor = "CAMUNDA_SDK_BACKPRESSURE_FLOOR";
     public const string BackpressureSevereThreshold = "CAMUNDA_SDK_BACKPRESSURE_SEVERE_THRESHOLD";
     public const string EventualPollDefaultMs = "CAMUNDA_SDK_EVENTUAL_POLL_DEFAULT_MS";
+    public const string JobCommandRetryUnfenced = "CAMUNDA_JOB_COMMAND_RETRY_UNFENCED";
+    public const string JobCommandRetryLeaseMarginMs = "CAMUNDA_JOB_COMMAND_RETRY_LEASE_MARGIN_MS";
     public const string WorkerTimeout = "CAMUNDA_WORKER_TIMEOUT";
     public const string WorkerMaxConcurrentJobs = "CAMUNDA_WORKER_MAX_CONCURRENT_JOBS";
     public const string WorkerRequestTimeout = "CAMUNDA_WORKER_REQUEST_TIMEOUT";
@@ -137,6 +139,8 @@ internal static class ConfigSchema
         new() { EnvVar = ConfigKeys.BackpressureFloor, Type = ConfigValueType.Int, Default = "1", ConfigPaths = ["Backpressure:Floor"], Doc = "Minimum floor concurrency when degraded." },
         new() { EnvVar = ConfigKeys.BackpressureSevereThreshold, Type = ConfigValueType.Int, Default = "3", ConfigPaths = ["Backpressure:SevereThreshold"], Doc = "Consecutive events required to enter severe state." },
         new() { EnvVar = ConfigKeys.EventualPollDefaultMs, Type = ConfigValueType.Int, Default = "500", ConfigPaths = ["Eventual:PollDefaultMs"], Doc = "Default poll interval (ms) for eventually consistent endpoints." },
+        new() { EnvVar = ConfigKeys.JobCommandRetryUnfenced, Type = ConfigValueType.Enum, Choices = ["off", "within-lease"], Default = "off", ConfigPaths = ["JobCommandRetry:UnfencedFailAndError"], Doc = "Retry of failJob/throwError without a job lease token after an unknown outcome: off (never) or within-lease (until the job deadline minus the lease margin)." },
+        new() { EnvVar = ConfigKeys.JobCommandRetryLeaseMarginMs, Type = ConfigValueType.Int, Default = "2000", ConfigPaths = ["JobCommandRetry:LeaseMarginMs"], Doc = "Margin (ms) before the job deadline at which within-lease retries of unfenced failJob/throwError stop." },
         new() { EnvVar = ConfigKeys.WorkerTimeout, Type = ConfigValueType.Int, ConfigPaths = ["Worker:Timeout"], Doc = "Default job timeout (ms) for all workers." },
         new() { EnvVar = ConfigKeys.WorkerMaxConcurrentJobs, Type = ConfigValueType.Int, ConfigPaths = ["Worker:MaxConcurrentJobs"], Doc = "Default max parallel jobs for all workers." },
         new() { EnvVar = ConfigKeys.WorkerRequestTimeout, Type = ConfigValueType.SignedInt, ConfigPaths = ["Worker:RequestTimeout"], Doc = "Default long-poll timeout (ms) for all workers; a negative value disables long polling." },

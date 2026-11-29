@@ -111,9 +111,18 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         if (!exempt)
             await _bp.AcquireAsync(ct);
 
-        // Job commands are not idempotent: retry them only when the server says the command
-        // was not applied (429/503, or a pre-send connection failure). See #579.
-        var isJobCommand = HttpRetryExecutor.JobCommandOperationIds.Contains(operationId);
+        if (HttpRetryExecutor.JobCommandOperationIds.Contains(operationId))
+        {
+            try
+            {
+                return await InvokeJobCommandWithRetryAsync(operation, operationId, ct);
+            }
+            finally
+            {
+                if (!exempt)
+                    _bp.Release();
+            }
+        }
 
         try
         {
@@ -125,9 +134,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 _randomSource,
                 ex =>
                 {
-                    var decision = isJobCommand
-                        ? HttpRetryExecutor.ClassifyJobCommand(ex)
-                        : HttpRetryExecutor.DefaultClassify(ex);
+                    var decision = HttpRetryExecutor.DefaultClassify(ex);
                     // Record every backpressure response exactly once, here in the
                     // classifier. The executor invokes this callback for every failed
                     // attempt — including the final one, before it checks the attempt
@@ -138,7 +145,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                         _bp.RecordBackpressure();
                     return decision;
                 },
-                ct);
+                ct: ct);
 
             _bp.RecordHealthy();
             return result;
@@ -149,6 +156,121 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 _bp.Release();
         }
     }
+
+    /// <summary>
+    /// Runs a job command (complete, fail, throwError) under the job-command retry rule (#584):
+    /// retry depends on whether the command carries a job lease token, see
+    /// <see cref="JobCommandRetryPolicy"/>. A 404 on a retry, or a 409 on a retry of a leased
+    /// command, means the first attempt landed or the job moved on: it counts as done. When the
+    /// command still fails with a not-applied or unknown outcome, one warning is logged and the
+    /// error is rethrown; the job then times out and is re-activated.
+    /// </summary>
+    private async Task<T> InvokeJobCommandWithRetryAsync<T>(
+        Func<Task<T>> operation, string operationId, CancellationToken ct)
+    {
+        var command = JobCommandRetryPolicy.CommandName(operationId);
+        var scope = JobCommandScope.Ambient;
+        var attempt = new JobCommandAttempt();
+        var attempts = 0;
+        var sawUnknown = false;
+
+        async Task<T> Attempt()
+        {
+            attempts++;
+            JobCommandAttempt.Ambient = attempt;
+            try
+            {
+                return await operation();
+            }
+            catch (Exception ex) when (attempts > 1 && IsStatus(ex, 404))
+            {
+                if (_logger.IsEnabled(LogLevel.Debug))
+                    _logger.LogDebug("job {JobKey}: {Command} retry got 404; the first attempt landed or the job is gone, treating as done",
+                        attempt.JobKey, command);
+                return default!;
+            }
+            catch (Exception ex) when (attempts > 1 && attempt.Fenced && IsStatus(ex, 409))
+            {
+                if (_logger.IsEnabled(LogLevel.Information))
+                    _logger.LogInformation("job {JobKey}: {Command} retry got 409; the job was re-activated (stale lease token), treating as superseded",
+                        attempt.JobKey, command);
+                return default!;
+            }
+        }
+
+        try
+        {
+            var result = await HttpRetryExecutor.ExecuteWithRetryAsync(
+                Attempt,
+                _config.HttpRetry,
+                _logger,
+                _timeProvider,
+                _randomSource,
+                ex =>
+                {
+                    if (IsBackpressureSignal(ex))
+                        _bp.RecordBackpressure();
+                    return JobCommandRetryPolicy.Classify(ex, operationId, attempt.Fenced, scope);
+                },
+                (ex, delay) =>
+                {
+                    // Sticky: once any attempt's outcome is unknown, every later retry of an
+                    // unfenced fail/throwError stays bound by the lease cutoff.
+                    sawUnknown |= HttpRetryExecutor.IsOutcomeUnknown(ex);
+                    return JobCommandRetryPolicy.AllowRetryAfter(
+                        ex, operationId, attempt.Fenced, scope,
+                        _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), delay, sawUnknown);
+                },
+                ct);
+
+            _bp.RecordHealthy();
+            return result;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && (IsStatus(ex, 404) || IsStatus(ex, 409)))
+        {
+            // The job was already completed, failed, timed out or taken over: an expected race,
+            // reported once and without a stack trace (#584).
+            JobCommandFailure.Mark(ex, attempt.JobKey);
+            _logger.LogWarning(
+                "job {JobKey}: {Command} rejected: job not found or not in an activatable state (already completed, failed, timed out or taken over)",
+                attempt.JobKey, command);
+            throw;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested
+            && (HttpRetryExecutor.IsNotApplied(ex) || HttpRetryExecutor.IsOutcomeUnknown(ex)))
+        {
+            JobCommandFailure.Mark(ex, attempt.JobKey);
+            // Never follow up with failJob: the engine is unreachable, so it would fail the same way.
+            _logger.LogWarning(
+                "job {JobKey}: {Command} outcome unknown after {Attempts} attempts; the job will time out and be re-activated",
+                attempt.JobKey, command, attempts);
+            throw;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpSdkException or HttpRequestException)
+        {
+            // A permanent rejection (e.g. 400): SendVoidAsync logs job-command failures only at
+            // Debug, so report it here once (#584).
+            JobCommandFailure.Mark(ex, attempt.JobKey);
+            _logger.LogWarning(ex, "job {JobKey}: {Command} failed after {Attempts} attempt(s)",
+                attempt.JobKey, command, attempts);
+            throw;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is not OperationCanceledException)
+        {
+            // Any other failure of a command for this job (e.g. a JsonException or
+            // NotSupportedException serializing its variables) is still a job-command failure,
+            // not a handler error: tag it so the worker never follows up with failJob (#584).
+            JobCommandFailure.Mark(ex, attempt.JobKey);
+            throw;
+        }
+    }
+
+    private static bool IsStatus(Exception ex, int status) => ex switch
+    {
+        HttpSdkException s => s.Status == status,
+        HttpRequestException { StatusCode: { } code } => (int)code == status,
+        _ => false,
+    };
 
     /// <summary>
     /// Whether an exception carries a broker/gateway backpressure signal: HTTP 429,
@@ -250,6 +372,12 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
 
         using var request = new HttpRequestMessage(method, ResolveRequestUri(path, useRootServer));
 
+        if (IsJobCommandPath(method, path) && JobCommandAttempt.Ambient is { } jobCommand)
+        {
+            jobCommand.JobKey = JobCommandAttempt.KeyFromPath(path);
+            jobCommand.Fenced = JobCommandAttempt.HasLeaseToken(body);
+        }
+
         if (body != null)
         {
             var json = JsonSerializer.Serialize(body, _jsonOptions);
@@ -264,13 +392,17 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
 
         SdkUserAgent.Apply(request, _config.UserAgent, _httpClient.DefaultRequestHeaders.UserAgent);
+        if (IsJobCommandPath(method, path))
+            JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path));
         var response = await _httpClient.SendAsync(request, ct);
 
         if (!response.IsSuccessStatusCode)
         {
             var errorBody = await response.Content.ReadAsStringAsync(ct);
-            if (_logger.IsEnabled(LogLevel.Warning))
-                _logger.LogWarning("HTTP {Method} {Path} failed with {Status}", method, path, (int)response.StatusCode);
+            // A job command's failure is reported once, by the job-command retry loop (#584).
+            var level = IsJobCommandPath(method, path) ? LogLevel.Debug : LogLevel.Warning;
+            if (_logger.IsEnabled(level))
+                _logger.Log(level, "HTTP {Method} {Path} failed with {Status}", method, path, (int)response.StatusCode);
             throw BuildHttpException(response.StatusCode, errorBody, path);
         }
 
