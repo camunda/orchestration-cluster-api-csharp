@@ -1,3 +1,10 @@
+# [11.0.0-alpha.20](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.19...v11.0.0-alpha.20) (2026-11-29)
+
+
+### Features
+
+* fence job-command retries with lease tokens and add unfenced switch ([#585](https://github.com/camunda/orchestration-cluster-api-csharp/issues/585)) ([8197191](https://github.com/camunda/orchestration-cluster-api-csharp/commit/8197191c812f229c899eb754ef202602010fab61)), closes [#584](https://github.com/camunda/orchestration-cluster-api-csharp/issues/584) [#584](https://github.com/camunda/orchestration-cluster-api-csharp/issues/584)
+
 # [11.0.0-alpha.19](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.18...v11.0.0-alpha.19) (2026-11-28)
 
 
