@@ -435,6 +435,96 @@ public class JobCommandLeaseRetryTests
         Assert.Equal(status == 504 && command == "completion" ? 3 : 1, handler.Count($"/v2/jobs/222/{command}"));
     }
 
+    public static IEnumerable<object[]> CommandSentThenHandlerThrows()
+    {
+        foreach (var command in Commands)
+        {
+            foreach (var inFlight in new[] { false, true })
+            {
+                foreach (var thrown in new[] { "cancelled", "error", "job-failure", "bpmn-error" })
+                    yield return new object[] { command, inFlight, thrown };
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(CommandSentThenHandlerThrows))]
+    public async Task No_follow_up_command_after_a_command_for_the_job_was_sent(
+        string command, bool inFlight, string thrown)
+    {
+        // Cancellation (or any handler error) racing a job command the handler already sent,
+        // whether it succeeded or its outcome is unknown (cancelled in flight), must never be
+        // followed by failJob or throwError (#584).
+        using var cts = new CancellationTokenSource();
+        var handler = new StubHandler(p =>
+        {
+            if (inFlight && p.EndsWith($"/{command}", StringComparison.Ordinal))
+            {
+                cts.Cancel();
+                throw new OperationCanceledException(cts.Token);
+            }
+            return NoContent();
+        });
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+        var done = 0;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, _) =>
+            {
+                try
+                {
+                    try
+                    {
+                        await (command switch
+                        {
+                            "completion" => client.CompleteJobAsync(job.JobKey, ct: cts.Token),
+                            "failure" => client.FailJobAsync(job.JobKey, new JobFailRequest { Retries = 1 }, ct: cts.Token),
+                            _ => client.ThrowJobErrorAsync(job.JobKey, new JobErrorRequest { ErrorCode = "E" }, ct: cts.Token),
+                        });
+                    }
+                    catch (OperationCanceledException)
+                    {
+                    }
+                    cts.Cancel();
+                    throw thrown switch
+                    {
+                        "cancelled" => new OperationCanceledException(cts.Token),
+                        "job-failure" => new JobFailureException("late", 1),
+                        "bpmn-error" => new BpmnErrorException("LATE"),
+                        _ => new InvalidOperationException("late"),
+                    };
+                }
+                finally
+                {
+                    Interlocked.Increment(ref done);
+                }
+            });
+        worker.Start();
+
+        await WaitUntilAsync(() => Volatile.Read(ref done) == 1 && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(1, handler.Count($"/v2/jobs/222/{command}"));
+        foreach (var other in Commands.Where(c => c != command))
+            Assert.Equal(0, handler.Count($"/v2/jobs/222/{other}"));
+    }
+
+    [Fact]
+    public async Task Handler_error_without_a_sent_command_still_fails_the_job()
+    {
+        var handler = new StubHandler(_ => NoContent());
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            (_, _) => throw new InvalidOperationException("boom"));
+        worker.Start();
+
+        await WaitUntilAsync(() => handler.Count("/v2/jobs/222/failure") == 1 && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+    }
+
     [Fact]
     public async Task Cutoff_is_rechecked_after_the_backoff_delay()
     {

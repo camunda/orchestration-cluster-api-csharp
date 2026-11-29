@@ -650,6 +650,10 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
 
     private async Task ExecuteJobAsync(ActivatedJob job, CancellationToken ct)
     {
+        // Tracks whether any complete/fail/throwError for this job was sent (by the worker or the
+        // handler). Once one was, its outcome is succeeded or unknown: no follow-up command,
+        // including after a cancellation (#584).
+        using var ledgerScope = JobCommandLedger.Enter(job.JobKey.Value, out var ledger);
         try
         {
             var result = await _handler(job, ct).ConfigureAwait(false);
@@ -709,6 +713,10 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
             if (_logger.IsEnabled(LogLevel.Debug))
                 _logger.LogDebug("JobWorker '{Name}': completed job {JobKey}", _name, job.JobKey);
         }
+        catch (Exception) when (CommandAlreadySent(ledger, job))
+        {
+            // A command for this job may already have landed; never follow it up (#584).
+        }
         catch (BpmnErrorException ex)
         {
             await SafeThrowErrorAsync(job, ex.ErrorCode, ex.ErrorMessage, ex.Variables);
@@ -742,6 +750,16 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         {
             Interlocked.Decrement(ref _activeJobs);
         }
+    }
+
+    private bool CommandAlreadySent(JobCommandLedger ledger, ActivatedJob job)
+    {
+        if (!ledger.CommandSent)
+            return false;
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug("JobWorker '{Name}': a command for job {JobKey} was already sent; not following up with failJob or throwError",
+                _name, job.JobKey);
+        return true;
     }
 
     private async Task SafeFailAsync(ActivatedJob job, string errorMessage, int? retries, long? retryBackOff)

@@ -112,6 +112,44 @@ internal sealed class JobCommandScope
     }
 }
 
+/// <summary>
+/// Per-job record, owned by the worker while it executes one job, of whether any job command
+/// (complete, fail, throwError) for that job may already have reached the engine. Once one has,
+/// its outcome is succeeded or unknown, so the worker must never follow up with failJob or
+/// throwError, also not on cancellation (#584).
+/// </summary>
+internal sealed class JobCommandLedger
+{
+    private static readonly AsyncLocal<JobCommandLedger?> Current = new();
+    private int _sent;
+
+    public required string JobKey { get; init; }
+
+    /// <summary>Whether a command for <see cref="JobKey"/> was handed to the transport.</summary>
+    public bool CommandSent => Volatile.Read(ref _sent) != 0;
+
+    /// <summary>Sets a fresh ambient ledger for <paramref name="jobKey"/> until the handle is disposed.</summary>
+    public static IDisposable Enter(string jobKey, out JobCommandLedger ledger)
+    {
+        var previous = Current.Value;
+        ledger = new JobCommandLedger { JobKey = jobKey };
+        Current.Value = ledger;
+        return new Restore(previous);
+    }
+
+    /// <summary>Called just before a job command is sent; marks the ambient ledger if it is for that job.</summary>
+    public static void RecordSent(string? jobKey)
+    {
+        if (Current.Value is { } ledger && jobKey is not null && ledger.JobKey == jobKey)
+            Interlocked.Exchange(ref ledger._sent, 1);
+    }
+
+    private sealed class Restore(JobCommandLedger? previous) : IDisposable
+    {
+        public void Dispose() => Current.Value = previous;
+    }
+}
+
 /// <summary>What the client learned about one job command while sending it.</summary>
 internal sealed class JobCommandAttempt
 {

@@ -392,6 +392,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
 
         SdkUserAgent.Apply(request, _config.UserAgent, _httpClient.DefaultRequestHeaders.UserAgent);
+        if (IsJobCommandPath(method, path))
+            JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path));
         var response = await _httpClient.SendAsync(request, ct);
 
         if (!response.IsSuccessStatusCode)
