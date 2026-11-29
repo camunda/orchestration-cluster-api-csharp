@@ -10,5 +10,5 @@ public partial class CamundaClient
     /// <summary>
     /// SHA-256 digest of the OpenAPI spec this SDK was generated from.
     /// </summary>
-    public const string SpecHash = "sha256:c2753ae1170cba99ba724796cdd1636d678e89d78c7cbbaf98fe1b9f95e448bb";
+    public const string SpecHash = "sha256:8fcbf3c215681355272e2a053c6285ca282cc6876adc8808d541ee312d56e0a1";
 }
