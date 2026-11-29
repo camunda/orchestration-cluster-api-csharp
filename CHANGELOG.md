@@ -1,3 +1,10 @@
+## [10.1.4](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v10.1.3...v10.1.4) (2026-11-29)
+
+
+### Bug Fixes
+
+* retry job commands only when not applied (429/503) (backport [#580](https://github.com/camunda/orchestration-cluster-api-csharp/issues/580) to stable/10) ([#581](https://github.com/camunda/orchestration-cluster-api-csharp/issues/581)) ([ee000df](https://github.com/camunda/orchestration-cluster-api-csharp/commit/ee000df0142ab6fb8bdb8cecf052120abbea5e3c))
+
 ## [10.1.3](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v10.1.2...v10.1.3) (2026-11-29)
 
 
