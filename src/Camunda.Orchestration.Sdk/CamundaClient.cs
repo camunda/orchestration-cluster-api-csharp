@@ -219,9 +219,20 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             _bp.RecordHealthy();
             return result;
         }
+        catch (Exception ex) when (!ct.IsCancellationRequested && (IsStatus(ex, 404) || IsStatus(ex, 409)))
+        {
+            // The job was already completed, failed, timed out or taken over: an expected race,
+            // reported once and without a stack trace (#584).
+            JobCommandFailure.Mark(ex, attempt.JobKey);
+            _logger.LogWarning(
+                "job {JobKey}: {Command} rejected: job not found or not in an activatable state (already completed, failed, timed out or taken over)",
+                attempt.JobKey, command);
+            throw;
+        }
         catch (Exception ex) when (!ct.IsCancellationRequested
             && (HttpRetryExecutor.IsNotApplied(ex) || HttpRetryExecutor.IsOutcomeUnknown(ex)))
         {
+            JobCommandFailure.Mark(ex, attempt.JobKey);
             // Never follow up with failJob: the engine is unreachable, so it would fail the same way.
             _logger.LogWarning(
                 "job {JobKey}: {Command} outcome unknown after {Attempts} attempts; the job will time out and be re-activated",
@@ -232,6 +243,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         {
             // A permanent rejection (e.g. 400): SendVoidAsync logs job-command failures only at
             // Debug, so report it here once (#584).
+            JobCommandFailure.Mark(ex, attempt.JobKey);
             _logger.LogWarning(ex, "job {JobKey}: {Command} failed after {Attempts} attempt(s)",
                 attempt.JobKey, command, attempts);
             throw;

@@ -321,6 +321,93 @@ public class JobCommandLeaseRetryTests
         Assert.Equal(0, handler.Count("/v2/jobs/222/completion"));
     }
 
+    public static IEnumerable<object[]> OwnJobCommandFailures()
+    {
+        foreach (var command in Commands)
+        {
+            foreach (var status in new[] { 400, 404, 409, 504 })
+                yield return new object[] { command, status };
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(OwnJobCommandFailures))]
+    public async Task Handler_awaiting_a_failed_command_for_its_own_job_does_not_fail_the_job(string command, int status)
+    {
+        // A job-command error is never turned into failJob (#584), also when the handler sends it.
+        var handler = new StubHandler(p => p.EndsWith($"/{command}", StringComparison.Ordinal) ? Status(status) : NoContent());
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+        var calls = 0;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, ct) =>
+            {
+                Interlocked.Increment(ref calls);
+                await (command switch
+                {
+                    "completion" => client.CompleteJobAsync(job.JobKey, ct: ct),
+                    "failure" => client.FailJobAsync(job.JobKey, new JobFailRequest { Retries = 1 }, ct: ct),
+                    _ => client.ThrowJobErrorAsync(job.JobKey, new JobErrorRequest { ErrorCode = "E" }, ct: ct),
+                });
+                return null;
+            });
+        worker.Start();
+
+        await WaitUntilAsync(() => Volatile.Read(ref calls) == 1 && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        if (command != "failure")
+            Assert.Equal(0, handler.Count("/v2/jobs/222/failure"));
+        else
+            Assert.True(handler.Count("/v2/jobs/222/failure") >= 1);
+        // Only the handler's own command(s) were sent; no follow-up command of another kind.
+        foreach (var other in Commands.Where(c => c != command))
+            Assert.Equal(0, handler.Count($"/v2/jobs/222/{other}"));
+        Assert.Equal(status == 504 && command == "completion" ? 3 : 1, handler.Count($"/v2/jobs/222/{command}"));
+    }
+
+    [Fact]
+    public async Task Cutoff_is_rechecked_after_the_backoff_delay()
+    {
+        // The pre-delay check approves the retry; the cutoff passes while sleeping, so the
+        // next attempt must not start.
+        var attempts = 0;
+        var checks = new List<TimeSpan>();
+        var config = new HttpRetryConfig { MaxAttempts = 3, BaseDelayMs = 1, MaxDelayMs = 2 };
+
+        await Assert.ThrowsAsync<HttpSdkException>(() => HttpRetryExecutor.ExecuteWithRetryAsync<int>(
+            () => { attempts++; throw new HttpSdkException("x", 504); },
+            config,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
+            TimeProvider.System,
+            new SeededRandomSource(1),
+            _ => new RetryDecision(true, "test"),
+            (_, delay) => { checks.Add(delay); return delay > TimeSpan.Zero; }));
+
+        Assert.Equal(1, attempts);
+        Assert.Equal(2, checks.Count);
+        Assert.Equal(TimeSpan.Zero, checks[1]);
+    }
+
+    [Theory]
+    [MemberData(nameof(AllCommands))]
+    public async Task First_attempt_not_found_or_conflict_of_a_direct_command_logs_one_warning_without_exception(string command)
+    {
+        foreach (var status in new[] { 404, 409 })
+        {
+            var handler = new StubHandler(_ => Status(status));
+            var logs = new LogCapture();
+            using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler, LoggerFactory = logs });
+
+            await Assert.ThrowsAnyAsync<Exception>(() => Invoke(client, command, leased: false));
+
+            var warning = Assert.Single(logs.Entries, e => e.Level >= LogLevel.Warning);
+            Assert.Contains("not found or not in an activatable state", warning.Message, StringComparison.Ordinal);
+            Assert.False(warning.HasException);
+        }
+    }
+
     // ── Precedence: per-worker, then explicit client config, then environment, then default ──
 
     [Fact]
@@ -512,9 +599,9 @@ public class JobCommandLeaseRetryTests
 
     private sealed class LogCapture : ILoggerFactory
     {
-        private readonly ConcurrentQueue<(string Category, LogLevel Level, string Message)> _entries = new();
+        private readonly ConcurrentQueue<(string Category, LogLevel Level, string Message, bool HasException)> _entries = new();
 
-        public IReadOnlyList<(string Category, LogLevel Level, string Message)> Entries => _entries.ToList();
+        public IReadOnlyList<(string Category, LogLevel Level, string Message, bool HasException)> Entries => _entries.ToList();
 
         public ILogger CreateLogger(string categoryName) => new Logger(categoryName, _entries);
 
@@ -522,7 +609,7 @@ public class JobCommandLeaseRetryTests
 
         public void Dispose() { }
 
-        private sealed class Logger(string category, ConcurrentQueue<(string, LogLevel, string)> sink) : ILogger
+        private sealed class Logger(string category, ConcurrentQueue<(string, LogLevel, string, bool)> sink) : ILogger
         {
             public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
@@ -530,7 +617,7 @@ public class JobCommandLeaseRetryTests
 
             public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
                 Func<TState, Exception?, string> formatter)
-                => sink.Enqueue((category, logLevel, formatter(state, exception)));
+                => sink.Enqueue((category, logLevel, formatter(state, exception), exception is not null));
         }
     }
 

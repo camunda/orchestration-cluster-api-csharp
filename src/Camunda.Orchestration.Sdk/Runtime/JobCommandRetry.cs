@@ -76,10 +76,11 @@ internal readonly record struct JobCommandRetrySettings(UnfencedJobCommandRetry 
     /// A negative margin would move the within-lease cutoff past the job deadline, letting an
     /// unfenced retry hit another worker's re-activation, so it is rejected.
     /// </summary>
-    public static int ValidateLeaseMargin(int value) => value >= 0
-        ? value
-        : throw new ArgumentOutOfRangeException(nameof(JobCommandRetryConfig.LeaseMarginMs), value,
-            "LeaseMarginMs must be zero or greater.");
+    public static int ValidateLeaseMargin(int value)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(value);
+        return value;
+    }
 }
 
 /// <summary>
@@ -193,5 +194,52 @@ internal static class JobCommandRetryPolicy
             return false;
         var cutoff = scope.DeadlineMs - scope.Settings.LeaseMarginMs;
         return nowMs + (long)delay.TotalMilliseconds < cutoff;
+    }
+}
+
+/// <summary>
+/// Tags an exception thrown by a job command with the job key it targeted, so the worker can tell
+/// a failed job command for the current job (never turned into failJob, #584) from a handler error.
+/// </summary>
+internal static class JobCommandFailure
+{
+    private const string DataKey = "Camunda.JobCommandFailure.JobKey";
+
+    public static void Mark(Exception ex, string? jobKey)
+    {
+        if (jobKey is null)
+            return;
+        try
+        {
+            ex.Data[DataKey] = jobKey;
+        }
+        catch (ArgumentException)
+        {
+            // Read-only or non-serializable Data dictionary: leave the exception untagged.
+        }
+        catch (NotSupportedException)
+        {
+        }
+    }
+
+    /// <summary>Whether <paramref name="ex"/> (or any inner exception) is a failed job command for <paramref name="jobKey"/>.</summary>
+    public static bool Targets(Exception? ex, string jobKey)
+    {
+        for (var depth = 0; ex is not null && depth < 16; depth++)
+        {
+            if (ex.Data[DataKey] is string key && key == jobKey)
+                return true;
+            if (ex is AggregateException agg)
+            {
+                foreach (var inner in agg.InnerExceptions)
+                {
+                    if (Targets(inner, jobKey))
+                        return true;
+                }
+                return false;
+            }
+            ex = ex.InnerException;
+        }
+        return false;
     }
 }

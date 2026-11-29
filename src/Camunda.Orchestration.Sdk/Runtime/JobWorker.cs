@@ -715,6 +715,15 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                 _logger.LogDebug("JobWorker '{Name}': job {JobKey} cancelled due to worker shutdown",
                     _name, job.JobKey);
         }
+        catch (Exception ex) when (JobCommandFailure.Targets(ex, job.JobKey.Value))
+        {
+            // The handler issued a job command for its own job and it failed. The client already
+            // logged it; a follow-up failJob would just fail the same way or race the first
+            // command (#584). The job times out and is re-activated.
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("JobWorker '{Name}': handler's job command for job {JobKey} failed; not following up with failJob",
+                    _name, job.JobKey);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "JobWorker '{Name}': handler failed for job {JobKey}", _name, job.JobKey);
@@ -783,17 +792,19 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     /// <summary>
     /// Handles the two job-command failures that must not trigger a follow-up command (#579, #584):
     /// 404/409 (job already completed, failed, timed out or taken over) and an unknown outcome (500/502/504,
-    /// client timeout, connection lost after sending). Logs a warning without a stack trace and
-    /// returns true; returns false for any other failure.
+    /// client timeout, connection lost after sending). The client already logged the warning; this
+    /// logs at Debug and returns true; returns false for any other failure.
     /// </summary>
     private bool TryLogUnappliedJobCommand(Exception ex, ActivatedJob job, string command)
     {
         if (ex is HttpSdkException { Status: 404 or 409 }
             or HttpRequestException { StatusCode: HttpStatusCode.NotFound or HttpStatusCode.Conflict })
         {
-            _logger.LogWarning(
-                "JobWorker '{Name}': {Command} for job {JobKey}: job not found or not in an activatable state (already completed, failed, timed out or taken over)",
-                _name, command, job.JobKey);
+            // The client logged the single warning for this rejection (#584).
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(
+                    "JobWorker '{Name}': {Command} for job {JobKey}: job not found or not in an activatable state (already completed, failed, timed out or taken over)",
+                    _name, command, job.JobKey);
             return true;
         }
 

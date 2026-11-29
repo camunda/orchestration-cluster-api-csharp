@@ -64,6 +64,15 @@ internal static class HttpRetryExecutor
                         attempt + 1, config.MaxAttempts, sleepMs, decision.Reason);
 
                 await Task.Delay(TimeSpan.FromMilliseconds(sleepMs), timeProvider, ct);
+
+                // The delay can resume later than planned (e.g. thread-pool pressure): recheck the
+                // cutoff with no remaining delay before the next attempt starts.
+                if (allowRetryAfter is not null && !allowRetryAfter(ex, TimeSpan.Zero))
+                {
+                    if (logger.IsEnabled(LogLevel.Debug))
+                        logger.LogDebug("Retry stopped: the cutoff passed during the backoff ({Reason})", decision.Reason);
+                    throw;
+                }
             }
         }
 
