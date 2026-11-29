@@ -248,6 +248,14 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 attempt.JobKey, command, attempts);
             throw;
         }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is not OperationCanceledException)
+        {
+            // Any other failure of a command for this job (e.g. a JsonException or
+            // NotSupportedException serializing its variables) is still a job-command failure,
+            // not a handler error: tag it so the worker never follows up with failJob (#584).
+            JobCommandFailure.Mark(ex, attempt.JobKey);
+            throw;
+        }
     }
 
     private static bool IsStatus(Exception ex, int status) => ex switch

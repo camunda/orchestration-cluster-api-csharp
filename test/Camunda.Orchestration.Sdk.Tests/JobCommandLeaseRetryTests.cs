@@ -537,6 +537,76 @@ public class JobCommandLeaseRetryTests
         Assert.Equal(1, handler.Count($"/v2/jobs/222/{command}"));
     }
 
+    [Theory]
+    [MemberData(nameof(AllCommands))]
+    public async Task Handler_command_for_its_own_job_failing_to_serialize_does_not_fail_the_job(string command)
+    {
+        // A non-HTTP failure of the handler's own command (here: unserializable variables) is
+        // still a job-command failure, never turned into a failJob follow-up (#584).
+        var handler = new StubHandler(_ => NoContent());
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+        var bad = new Dictionary<string, object> { ["t"] = typeof(int) };
+        var calls = 0;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, ct) =>
+            {
+                Interlocked.Increment(ref calls);
+                await (command switch
+                {
+                    "completion" => client.CompleteJobAsync(job, new JobCompletionRequest { Variables = bad }, ct),
+                    "failure" => client.FailJobAsync(job, new JobFailRequest { Retries = 1, Variables = bad }, ct),
+                    _ => client.ThrowJobErrorAsync(job, new JobErrorRequest { ErrorCode = "E", Variables = bad }, ct),
+                });
+                return null;
+            });
+        worker.Start();
+
+        await WaitUntilAsync(() => Volatile.Read(ref calls) == 1 && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        foreach (var c in Commands)
+            Assert.Equal(0, handler.Count($"/v2/jobs/222/{c}"));
+    }
+
+    [Theory]
+    [MemberData(nameof(UnfencedFailAndError))]
+    public async Task Handler_command_through_job_overload_honours_worker_retry_override(string command)
+    {
+        // The client is Off; the worker overrides to WithinLease. A handler-issued command via the
+        // ActivatedJob overload must follow the worker's settings, not the client's.
+        var deadline = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeMilliseconds();
+        var handler = new StubHandler(p => p.EndsWith($"/{command}", StringComparison.Ordinal) ? Status(504) : NoContent(), deadline);
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+        var calls = 0;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig
+            {
+                JobType = "t",
+                JobTimeoutMs = 30_000,
+                MaxConcurrentJobs = 1,
+                AutoStart = false,
+                JobCommandRetry = new JobCommandRetryOptions { UnfencedFailAndError = UnfencedJobCommandRetry.WithinLease },
+            },
+            async (job, ct) =>
+            {
+                Interlocked.Increment(ref calls);
+                await (command == "failure"
+                    ? client.FailJobAsync(job, new JobFailRequest { Retries = 1 }, ct)
+                    : client.ThrowJobErrorAsync(job, new JobErrorRequest { ErrorCode = "E" }, ct));
+                return null;
+            });
+        worker.Start();
+
+        await WaitUntilAsync(() => Volatile.Read(ref calls) == 1 && handler.Count($"/v2/jobs/222/{command}") >= 3
+            && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(3, handler.Count($"/v2/jobs/222/{command}"));
+    }
+
     // ── helpers ──
 
     private static JobWorker CreateWorker(CamundaClient client, string command, JobCommandRetryOptions? retry, bool withLease = false)

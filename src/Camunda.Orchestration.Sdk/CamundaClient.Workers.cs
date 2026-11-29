@@ -79,7 +79,7 @@ public partial class CamundaClient : IAsyncDisposable
                 JobLeaseToken = lease,
             }
             : body;
-        using (JobCommandScope.Enter(job.Deadline, JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
+        using (JobCommandScope.Enter(job.Deadline, job.CommandRetrySettings ?? JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
             await CompleteJobAsync(job.JobKey, request, ct).ConfigureAwait(false);
     }
 
@@ -101,7 +101,7 @@ public partial class CamundaClient : IAsyncDisposable
                 JobLeaseToken = lease,
             }
             : body;
-        using (JobCommandScope.Enter(job.Deadline, JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
+        using (JobCommandScope.Enter(job.Deadline, job.CommandRetrySettings ?? JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
             await FailJobAsync(job.JobKey, request, ct).ConfigureAwait(false);
     }
 
@@ -123,7 +123,7 @@ public partial class CamundaClient : IAsyncDisposable
                 JobLeaseToken = lease,
             }
             : body;
-        using (JobCommandScope.Enter(job.Deadline, JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
+        using (JobCommandScope.Enter(job.Deadline, job.CommandRetrySettings ?? JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
             await ThrowJobErrorAsync(job.JobKey, request, ct).ConfigureAwait(false);
     }
 

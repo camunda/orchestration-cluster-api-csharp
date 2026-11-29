@@ -167,6 +167,12 @@ public sealed class ActivatedJob
     }
 
     /// <summary>
+    /// The activating worker's effective job-command retry settings, so handler-issued commands
+    /// through the <see cref="ActivatedJob"/> client overloads honour the worker's overrides.
+    /// </summary>
+    internal JobCommandRetrySettings? CommandRetrySettings { get; init; }
+
+    /// <summary>
     /// The clock the worker's own cadence runs on. Handlers should read time and wait
     /// through this rather than <c>DateTimeOffset.UtcNow</c> or <c>Task.Delay(ms, ct)</c>,
     /// so that in-handler timing is virtual whenever the client's clock is.
@@ -575,7 +581,10 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                             continue;
                         }
 
-                        var job = new ActivatedJob(jobResult, _timeProvider);
+                        var job = new ActivatedJob(jobResult, _timeProvider)
+                        {
+                            CommandRetrySettings = _jobCommandRetry,
+                        };
 
                         // A lease requested but not returned leaves every fenced command going
                         // out unfenced. Reject the whole activation on the fault path rather than
