@@ -183,12 +183,17 @@ internal static class JobCommandRetryPolicy
     /// <summary>
     /// For an unfenced fail/throwError retried after an unknown outcome, whether the next attempt
     /// (after <paramref name="delay"/>) still starts before <c>deadline - margin</c>.
-    /// Every other retry is allowed.
+    /// Every other retry is allowed. <paramref name="earlierUnknown"/> is whether any earlier
+    /// attempt of this command had an unknown outcome: a later not-applied response (503/429)
+    /// only proves that attempt was not applied, so the cutoff still binds.
     /// </summary>
     public static bool AllowRetryAfter(
-        Exception ex, string operationId, bool fenced, JobCommandScope? scope, long nowMs, TimeSpan delay)
+        Exception ex, string operationId, bool fenced, JobCommandScope? scope, long nowMs, TimeSpan delay,
+        bool earlierUnknown = false)
     {
-        if (HttpRetryExecutor.IsNotApplied(ex) || operationId == "completeJob" || fenced)
+        if (operationId == "completeJob" || fenced)
+            return true;
+        if (HttpRetryExecutor.IsNotApplied(ex) && !earlierUnknown)
             return true;
         if (scope is null)
             return false;

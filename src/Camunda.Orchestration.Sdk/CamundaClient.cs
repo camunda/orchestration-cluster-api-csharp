@@ -172,6 +172,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         var scope = JobCommandScope.Ambient;
         var attempt = new JobCommandAttempt();
         var attempts = 0;
+        var sawUnknown = false;
 
         async Task<T> Attempt()
         {
@@ -211,9 +212,15 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                         _bp.RecordBackpressure();
                     return JobCommandRetryPolicy.Classify(ex, operationId, attempt.Fenced, scope);
                 },
-                (ex, delay) => JobCommandRetryPolicy.AllowRetryAfter(
-                    ex, operationId, attempt.Fenced, scope,
-                    _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), delay),
+                (ex, delay) =>
+                {
+                    // Sticky: once any attempt's outcome is unknown, every later retry of an
+                    // unfenced fail/throwError stays bound by the lease cutoff.
+                    sawUnknown |= HttpRetryExecutor.IsOutcomeUnknown(ex);
+                    return JobCommandRetryPolicy.AllowRetryAfter(
+                        ex, operationId, attempt.Fenced, scope,
+                        _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), delay, sawUnknown);
+                },
                 ct);
 
             _bp.RecordHealthy();

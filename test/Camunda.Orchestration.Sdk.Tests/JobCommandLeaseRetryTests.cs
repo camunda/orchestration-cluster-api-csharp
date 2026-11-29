@@ -202,6 +202,74 @@ public class JobCommandLeaseRetryTests
         Assert.Equal(1, handler.Count($"/v2/jobs/222/{command}"));
     }
 
+    [Theory]
+    [MemberData(nameof(UnfencedFailAndError))]
+    public async Task Worker_keeps_cutoff_after_unknown_then_not_applied(string command)
+    {
+        // 504 (unknown) inside the lease, then the clock passes deadline - margin and the retry
+        // gets 503/429 (not applied): the earlier unknown outcome still binds the cutoff, so no
+        // third attempt is sent.
+        foreach (var second in new[] { 503, 429 })
+        {
+            var clock = new ShiftableClock();
+            var deadline = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeMilliseconds();
+            var n = 0;
+            var handler = new StubHandler(p =>
+            {
+                if (!p.EndsWith($"/{command}", StringComparison.Ordinal))
+                    return NoContent();
+                switch (Interlocked.Increment(ref n))
+                {
+                    case 1:
+                        return Status(504);
+                    case 2:
+                        clock.Shift(TimeSpan.FromMinutes(6));
+                        return Status(second);
+                    default:
+                        return NoContent();
+                }
+            }, deadline);
+            using var client = new CamundaClient(new CamundaOptions
+            {
+                Config = Config(),
+                HttpMessageHandler = handler,
+                TimeProvider = clock,
+            });
+            await using var worker = CreateWorker(client, command, new JobCommandRetryOptions
+            {
+                UnfencedFailAndError = UnfencedJobCommandRetry.WithinLease,
+                LeaseMarginMs = 5 * 60 * 1000,
+            });
+            await WaitUntilAsync(() => handler.Count($"/v2/jobs/222/{command}") >= 2 && worker.ActiveJobs == 0);
+            await worker.StopAsync(TimeSpan.FromSeconds(1));
+            Assert.Equal(2, handler.Count($"/v2/jobs/222/{command}"));
+        }
+    }
+
+    private sealed class ShiftableClock : TimeProvider
+    {
+        private long _offsetTicks;
+        public void Shift(TimeSpan by) => Interlocked.Add(ref _offsetTicks, by.Ticks);
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow().AddTicks(Interlocked.Read(ref _offsetTicks));
+    }
+
+    [Fact]
+    public void Not_applied_after_unknown_stays_bound_by_cutoff()
+    {
+        var settings = new JobCommandRetrySettings(UnfencedJobCommandRetry.WithinLease, 2000);
+        using var _ = JobCommandScope.Enter(10_000, settings);
+        var scope = JobCommandScope.Ambient;
+        foreach (var notApplied in new[] { new HttpSdkException("x", 503), new HttpSdkException("x", 429) })
+        {
+            foreach (var cmd in new[] { "failJob", "throwJobError" })
+            {
+                Assert.True(JobCommandRetryPolicy.AllowRetryAfter(notApplied, cmd, false, scope, 20_000, TimeSpan.Zero));
+                Assert.False(JobCommandRetryPolicy.AllowRetryAfter(notApplied, cmd, false, scope, 20_000, TimeSpan.Zero, earlierUnknown: true));
+                Assert.True(JobCommandRetryPolicy.AllowRetryAfter(notApplied, cmd, false, scope, 7_000, TimeSpan.Zero, earlierUnknown: true));
+            }
+        }
+    }
+
     [Fact]
     public void Within_lease_cutoff_is_deadline_minus_margin()
     {
