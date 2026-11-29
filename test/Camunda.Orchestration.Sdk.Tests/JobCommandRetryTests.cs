@@ -370,6 +370,7 @@ public class JobCommandRetryTests
                 { conn = await listener.AcceptTcpClientAsync(serverCts.Token); }
                 catch (OperationCanceledException) { return; }
                 catch (System.Net.Sockets.SocketException) { return; }
+                catch (ObjectDisposedException) { return; }
                 _ = Task.Run(async () =>
                 {
                     using (conn)
@@ -409,9 +410,11 @@ public class JobCommandRetryTests
         }
         finally
         {
+            // Cancel and drain the accept loop before stopping the listener: Stop() while the
+            // loop is about to call AcceptTcpClientAsync would make it throw InvalidOperationException.
             serverCts.Cancel();
-            listener.Stop();
             await server;
+            listener.Stop();
         }
     }
 
