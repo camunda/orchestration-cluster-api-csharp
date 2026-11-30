@@ -658,6 +658,16 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         {
             var result = await _handler(job, ct).ConfigureAwait(false);
 
+            // The handler already sent complete, fail or throwError for this job itself: its
+            // outcome is succeeded or unknown, so never follow up with an automatic complete (#586).
+            if (ledger.CommandSent)
+            {
+                if (_logger.IsEnabled(LogLevel.Debug))
+                    _logger.LogDebug("JobWorker '{Name}': handler already sent a command for job {JobKey}; skipping automatic completion",
+                        _name, job.JobKey);
+                return;
+            }
+
             // If the handler returned a full JobCompletionRequest (e.g. with
             // corrections or a denial), forward it as-is. Otherwise treat the
             // return value as output variables.
