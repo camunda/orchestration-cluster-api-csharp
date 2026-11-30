@@ -1,3 +1,10 @@
+# [11.0.0-alpha.22](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.21...v11.0.0-alpha.22) (2026-11-30)
+
+
+### Features
+
+* add example coverage for getVariableHistoryItem ([#594](https://github.com/camunda/orchestration-cluster-api-csharp/issues/594)) ([82c08b1](https://github.com/camunda/orchestration-cluster-api-csharp/commit/82c08b12b06be30d9b395357215112917fed2cb4))
+
 # [11.0.0-alpha.21](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.20...v11.0.0-alpha.21) (2026-11-30)
 
 
