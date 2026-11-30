@@ -70,7 +70,7 @@ public partial class CamundaClient : IAsyncDisposable
     public async Task CompleteJobAsync(ActivatedJob job, JobCompletionRequest? body = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(job);
-        var request = job.JobLeaseToken is { } lease
+        var request = JobCommandAttempt.IsUsable(job.JobLeaseToken) && job.JobLeaseToken is { } lease
             ? new JobCompletionRequest
             {
                 Variables = body?.Variables,
@@ -91,7 +91,7 @@ public partial class CamundaClient : IAsyncDisposable
     public async Task FailJobAsync(ActivatedJob job, JobFailRequest? body = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(job);
-        var request = job.JobLeaseToken is { } lease
+        var request = JobCommandAttempt.IsUsable(job.JobLeaseToken) && job.JobLeaseToken is { } lease
             ? new JobFailRequest
             {
                 Retries = body?.Retries,
@@ -114,7 +114,7 @@ public partial class CamundaClient : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(job);
         ArgumentNullException.ThrowIfNull(body);
-        var request = job.JobLeaseToken is { } lease
+        var request = JobCommandAttempt.IsUsable(job.JobLeaseToken) && job.JobLeaseToken is { } lease
             ? new JobErrorRequest
             {
                 ErrorCode = body.ErrorCode,

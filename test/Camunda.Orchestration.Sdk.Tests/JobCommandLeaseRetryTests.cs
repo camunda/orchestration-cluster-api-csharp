@@ -729,6 +729,99 @@ public class JobCommandLeaseRetryTests
     }
 
     [Theory]
+    [MemberData(nameof(AllCommands))]
+    public async Task Handler_command_failing_to_serialize_is_logged_as_an_error(string command)
+    {
+        // The worker suppresses its own handler-failure path for job-command failures, so the
+        // client must report a non-HTTP command failure itself at Error level (#584).
+        var handler = new StubHandler(_ => NoContent());
+        var logs = new LogCapture();
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler, LoggerFactory = logs });
+        var bad = new Dictionary<string, object> { ["t"] = typeof(int) };
+        var calls = 0;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, ct) =>
+            {
+                Interlocked.Increment(ref calls);
+                await (command switch
+                {
+                    "completion" => client.CompleteJobAsync(job, new JobCompletionRequest { Variables = bad }, ct),
+                    "failure" => client.FailJobAsync(job, new JobFailRequest { Retries = 1, Variables = bad }, ct),
+                    _ => client.ThrowJobErrorAsync(job, new JobErrorRequest { ErrorCode = "E", Variables = bad }, ct),
+                });
+                return null;
+            });
+        worker.Start();
+
+        await WaitUntilAsync(() => Volatile.Read(ref calls) == 1 && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Contains(logs.Entries, e => e.Level == LogLevel.Error && e.Message.Contains("job 222", StringComparison.Ordinal));
+    }
+
+    public static IEnumerable<object[]> HandlerCommandThenReturns()
+    {
+        foreach (var command in Commands)
+        {
+            foreach (var status in new[] { 204, 504 })
+                yield return new object[] { command, status };
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(HandlerCommandThenReturns))]
+    public async Task No_automatic_completion_after_handler_sent_a_command_and_returned(string command, int status)
+    {
+        // A handler that sends its own command (succeeded, or caught an unknown-outcome error)
+        // and then returns normally must not get an automatic completion on top (#584).
+        var handler = new StubHandler(p => p.EndsWith($"/{command}", StringComparison.Ordinal)
+            ? (status == 204 ? NoContent() : Status(status)) : NoContent());
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+        var calls = 0;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, ct) =>
+            {
+                Interlocked.Increment(ref calls);
+                try
+                {
+                    await (command switch
+                    {
+                        "completion" => client.CompleteJobAsync(job, null, ct),
+                        "failure" => client.FailJobAsync(job, new JobFailRequest { Retries = 1 }, ct),
+                        _ => client.ThrowJobErrorAsync(job, new JobErrorRequest { ErrorCode = "E" }, ct),
+                    });
+                }
+                catch (Exception) when (!ct.IsCancellationRequested)
+                {
+                    // Swallow the command error and return normally.
+                }
+                return null;
+            });
+        worker.Start();
+
+        await WaitUntilAsync(() => Volatile.Read(ref calls) == 1 && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        foreach (var other in Commands.Where(c => c != command))
+            Assert.Equal(0, handler.Count($"/v2/jobs/222/{other}"));
+        Assert.Equal(status == 504 && command == "completion" ? 3 : 1, handler.Count($"/v2/jobs/222/{command}"));
+    }
+
+    [Fact]
+    public void Default_lease_token_does_not_count_as_fenced()
+    {
+        // default(JobLeaseToken) is a non-null nullable struct whose Value is null (JSON null).
+        Assert.False(JobCommandAttempt.HasLeaseToken(new JobCompletionRequest { JobLeaseToken = default(JobLeaseToken) }));
+        Assert.False(JobCommandAttempt.HasLeaseToken(new JobFailRequest { JobLeaseToken = default(JobLeaseToken) }));
+        Assert.False(JobCommandAttempt.HasLeaseToken(new JobErrorRequest { ErrorCode = "E", JobLeaseToken = default(JobLeaseToken) }));
+        Assert.True(JobCommandAttempt.HasLeaseToken(new JobFailRequest { JobLeaseToken = JobLeaseToken.AssumeExists(Lease) }));
+    }
+
+    [Theory]
     [MemberData(nameof(UnfencedFailAndError))]
     public async Task Handler_command_through_job_overload_honours_worker_retry_override(string command)
     {

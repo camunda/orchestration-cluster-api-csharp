@@ -267,6 +267,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             // NotSupportedException serializing its variables) is still a job-command failure,
             // not a handler error: tag it so the worker never follows up with failJob (#584).
             JobCommandFailure.Mark(ex, attempt.JobKey);
+            _logger.LogError(ex, "job {JobKey}: {Command} failed before it could be applied",
+                attempt.JobKey, command);
             throw;
         }
     }

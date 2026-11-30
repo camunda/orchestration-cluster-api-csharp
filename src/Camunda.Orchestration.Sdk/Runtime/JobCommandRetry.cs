@@ -168,11 +168,17 @@ internal sealed class JobCommandAttempt
 
     public static bool HasLeaseToken(object? body) => body switch
     {
-        JobCompletionRequest c => c.JobLeaseToken is not null,
-        JobFailRequest f => f.JobLeaseToken is not null,
-        JobErrorRequest e => e.JobLeaseToken is not null,
+        JobCompletionRequest c => IsUsable(c.JobLeaseToken),
+        JobFailRequest f => IsUsable(f.JobLeaseToken),
+        JobErrorRequest e => IsUsable(e.JobLeaseToken),
         _ => false,
     };
+
+    /// <summary>
+    /// Whether a lease token actually fences a command. <c>default(JobLeaseToken)</c> is non-null
+    /// as a nullable struct but has a null value (serialized as JSON null), so it is unfenced.
+    /// </summary>
+    public static bool IsUsable(JobLeaseToken? token) => !string.IsNullOrEmpty(token?.Value);
 
     /// <summary>Extracts the job key from <c>/jobs/{key}/...</c>.</summary>
     public static string? KeyFromPath(string path)

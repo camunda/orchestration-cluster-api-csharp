@@ -589,6 +589,11 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         {
             var result = await _handler(job, ct).ConfigureAwait(false);
 
+            // The handler already sent complete/fail/throwError for this job (succeeded, or its
+            // outcome is unknown): never follow up with an automatic completion (#584).
+            if (CommandAlreadySent(ledger, job))
+                return;
+
             // If the handler returned a full JobCompletionRequest (e.g. with
             // corrections or a denial), forward it as-is. Otherwise treat the
             // return value as output variables.
@@ -599,7 +604,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
             // A leased job's token must ride the fenced command. Copy first when the request
             // is the caller's object, so this job's token is never written into a request a
             // handler might reuse across jobs.
-            if (job.JobLeaseToken is { } lease)
+            if (JobCommandAttempt.IsUsable(job.JobLeaseToken) && job.JobLeaseToken is { } lease)
             {
                 completionRequest = new JobCompletionRequest
                 {
@@ -688,7 +693,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         if (!ledger.CommandSent)
             return false;
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("JobWorker '{Name}': a command for job {JobKey} was already sent; not following up with failJob or throwError",
+            _logger.LogDebug("JobWorker '{Name}': a command for job {JobKey} was already sent; not following up with another job command",
                 _name, job.JobKey);
         return true;
     }
