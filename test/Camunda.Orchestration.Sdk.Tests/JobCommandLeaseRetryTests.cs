@@ -1098,6 +1098,58 @@ public class JobCommandLeaseRetryTests
             Assert.All(engine.Pins, pin => Assert.True(pin < cutoff, $"engine pinned to {pin}, cutoff {cutoff}"));
     }
 
+    [Theory]
+    [MemberData(nameof(UnfencedRetryFirstFailures))]
+    public async Task Supplied_http_client_retry_is_cancelled_when_another_caller_advances_engine_time(string command, int first)
+    {
+        // On EngineTimeProvider the watchdog cannot be a timer (it would advance the clock).
+        // It must still cancel a held retry once another caller moves engine time past the cutoff.
+        var engine = new FakeEngine();
+        using var clock = new EngineTimeProvider(engine, DateTimeOffset.UnixEpoch);
+        var now = clock.GetUtcNow().ToUnixTimeMilliseconds();
+        var deadline = now + 5 * 60 * 1000 + 60 * 60 * 1000;
+        var cutoff = deadline - 5 * 60 * 1000;
+        var job = UnleasedJob(deadline);
+        var n = 0;
+        var forwardedLate = 0;
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var holder = new HoldingHandler(async (request, ct) =>
+        {
+            if (Interlocked.Increment(ref n) == 1)
+                return Status(first);
+            held.TrySetResult();
+            // Real-time safety net only: the test cancels this by advancing engine time.
+            await Task.Delay(TimeSpan.FromSeconds(60), ct);
+            Interlocked.Increment(ref forwardedLate);
+            return Status(204);
+        });
+        using var http = new HttpClient(holder) { BaseAddress = new Uri("https://mock.local/v2/") };
+        using var client = new CamundaClient(new CamundaOptions
+        {
+            Config = Config(c => c["CAMUNDA_JOB_COMMAND_RETRY_UNFENCED"] = "within-lease"),
+            HttpClient = http,
+            TimeProvider = clock,
+        });
+        var settings = new JobCommandRetrySettings(UnfencedJobCommandRetry.WithinLease, 5 * 60 * 1000);
+        var activated = new ActivatedJob(job, clock) { CommandRetrySettings = settings };
+
+        var pending = command == "failure"
+            ? client.FailJobAsync(activated, new JobFailRequest { Retries = 1 })
+            : client.ThrowJobErrorAsync(activated, new JobErrorRequest { ErrorCode = "E" });
+
+        await held.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        lock (engine.Pins)
+            Assert.All(engine.Pins, pin => Assert.True(pin < cutoff, $"engine pinned to {pin}, cutoff {cutoff}"));
+        // Another caller moves the shared engine clock past the cutoff.
+        await clock.AdvanceAsync(TimeSpan.FromHours(2));
+
+        var ex = await Assert.ThrowsAsync<HttpSdkException>(() => pending).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(first, ex.Status);
+        Assert.Equal(2, n);
+        Assert.Equal(0, forwardedLate);
+    }
+
     private sealed class HoldingHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => send(request, ct);
