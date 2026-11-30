@@ -6463,7 +6463,33 @@ public partial class CamundaClient
     /// search, this endpoint returns the full value of the variable after the change and doesn&apos;t
     /// truncate it.
     /// </summary>
-    /// <remarks>Operation: getVariableHistoryItem</remarks>
+    /// <remarks>
+    /// Operation: getVariableHistoryItem
+    /// <para><b>Example:</b></para>
+    /// <code>
+    /// public static async Task GetVariableHistoryItemExample(
+    ///     VariableHistoryItemKey variableHistoryItemKey)
+    /// {
+    ///     using var client = CamundaClient.Create();
+    /// 
+    ///     var result = await client.GetVariableHistoryItemAsync(variableHistoryItemKey);
+    ///     Console.WriteLine($&quot;{result.Timestamp}: {result.Name} = {result.Value}&quot;);
+    /// }
+    /// </code>
+    /// </remarks>
+    /// <example>
+    /// <para><b>Example:</b></para>
+    /// <code>
+    /// public static async Task GetVariableHistoryItemExample(
+    ///     VariableHistoryItemKey variableHistoryItemKey)
+    /// {
+    ///     using var client = CamundaClient.Create();
+    /// 
+    ///     var result = await client.GetVariableHistoryItemAsync(variableHistoryItemKey);
+    ///     Console.WriteLine($&quot;{result.Timestamp}: {result.Name} = {result.Value}&quot;);
+    /// }
+    /// </code>
+    /// </example>
     public async Task<VariableHistoryItemResult> GetVariableHistoryItemAsync(VariableHistoryItemKey variableHistoryItemKey, ConsistencyOptions<VariableHistoryItemResult>? consistency = null, CancellationToken ct = default)
     {
         var path = $"/variables/history/{Uri.EscapeDataString(FormatParam(variableHistoryItemKey))}";
