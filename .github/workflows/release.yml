@@ -28,6 +28,29 @@ permissions:
   id-token: write
 
 jobs:
+  # Blocks publishing while this branch has open security alerts. It has no `needs` so its
+  # wait for CodeQL to analyse github.sha (up to 20 min) overlaps with `generate`. The default
+  # sha is the pushed commit, which CodeQL analyses; the `fix(gen): ... [skip ci]` drift commit
+  # that `generate` may add on top is not analysed, but carries only regenerated code.
+  security-gate:
+    permissions:
+      contents: read
+      security-events: read
+      id-token: write   # Vault login in the gate's read-only collect job
+    uses: camunda/sdk-infra/.github/workflows/sdk-security-gate.yml@v1
+    with:
+      # Report-only during rollout: findings and gate errors are warnings.
+      # Switch to enforce (remove this line) once existing alerts are triaged and the
+      # camunda-sdk-automation App has Dependabot/secret scanning read access.
+      mode: report
+      override-reason: ${{ vars.SECURITY_GATE_OVERRIDE_REASON }}
+      override-expires: ${{ vars.SECURITY_GATE_OVERRIDE_EXPIRES }}
+    secrets:
+      VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
+      VAULT_JWT_PATH: ${{ secrets.VAULT_JWT_PATH }}
+      VAULT_JWT_ROLE: ${{ secrets.VAULT_JWT_ROLE }}
+      VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
+
   spec-ref-guard:
     uses: camunda/sdk-infra/.github/workflows/sdk-spec-ref-guard.yml@v1
     with:
@@ -184,7 +207,7 @@ jobs:
 
   publish:
     name: Version & Publish (${{ github.ref_name }})
-    needs: generate
+    needs: [security-gate, generate]
     runs-on: ubuntu-latest
     steps:
       # semantic-release commits and pushes to a ruleset-protected branch; GITHUB_TOKEN
@@ -316,7 +339,7 @@ jobs:
             release-assets/
 
   notify-release-failure:
-    needs: [spec-ref-guard, generate, publish]
+    needs: [security-gate, spec-ref-guard, generate, publish]
     if: ${{ always() && contains(needs.*.result, 'failure') }}
     permissions: {}
     uses: camunda/sdk-infra/.github/workflows/sdk-slack-notify.yml@v1
