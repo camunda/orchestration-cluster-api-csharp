@@ -1004,6 +1004,52 @@ public class JobCommandLeaseRetryTests
         Assert.Equal(first, ex.Status);
         Assert.Equal(1, guardFired);
         Assert.Equal(1, handler.Count($"/v2/jobs/222/{command}"));
+        // The abandoned retry replays the first response; it is one backpressure signal, not two.
+        Assert.Equal(first == 429 ? 1 : 0, client.GetBackpressureState().Consecutive);
+    }
+
+    [Theory]
+    [MemberData(nameof(UnfencedRetryFirstFailures))]
+    public async Task Supplied_http_client_cannot_hold_an_unfenced_retry_past_the_cutoff(string command, int first)
+    {
+        // A supplied HttpClient bypasses the SDK's AuthHandler. A handler in it that holds the
+        // retry (e.g. slow custom auth) must be cancelled at the cutoff, not forward it late.
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        // Cutoff = deadline - 5 min, so it falls ~1.5 s from now.
+        var job = UnleasedJob(now + 5 * 60 * 1000 + 1500);
+        var n = 0;
+        var forwardedLate = 0;
+        var holder = new HoldingHandler(async (request, ct) =>
+        {
+            if (Interlocked.Increment(ref n) == 1)
+                return Status(first);
+            // Safety net only: the cutoff token is expected to cancel this within ~1.5 s.
+            await Task.Delay(TimeSpan.FromSeconds(60), ct);
+            Interlocked.Increment(ref forwardedLate);
+            return Status(204);
+        });
+        using var http = new HttpClient(holder) { BaseAddress = new Uri("https://mock.local/v2/") };
+        using var client = new CamundaClient(new CamundaOptions
+        {
+            Config = Config(c => c["CAMUNDA_JOB_COMMAND_RETRY_UNFENCED"] = "within-lease"),
+            HttpClient = http,
+        });
+        var settings = new JobCommandRetrySettings(UnfencedJobCommandRetry.WithinLease, 5 * 60 * 1000);
+        var activated = new ActivatedJob(job, TimeProvider.System) { CommandRetrySettings = settings };
+
+        var ex = await Assert.ThrowsAsync<HttpSdkException>(() => command == "failure"
+            ? client.FailJobAsync(activated, new JobFailRequest { Retries = 1 })
+            : client.ThrowJobErrorAsync(activated, new JobErrorRequest { ErrorCode = "E" }));
+
+        Assert.Equal(first, ex.Status);
+        Assert.Equal(2, n);
+        Assert.Equal(0, forwardedLate);
+        Assert.Equal(first == 429 ? 1 : 0, client.GetBackpressureState().Consecutive);
+    }
+
+    private sealed class HoldingHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => send(request, ct);
     }
 
     [Fact]

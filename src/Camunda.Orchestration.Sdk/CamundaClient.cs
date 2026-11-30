@@ -183,6 +183,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         var attempts = 0;
         var sawUnknown = false;
         Exception? previousError = null;
+        Exception? backpressureRecorded = null;
 
         async Task<T> Attempt()
         {
@@ -230,8 +231,13 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 _randomSource,
                 ex =>
                 {
-                    if (IsBackpressureSignal(ex))
+                    // An abandoned (unsent) retry rethrows the previous attempt's error: that is
+                    // the same server response, so it must not feed backpressure a second time.
+                    if (IsBackpressureSignal(ex) && !ReferenceEquals(ex, backpressureRecorded))
+                    {
+                        backpressureRecorded = ex;
                         _bp.RecordBackpressure();
+                    }
                     return JobCommandRetryPolicy.Classify(ex, operationId, attempt.Fenced, scope);
                 },
                 (ex, delay) =>
@@ -448,7 +454,30 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 Guard();
             }
         }
-        var response = await _httpClient.SendAsync(request, ct);
+        HttpResponseMessage response;
+        if (isJobCommand && jobCommand?.SendCutoffMs is { } sendCutoff)
+        {
+            // The guard above and in AuthHandler only runs in the SDK's own pipeline. A supplied
+            // HttpClient may hold the request in its own handlers past the cutoff, so bound the
+            // whole send with a token that cancels at the cutoff.
+            var remaining = sendCutoff - _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+            using var cutoffCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            using var timer = _timeProvider.CreateTimer(
+                static s => { try { ((CancellationTokenSource)s!).Cancel(); } catch (ObjectDisposedException) { } },
+                cutoffCts, TimeSpan.FromMilliseconds(Math.Max(0, remaining)), Timeout.InfiniteTimeSpan);
+            try
+            {
+                response = await _httpClient.SendAsync(request, cutoffCts.Token);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested && cutoffCts.IsCancellationRequested)
+            {
+                throw new JobCommandCutoffException();
+            }
+        }
+        else
+        {
+            response = await _httpClient.SendAsync(request, ct);
+        }
 
         if (!response.IsSuccessStatusCode)
         {
