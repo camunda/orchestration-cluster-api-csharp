@@ -259,6 +259,24 @@ jobs:
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
 
+      # The checker and the retry driver must come from the commit the security gate
+      # checked, not from the branch tip they are checking: a commit merged since could
+      # otherwise change them. Later steps use $GATED_SCRIPTS for both.
+      - name: Load the release scripts from the gated commit
+        run: |
+          set -uo pipefail
+          dir="${RUNNER_TEMP}/gated"
+          mkdir -p "$dir"
+          if git archive "$GATED_SHA" scripts | tar -x -C "$dir"; then
+            echo "GATED_SCRIPTS=${dir}/scripts" >> "$GITHUB_ENV"
+          elif [ "$SECURITY_GATE_MODE" = "report" ]; then
+            echo "::warning::could not read scripts/ from ${GATED_SHA}; using the branch tip's (security gate in report mode; not blocking)"
+            echo "GATED_SCRIPTS=${GITHUB_WORKSPACE}/scripts" >> "$GITHUB_ENV"
+          else
+            echo "::error::could not read scripts/ from ${GATED_SHA}, the commit the security gate checked."
+            exit 1
+          fi
+
       - name: Fetch remote refs for semantic-release
         run: |
           set -euo pipefail
@@ -272,7 +290,7 @@ jobs:
       # The reset above adopts the branch tip, which may hold commits merged after the
       # security gate checked github.sha. Only release-automation commits may sit on top.
       - name: Check the release only adds automation commits to the gated commit
-        run: bash scripts/check-gated-commits.sh
+        run: bash "${GATED_SCRIPTS}/check-gated-commits.sh"
 
       - name: Export stable line config
         run: |
@@ -332,7 +350,8 @@ jobs:
         # Retries in place if semantic-release's version-bump push to this
         # branch loses a race with a concurrent merge (see script for why
         # this is safe to retry rather than requiring a whole new run).
-        run: bash scripts/publish-with-retry.sh
+        # From the gated commit, like the checker it calls after each retry's reset.
+        run: bash "${GATED_SCRIPTS}/publish-with-retry.sh"
 
       - name: Build Docs
         if: github.ref_name == 'main'
