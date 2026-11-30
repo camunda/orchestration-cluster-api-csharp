@@ -72,9 +72,7 @@ public class SecretLeakageTests
 
         using var oauth = new OAuthManager(
             OAuthConfigWithSentinel(),
-            logs.CreateLogger("oauth"),
-            TimeProvider.System,
-            CamundaRandomSource.Live);
+            logs.CreateLogger("oauth"));
 
         var token = await oauth.GetTokenAsync(client);
         Assert.Equal(AccessTokenSentinel, token);
@@ -104,9 +102,7 @@ public class SecretLeakageTests
 
         using var oauth = new OAuthManager(
             OAuthConfigWithSentinel(),
-            logs.CreateLogger("oauth"),
-            TimeProvider.System,
-            CamundaRandomSource.Live);
+            logs.CreateLogger("oauth"));
 
         var ex = await Assert.ThrowsAsync<CamundaAuthException>(() => oauth.GetTokenAsync(client));
         Assert.Equal(CamundaAuthErrorCode.TokenFetchFailed, ex.Code);
@@ -145,11 +141,11 @@ public class SecretLeakageTests
         {
             Config = new Dictionary<string, string>
             {
-                [ConfigKeys.RestAddress] = "https://mock.local",
-                [ConfigKeys.AuthStrategy] = "BASIC",
-                [ConfigKeys.BasicAuthUsername] = "sentinel-user",
-                [ConfigKeys.BasicAuthPassword] = BasicPasswordSentinel,
-                [ConfigKeys.HttpRetryMaxAttempts] = "1",
+                ["CAMUNDA_REST_ADDRESS"] = "https://mock.local",
+                ["CAMUNDA_AUTH_STRATEGY"] = "BASIC",
+                ["CAMUNDA_BASIC_AUTH_USERNAME"] = "sentinel-user",
+                ["CAMUNDA_BASIC_AUTH_PASSWORD"] = BasicPasswordSentinel,
+                ["CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS"] = "1",
             },
             HttpMessageHandler = handler,
             LoggerFactory = logs,
@@ -286,10 +282,10 @@ public class SecretLeakageTests
         {
             Config = new Dictionary<string, string>
             {
-                [ConfigKeys.RestAddress] = "https://mock.local",
-                [ConfigKeys.AuthStrategy] = "BASIC",
-                [ConfigKeys.BasicAuthUsername] = "sentinel-user",
-                [ConfigKeys.BasicAuthPassword] = BasicPasswordSentinel,
+                ["CAMUNDA_REST_ADDRESS"] = "https://mock.local",
+                ["CAMUNDA_AUTH_STRATEGY"] = "BASIC",
+                ["CAMUNDA_BASIC_AUTH_USERNAME"] = "sentinel-user",
+                ["CAMUNDA_BASIC_AUTH_PASSWORD"] = BasicPasswordSentinel,
             },
             HttpMessageHandler = new MockHttpMessageHandler(),
         });
@@ -344,16 +340,16 @@ public class SecretLeakageTests
         {
             Config = new Dictionary<string, string>
             {
-                [ConfigKeys.RestAddress] = "https://mock.local",
-                [ConfigKeys.AuthStrategy] = "OAUTH",
-                [ConfigKeys.ClientId] = "sentinel-client-id",
-                [ConfigKeys.ClientSecret] = ClientSecretSentinel,
-                [ConfigKeys.OAuthUrl] = tokenUrl,
-                [ConfigKeys.TokenAudience] = "test-audience",
-                [ConfigKeys.OAuthRetryMax] = "1",
-                [ConfigKeys.OAuthRetryBaseDelayMs] = "1",
-                [ConfigKeys.OAuthTimeoutMs] = "5000",
-                [ConfigKeys.HttpRetryMaxAttempts] = "1",
+                ["CAMUNDA_REST_ADDRESS"] = "https://mock.local",
+                ["CAMUNDA_AUTH_STRATEGY"] = "OAUTH",
+                ["CAMUNDA_CLIENT_ID"] = "sentinel-client-id",
+                ["CAMUNDA_CLIENT_SECRET"] = ClientSecretSentinel,
+                ["CAMUNDA_OAUTH_URL"] = tokenUrl,
+                ["CAMUNDA_TOKEN_AUDIENCE"] = "test-audience",
+                ["CAMUNDA_OAUTH_RETRY_MAX"] = "1",
+                ["CAMUNDA_OAUTH_RETRY_BASE_DELAY_MS"] = "1",
+                ["CAMUNDA_OAUTH_TIMEOUT_MS"] = "5000",
+                ["CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS"] = "1",
             },
             HttpMessageHandler = resourceHandler,
             LoggerFactory = logs,
