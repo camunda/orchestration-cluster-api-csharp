@@ -321,6 +321,16 @@ internal sealed class JobCommandCutoffException() : Exception("job command retry
 }
 
 /// <summary>
+/// Thrown when a retry of an unfenced job command was already in flight (handed to the
+/// <see cref="HttpClient"/>) when its lease cutoff passed and was cancelled. The request may have
+/// reached the server, so the outcome is unknown: it derives from
+/// <see cref="OperationCanceledException"/>, which <see cref="HttpRetryExecutor.IsOutcomeUnknown"/>
+/// classifies as unknown, and is never replaced by an earlier attempt's error.
+/// </summary>
+internal sealed class JobCommandInFlightCutoffException(Exception inner)
+    : OperationCanceledException("job command retry was in flight when its lease cutoff passed; its outcome is unknown (it may have been applied)", inner);
+
+/// <summary>
 /// Tags an exception thrown by a job command with the client instance and job key it targeted, so
 /// the worker can tell a failed job command for the current job (never turned into failJob, #584)
 /// from a handler error. The client is part of the tag: the same job key on another cluster is

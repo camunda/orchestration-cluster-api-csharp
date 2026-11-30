@@ -1056,9 +1056,12 @@ public class JobCommandLeaseRetryTests
         // The cutoff watchdog is registered before SendAsync is called; jump past the cutoff.
         clock.Advance(TimeSpan.FromHours(2));
 
-        var ex = await Assert.ThrowsAsync<HttpSdkException>(() => pending);
+        // The retry was in flight when cancelled: report an unknown outcome, never the first
+        // attempt's not-applied (e.g. 429) failure.
+        var ex = await Assert.ThrowsAsync<JobCommandInFlightCutoffException>(() => pending);
 
-        Assert.Equal(first, ex.Status);
+        Assert.True(HttpRetryExecutor.IsOutcomeUnknown(ex));
+        Assert.False(HttpRetryExecutor.IsNotApplied(ex));
         Assert.Equal(2, n);
         Assert.Equal(0, forwardedLate);
         Assert.Equal(first == 429 ? 1 : 0, client.GetBackpressureState().Consecutive);
@@ -1143,9 +1146,10 @@ public class JobCommandLeaseRetryTests
         // Another caller moves the shared engine clock past the cutoff.
         await clock.AdvanceAsync(TimeSpan.FromHours(2));
 
-        var ex = await Assert.ThrowsAsync<HttpSdkException>(() => pending).WaitAsync(TimeSpan.FromSeconds(10));
+        var ex = await Assert.ThrowsAsync<JobCommandInFlightCutoffException>(() => pending).WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.Equal(first, ex.Status);
+        Assert.True(HttpRetryExecutor.IsOutcomeUnknown(ex));
+        Assert.False(HttpRetryExecutor.IsNotApplied(ex));
         Assert.Equal(2, n);
         Assert.Equal(0, forwardedLate);
     }

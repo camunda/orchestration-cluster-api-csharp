@@ -476,9 +476,12 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             {
                 response = await _httpClient.SendAsync(request, cutoffCts.Token);
             }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested && cutoffCts.IsCancellationRequested)
+            catch (OperationCanceledException oce) when (!ct.IsCancellationRequested && cutoffCts.IsCancellationRequested)
             {
-                throw new JobCommandCutoffException();
+                // The retry was already handed to the HttpClient: a handler in it may have
+                // forwarded it before the cancel, so the command may have been applied. Report
+                // an unknown outcome, never the earlier attempt's (e.g. 429) failure.
+                throw new JobCommandInFlightCutoffException(oce);
             }
         }
         else
