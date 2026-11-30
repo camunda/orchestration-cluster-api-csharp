@@ -55,6 +55,9 @@ internal sealed class AuthHandler : DelegatingHandler
             request.Headers.TryAddWithoutValidation("Authorization", _basicHeader);
         }
 
+        // A job-command retry bound by a lease cutoff must not be sent once the cutoff passed,
+        // which token acquisition above may have taken it past.
+        JobCommandCutoffException.Check(request);
         return await base.SendAsync(request, ct);
     }
 

@@ -653,7 +653,8 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         // Tracks whether any complete/fail/throwError for this job was sent (by the worker or the
         // handler). Once one was, its outcome is succeeded or unknown: no follow-up command,
         // including after a cancellation (#584).
-        using var ledgerScope = JobCommandLedger.Enter(job.JobKey.Value, out var ledger);
+        using var ledgerScope = JobCommandLedger.Enter(
+            _client, job.JobKey.Value, job.JobLeaseToken?.Value, job.Deadline, out var ledger);
         try
         {
             var result = await _handler(job, ct).ConfigureAwait(false);
@@ -742,7 +743,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                 _logger.LogDebug("JobWorker '{Name}': job {JobKey} cancelled due to worker shutdown",
                     _name, job.JobKey);
         }
-        catch (Exception ex) when (JobCommandFailure.Targets(ex, job.JobKey.Value))
+        catch (Exception ex) when (JobCommandFailure.Targets(ex, _client.InstanceId, job.JobKey.Value))
         {
             // The handler issued a job command for its own job and it failed. The client already
             // logged it; a follow-up failJob would just fail the same way or race the first

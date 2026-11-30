@@ -117,31 +117,63 @@ internal sealed class JobCommandScope
 /// (complete, fail, throwError) for that job may already have reached the engine. Once one has,
 /// its outcome is succeeded or unknown, so the worker must never follow up with failJob or
 /// throwError, also not on cancellation (#584).
+/// <para>The record is keyed by the client instance (one client talks to one cluster), the job
+/// key and the activation (lease token, else deadline), so a command for the same job key sent
+/// through another client (another cluster) or for another activation never marks it.</para>
 /// </summary>
 internal sealed class JobCommandLedger
 {
     private static readonly AsyncLocal<JobCommandLedger?> Current = new();
     private int _sent;
 
+    public required object Client { get; init; }
     public required string JobKey { get; init; }
 
-    /// <summary>Whether a command for <see cref="JobKey"/> was handed to the transport.</summary>
+    /// <summary>The activation's lease token, when the job was activated with a lease.</summary>
+    public string? LeaseToken { get; init; }
+
+    /// <summary>The activation's deadline (epoch ms).</summary>
+    public long DeadlineMs { get; init; }
+
+    /// <summary>Whether a command for this activation was handed to the transport.</summary>
     public bool CommandSent => Volatile.Read(ref _sent) != 0;
 
-    /// <summary>Sets a fresh ambient ledger for <paramref name="jobKey"/> until the handle is disposed.</summary>
-    public static IDisposable Enter(string jobKey, out JobCommandLedger ledger)
+    /// <summary>Sets a fresh ambient ledger for one activation until the handle is disposed.</summary>
+    public static IDisposable Enter(object client, string jobKey, string? leaseToken, long deadlineMs, out JobCommandLedger ledger)
     {
         var previous = Current.Value;
-        ledger = new JobCommandLedger { JobKey = jobKey };
+        ledger = new JobCommandLedger
+        {
+            Client = client,
+            JobKey = jobKey,
+            LeaseToken = string.IsNullOrEmpty(leaseToken) ? null : leaseToken,
+            DeadlineMs = deadlineMs,
+        };
         Current.Value = ledger;
         return new Restore(previous);
     }
 
-    /// <summary>Called just before a job command is sent; marks the ambient ledger if it is for that job.</summary>
-    public static void RecordSent(string? jobKey)
+    /// <summary>
+    /// Called just before a job command is sent; marks the ambient ledger if the command targets
+    /// its activation: same client, same job key, and the same lease token (when both sides know
+    /// one), else the same deadline (when the command carries a job scope). A command whose
+    /// activation is unknown (a raw by-key call) is attributed conservatively.
+    /// </summary>
+    public static void RecordSent(object client, string? jobKey, string? leaseToken, long? deadlineMs)
     {
-        if (Current.Value is { } ledger && jobKey is not null && ledger.JobKey == jobKey)
+        if (Current.Value is { } ledger && ledger.Matches(client, jobKey, leaseToken, deadlineMs))
             Interlocked.Exchange(ref ledger._sent, 1);
+    }
+
+    internal bool Matches(object client, string? jobKey, string? leaseToken, long? deadlineMs)
+    {
+        if (!ReferenceEquals(Client, client) || jobKey is null || JobKey != jobKey)
+            return false;
+        if (!string.IsNullOrEmpty(leaseToken) && LeaseToken is not null)
+            return LeaseToken == leaseToken;
+        if (deadlineMs is { } d)
+            return d == DeadlineMs;
+        return true;
     }
 
     private sealed class Restore(JobCommandLedger? previous) : IDisposable
@@ -165,6 +197,22 @@ internal sealed class JobCommandAttempt
 
     /// <summary>Whether the request carried a job lease token.</summary>
     public bool Fenced { get; set; }
+
+    /// <summary>
+    /// When set, the attempt must not be sent at or after this time (epoch ms): an unfenced
+    /// fail/throwError retry is bound by <c>deadline - margin</c>. Checked immediately before the
+    /// request is handed to the network, after any token acquisition or backoff.
+    /// </summary>
+    public long? SendCutoffMs { get; set; }
+
+    /// <summary>The lease token value a request body carries, if usable.</summary>
+    public static string? LeaseTokenOf(object? body) => (body switch
+    {
+        JobCompletionRequest c => c.JobLeaseToken?.Value,
+        JobFailRequest f => f.JobLeaseToken?.Value,
+        JobErrorRequest e => e.JobLeaseToken?.Value,
+        _ => null,
+    }) is { Length: > 0 } token ? token : null;
 
     public static bool HasLeaseToken(object? body) => body switch
     {
@@ -231,30 +279,60 @@ internal static class JobCommandRetryPolicy
     {
         if (operationId == "completeJob" || fenced)
             return true;
-        if (HttpRetryExecutor.IsNotApplied(ex) && !earlierUnknown)
-            return true;
-        if (scope is null)
-            return false;
-        var cutoff = scope.DeadlineMs - scope.Settings.LeaseMarginMs;
+        // Without a known deadline, only a certainly-not-applied command is retried.
+        if (SendCutoff(operationId, fenced, scope) is not { } cutoff)
+            return HttpRetryExecutor.IsNotApplied(ex) && !earlierUnknown;
+        // With a known deadline, every retry of an unfenced fail/throwError (also after a
+        // not-applied response) must start before deadline - margin: after the deadline another
+        // worker may hold the job, and an unfenced command would hit its activation.
         return nowMs + (long)delay.TotalMilliseconds < cutoff;
+    }
+
+    /// <summary>
+    /// The time (epoch ms) at or after which a retry of this command must not be sent, or
+    /// <c>null</c> when no lease cutoff applies (complete, fenced commands, or no known deadline).
+    /// </summary>
+    public static long? SendCutoff(string operationId, bool fenced, JobCommandScope? scope) =>
+        operationId == "completeJob" || fenced || scope is null
+            ? null
+            : scope.DeadlineMs - scope.Settings.LeaseMarginMs;
+}
+
+/// <summary>
+/// Thrown (and handled inside the client's retry loop) when a retry of an unfenced job command
+/// reaches the network only at or after its lease cutoff; the retry is abandoned unsent.
+/// </summary>
+internal sealed class JobCommandCutoffException() : Exception("job command retry reached its lease cutoff before it was sent")
+{
+    public static readonly HttpRequestOptionsKey<Action> GuardKey = new("Camunda.JobCommand.SendGuard");
+
+    /// <summary>Runs the pre-send guard attached to <paramref name="request"/>, if any.</summary>
+    public static void Check(HttpRequestMessage request)
+    {
+        if (request.Options.TryGetValue(GuardKey, out var guard))
+            guard();
     }
 }
 
 /// <summary>
-/// Tags an exception thrown by a job command with the job key it targeted, so the worker can tell
-/// a failed job command for the current job (never turned into failJob, #584) from a handler error.
+/// Tags an exception thrown by a job command with the client instance and job key it targeted, so
+/// the worker can tell a failed job command for the current job (never turned into failJob, #584)
+/// from a handler error. The client is part of the tag: the same job key on another cluster is
+/// another job.
 /// </summary>
 internal static class JobCommandFailure
 {
     private const string DataKey = "Camunda.JobCommandFailure.JobKey";
 
-    public static void Mark(Exception ex, string? jobKey)
+    private static string Tag(string clientId, string jobKey) => clientId + "/" + jobKey;
+
+    public static void Mark(Exception ex, string clientId, string? jobKey)
     {
         if (jobKey is null)
             return;
         try
         {
-            ex.Data[DataKey] = jobKey;
+            ex.Data[DataKey] = Tag(clientId, jobKey);
         }
         catch (ArgumentException)
         {
@@ -265,18 +343,19 @@ internal static class JobCommandFailure
         }
     }
 
-    /// <summary>Whether <paramref name="ex"/> (or any inner exception) is a failed job command for <paramref name="jobKey"/>.</summary>
-    public static bool Targets(Exception? ex, string jobKey)
+    /// <summary>Whether <paramref name="ex"/> (or any inner exception) is a failed job command for <paramref name="jobKey"/> sent through the client <paramref name="clientId"/>.</summary>
+    public static bool Targets(Exception? ex, string clientId, string jobKey)
     {
+        var tag = Tag(clientId, jobKey);
         for (var depth = 0; ex is not null && depth < 16; depth++)
         {
-            if (ex.Data[DataKey] is string key && key == jobKey)
+            if (ex.Data[DataKey] is string key && key == tag)
                 return true;
             if (ex is AggregateException agg)
             {
                 foreach (var inner in agg.InnerExceptions)
                 {
-                    if (Targets(inner, jobKey))
+                    if (Targets(inner, clientId, jobKey))
                         return true;
                 }
                 return false;
