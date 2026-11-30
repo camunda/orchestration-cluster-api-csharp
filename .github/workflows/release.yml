@@ -178,6 +178,7 @@ jobs:
           if git diff --quiet; then echo "changed=false" >> $GITHUB_OUTPUT; else echo "changed=true" >> $GITHUB_OUTPUT; fi
 
       - name: Commit generated artifacts (canonical)
+        id: regen
         if: steps.detect.outputs.changed == 'true' && matrix.stack == 'simple'
         env:
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
@@ -194,6 +195,8 @@ jobs:
           # workflows, so without it this push would start another release run.
           git commit -m "fix(gen): regenerate artifacts [skip ci]"
           git push origin "HEAD:${{ github.ref_name }}"
+          # publish allows exactly this commit on top of the one the security gate checked.
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Stop Integration Stack
         if: always()
@@ -205,6 +208,8 @@ jobs:
 
     outputs:
       changed: ${{ steps.detect.outputs.changed }}
+      # Only the `simple` leg commits; the other leg's empty value does not overwrite it.
+      regen-sha: ${{ steps.regen.outputs.sha }}
 
   publish:
     name: Version & Publish (${{ github.ref_name }})
@@ -213,6 +218,8 @@ jobs:
     env:
       # Read by scripts/check-gated-commits.sh, here and in publish-with-retry.sh.
       GATED_SHA: ${{ github.sha }}
+      # The only commit this run adds on top of GATED_SHA before semantic-release.
+      ALLOWED_SHAS: ${{ needs.generate.outputs.regen-sha }}
       SECURITY_GATE_MODE: report   # keep in step with the security-gate job's `mode`
     steps:
       # semantic-release commits and pushes to a ruleset-protected branch; GITHUB_TOKEN
