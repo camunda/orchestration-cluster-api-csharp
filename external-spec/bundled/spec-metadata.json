@@ -1,6 +1,6 @@
 {
   "schemaVersion": "2.0.0",
-  "specHash": "sha256:a6633f08edb59cae9ee42085e0dd5d933876850f6a4a87f3bdfa66f7dbaf4f1c",
+  "specHash": "sha256:f58cdcea03d867c2f88767cb3f1195f6c47c1d2eeedfcd18cf6624bdbda6960f",
   "semanticKeys": [
     {
       "name": "AgentDefinitionKey",
@@ -3419,6 +3419,14 @@
       "operationId": "searchVariableHistory",
       "path": "/variables/history/search",
       "method": "post",
+      "tags": [
+        "Variable"
+      ]
+    },
+    {
+      "operationId": "getVariableHistoryItem",
+      "path": "/variables/history/{variableHistoryItemKey}",
+      "method": "get",
       "tags": [
         "Variable"
       ]
@@ -13996,6 +14004,43 @@
       }
     },
     {
+      "operationId": "getVariableHistoryItem",
+      "path": "/variables/history/{variableHistoryItemKey}",
+      "method": "get",
+      "tags": [
+        "Variable"
+      ],
+      "summary": "Get variable history item",
+      "description": "Get a variable history item by its key.\n\nA variable history item records one change of a variable. Unlike the variable history\nsearch, this endpoint returns the full value of the variable after the change and doesn't\ntruncate it.",
+      "eventuallyConsistent": true,
+      "hasRequestBody": false,
+      "requestBodyUnion": false,
+      "bodyOnly": false,
+      "pathParams": [
+        "variableHistoryItemKey"
+      ],
+      "queryParams": [],
+      "requestBodyUnionRefs": [],
+      "optionalTenantIdInBody": false,
+      "optionalTenantIdInBodyVariants": [],
+      "optionalTenantIdsInBody": false,
+      "sourceFile": "variables.yaml",
+      "requestBodyContentTypes": [],
+      "successResponseSchemaRef": "VariableHistoryItemResult",
+      "successStatus": 200,
+      "vendorExtensions": {
+        "x-eventually-consistent": true,
+        "x-required-permissions": [
+          {
+            "resourceType": "PROCESS_DEFINITION",
+            "permissionType": "READ_PROCESS_INSTANCE"
+          }
+        ],
+        "x-added-in-version": "8.11",
+        "x-scope": "physical-tenant"
+      }
+    },
+    {
       "operationId": "searchVariables",
       "path": "/variables/search",
       "method": "post",
@@ -14292,8 +14337,8 @@
   "integrity": {
     "totalSemanticKeys": 47,
     "totalUnions": 78,
-    "totalOperations": 253,
-    "totalEventuallyConsistent": 96,
+    "totalOperations": 254,
+    "totalEventuallyConsistent": 97,
     "totalDeprecatedEnumSchemas": 2,
     "totalSemanticProviders": 23
   }

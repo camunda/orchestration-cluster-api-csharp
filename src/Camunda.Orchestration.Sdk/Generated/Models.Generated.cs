@@ -32438,6 +32438,136 @@ internal sealed class VariableHistoryItemOperationTypeFilterPropertyJsonConverte
 }
 
 /// <summary>
+/// Variable history item response.
+/// </summary>
+public sealed class VariableHistoryItemResult
+{
+    /// <summary>
+    /// Full value of this variable after the change.
+    /// </summary>
+    [JsonPropertyName("value")]
+    public string Value { get; set; } = null!;
+
+    /// <summary>
+    /// The unique key of this variable history item.
+    /// </summary>
+    [JsonPropertyName("variableHistoryItemKey")]
+    public VariableHistoryItemKey VariableHistoryItemKey { get; set; }
+
+    /// <summary>
+    /// The key of the variable this history item belongs to.
+    /// </summary>
+    [JsonPropertyName("variableKey")]
+    public VariableKey VariableKey { get; set; }
+
+    /// <summary>
+    /// Name of the variable.
+    /// </summary>
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = null!;
+
+    /// <summary>
+    /// The key of the scope where this variable is directly defined. For process-level
+    /// variables, this is the process instance key. For local variables, this is the key
+    /// of the specific element instance where the variable is directly defined.
+    /// 
+    /// </summary>
+    [JsonPropertyName("scopeKey")]
+    public ScopeKey ScopeKey { get; set; }
+
+    /// <summary>
+    /// The key of the element instance that caused this change, if any.
+    /// </summary>
+    [JsonPropertyName("elementInstanceKey")]
+    public ElementInstanceKey? ElementInstanceKey { get; set; }
+
+    /// <summary>
+    /// The model-defined id of the element that caused this change, if any.
+    /// </summary>
+    [JsonPropertyName("elementId")]
+    public ElementId? ElementId { get; set; }
+
+    /// <summary>
+    /// The key of the process instance of this variable.
+    /// </summary>
+    [JsonPropertyName("processInstanceKey")]
+    public ProcessInstanceKey ProcessInstanceKey { get; set; }
+
+    /// <summary>
+    /// The key of the root process instance. The root process instance is the top-level
+    /// ancestor in the process instance hierarchy. This field is only present for data
+    /// belonging to process instance hierarchies created in version 8.9 or later.
+    /// 
+    /// </summary>
+    [JsonPropertyName("rootProcessInstanceKey")]
+    public ProcessInstanceKey? RootProcessInstanceKey { get; set; }
+
+    /// <summary>
+    /// The key of the process definition.
+    /// </summary>
+    [JsonPropertyName("processDefinitionKey")]
+    public ProcessDefinitionKey ProcessDefinitionKey { get; set; }
+
+    /// <summary>
+    /// The id of the process definition.
+    /// </summary>
+    [JsonPropertyName("processDefinitionId")]
+    public ProcessDefinitionId ProcessDefinitionId { get; set; }
+
+    /// <summary>
+    /// The tenant id of this variable.
+    /// </summary>
+    [JsonPropertyName("tenantId")]
+    public TenantId TenantId { get; set; }
+
+    /// <summary>
+    /// The timestamp when this change occurred.
+    /// </summary>
+    [JsonPropertyName("timestamp")]
+    public DateTimeOffset Timestamp { get; set; }
+
+    /// <summary>
+    /// The type of operation that produced this variable change. Camunda can add values in later
+    /// versions; clients must handle unknown values gracefully.
+    /// 
+    /// </summary>
+    [JsonPropertyName("operationType")]
+    public VariableHistoryItemOperationTypeEnum OperationType { get; set; }
+
+    /// <summary>
+    /// What wrote this variable value, for example a job completion, a script result, or a
+    /// multi-instance output collection. Camunda can add values in later versions; clients must
+    /// handle unknown values gracefully.
+    /// 
+    /// </summary>
+    [JsonPropertyName("variableOperationType")]
+    public VariableHistoryItemVariableOperationTypeEnum VariableOperationType { get; set; }
+
+    /// <summary>
+    /// The type of the actor who performed the operation. Camunda can add values in later
+    /// versions; clients must handle unknown values gracefully.
+    /// 
+    /// </summary>
+    [JsonPropertyName("actorType")]
+    public VariableHistoryItemActorTypeEnum ActorType { get; set; }
+
+    /// <summary>
+    /// The id of the user or client that caused this change, if known.
+    /// </summary>
+    [JsonPropertyName("actorId")]
+    public string? ActorId { get; set; }
+
+    /// <summary>
+    /// The element id of the agent that caused this change, for example the element id
+    /// of an ad-hoc sub-process, if any.
+    /// 
+    /// </summary>
+    [JsonPropertyName("agentElementId")]
+    public ElementId? AgentElementId { get; set; }
+
+}
+
+/// <summary>
 /// Variable history item response base.
 /// </summary>
 public sealed class VariableHistoryItemResultBase

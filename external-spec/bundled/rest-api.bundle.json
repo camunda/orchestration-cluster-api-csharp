@@ -26775,6 +26775,113 @@
         "x-scope": "physical-tenant"
       }
     },
+    "/variables/history/{variableHistoryItemKey}": {
+      "get": {
+        "x-eventually-consistent": true,
+        "tags": [
+          "Variable"
+        ],
+        "operationId": "getVariableHistoryItem",
+        "x-required-permissions": [
+          {
+            "resourceType": "PROCESS_DEFINITION",
+            "permissionType": "READ_PROCESS_INSTANCE"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "summary": "Get variable history item",
+        "description": "Get a variable history item by its key.\n\nA variable history item records one change of a variable. Unlike the variable history\nsearch, this endpoint returns the full value of the variable after the change and doesn't\ntruncate it.",
+        "parameters": [
+          {
+            "name": "variableHistoryItemKey",
+            "in": "path",
+            "required": true,
+            "description": "The key of the variable history item.",
+            "schema": {
+              "$ref": "#/components/schemas/VariableHistoryItemKey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The variable history item is successfully returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariableHistoryItemResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The provided data is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request lacks valid authentication credentials.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden. The request is not allowed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The variable history item with the given key was not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An internal error occurred while processing the request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "x-added-in-version": "8.11",
+        "x-scope": "physical-tenant"
+      }
+    },
     "/variables/search": {
       "post": {
         "x-eventually-consistent": true,
@@ -51675,6 +51782,24 @@
           "isTruncated": {
             "description": "Indicates if the value is truncated.",
             "type": "boolean"
+          }
+        }
+      },
+      "VariableHistoryItemResult": {
+        "description": "Variable history item response.",
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/VariableHistoryItemResultBase"
+          }
+        ],
+        "properties": {
+          "value": {
+            "description": "Full value of this variable after the change.",
+            "type": "string"
           }
         }
       },
