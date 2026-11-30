@@ -1,3 +1,10 @@
+# [11.0.0-alpha.21](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.20...v11.0.0-alpha.21) (2026-11-30)
+
+
+### Bug Fixes
+
+* **worker:** skip automatic complete when handler sent a terminal command ([#590](https://github.com/camunda/orchestration-cluster-api-csharp/issues/590)) ([938e5b2](https://github.com/camunda/orchestration-cluster-api-csharp/commit/938e5b2e58fc71894014c3b8ba87b1596f2d89c2)), closes [#586](https://github.com/camunda/orchestration-cluster-api-csharp/issues/586)
+
 # [11.0.0-alpha.20](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.19...v11.0.0-alpha.20) (2026-11-29)
 
 
