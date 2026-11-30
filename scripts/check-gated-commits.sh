@@ -7,6 +7,9 @@
 # commit someone merged after the gate ran, which would then be published unchecked.
 # Regeneration and version-bump commits are fine: they only carry output derived from
 # the gated source. Anything else means the gate did not check what is being released.
+# They are recognised by author AND a `[skip ci]` subject: release automation always
+# pushes with `[skip ci]`, while camunda-sdk-automation[bot] also authors squash-merged
+# agent PRs, which change source and carry no `[skip ci]`.
 #
 # SECURITY_GATE_MODE mirrors the gate's `mode` input: `report` warns, `enforce` fails.
 # The next release run, triggered by the newer commit, gates and publishes it.
@@ -40,6 +43,7 @@ unchecked=$(git log --format='%h %an: %s' "${GATED_SHA}..HEAD" \
       n = split(allowed, names, "|")
       ok = 0
       for (i = 1; i <= n; i++) if (author == names[i]) ok = 1
+      if (index(line, "[skip ci]") == 0) ok = 0
       if (!ok) print $0
     }')
 
