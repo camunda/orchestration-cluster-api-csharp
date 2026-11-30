@@ -386,6 +386,27 @@ internal static class ReadmeExamples
         // </VoidHandlerBody>
     }
 
+    private static void JobCommandRetryExample()
+    {
+        using var client = CamundaClient.Create();
+
+        // <JobCommandRetry>
+        client.CreateJobWorker(new JobWorkerConfig
+        {
+            JobType = "payment",
+            JobTimeoutMs = 30_000,
+            JobCommandRetry = new JobCommandRetryOptions
+            {
+                UnfencedFailAndError = UnfencedJobCommandRetry.WithinLease,
+                LeaseMarginMs = 5_000,
+            },
+        }, async (job, ct) =>
+        {
+            await SendNotification(job.GetVariables<NotificationInput>()!, ct);
+        });
+        // </JobCommandRetry>
+    }
+
     private static Task SendNotification(NotificationInput input, CancellationToken ct) =>
         Task.CompletedTask;
 

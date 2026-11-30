@@ -141,6 +141,15 @@ public sealed class JobWorkerConfig
     /// <see cref="CamundaClient.RunWorkersAsync"/>.</para>
     /// </summary>
     public bool WithLease { get; init; }
+
+    /// <summary>
+    /// Per-worker override of the job-command retry rule for <c>failJob</c>/<c>throwError</c>
+    /// sent without a lease token after an unknown outcome. Each property that is set overrides
+    /// the client value (<c>CamundaConfig.JobCommandRetry</c>, from explicit config, then
+    /// <c>CAMUNDA_JOB_COMMAND_RETRY_UNFENCED</c> / <c>CAMUNDA_JOB_COMMAND_RETRY_LEASE_MARGIN_MS</c>,
+    /// then the default <see cref="UnfencedJobCommandRetry.Off"/> / 2000 ms).
+    /// </summary>
+    public JobCommandRetryOptions? JobCommandRetry { get; init; }
 }
 
 /// <summary>
@@ -156,6 +165,12 @@ public sealed class ActivatedJob
         _raw = raw;
         Clock = timeProvider;
     }
+
+    /// <summary>
+    /// The activating worker's effective job-command retry settings, so handler-issued commands
+    /// through the <see cref="ActivatedJob"/> client overloads honour the worker's overrides.
+    /// </summary>
+    internal JobCommandRetrySettings? CommandRetrySettings { get; init; }
 
     /// <summary>
     /// The clock the worker's own cadence runs on. Handlers should read time and wait
@@ -278,6 +293,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     private readonly List<TenantId>? _resolvedTenantIds;
     private readonly TimeProvider _timeProvider;
     private readonly IRandomSource _randomSource;
+    private readonly JobCommandRetrySettings _jobCommandRetry;
 
     private CancellationTokenSource? _cts;
     private Task? _pollTask;
@@ -298,6 +314,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         _jsonOptions = jsonOptions;
         _timeProvider = timeProvider;
         _randomSource = randomSource;
+        _jobCommandRetry = JobCommandRetrySettings.Resolve(config.JobCommandRetry, client.Config.JobCommandRetry);
 
         if (config.JobTimeoutMs is null)
             throw new ArgumentException(
@@ -506,7 +523,10 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                             continue;
                         }
 
-                        var job = new ActivatedJob(jobResult, _timeProvider);
+                        var job = new ActivatedJob(jobResult, _timeProvider)
+                        {
+                            CommandRetrySettings = _jobCommandRetry,
+                        };
 
                         // A lease requested but not returned leaves every fenced command going
                         // out unfenced. Reject the whole activation on the fault path rather than
@@ -561,9 +581,19 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
 
     private async Task ExecuteJobAsync(ActivatedJob job, CancellationToken ct)
     {
+        // Tracks whether any complete/fail/throwError for this job was sent (by the worker or the
+        // handler). Once one was, its outcome is succeeded or unknown: no follow-up command,
+        // including after a cancellation (#584).
+        using var ledgerScope = JobCommandLedger.Enter(
+            _client, job.JobKey.Value, job.JobLeaseToken?.Value, job.Deadline, out var ledger);
         try
         {
             var result = await _handler(job, ct).ConfigureAwait(false);
+
+            // The handler already sent complete/fail/throwError for this job (succeeded, or its
+            // outcome is unknown): never follow up with an automatic completion (#584).
+            if (CommandAlreadySent(ledger, job))
+                return;
 
             // If the handler returned a full JobCompletionRequest (e.g. with
             // corrections or a denial), forward it as-is. Otherwise treat the
@@ -575,7 +605,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
             // A leased job's token must ride the fenced command. Copy first when the request
             // is the caller's object, so this job's token is never written into a request a
             // handler might reuse across jobs.
-            if (job.JobLeaseToken is { } lease)
+            if (JobCommandAttempt.IsUsable(job.JobLeaseToken) && job.JobLeaseToken is { } lease)
             {
                 completionRequest = new JobCompletionRequest
                 {
@@ -588,7 +618,8 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
 
             try
             {
-                await _client.CompleteJobAsync(job.JobKey, completionRequest, ct: ct).ConfigureAwait(false);
+                using (JobCommandScope.Enter(job.Deadline, _jobCommandRetry))
+                    await _client.CompleteJobAsync(job.JobKey, completionRequest, ct: ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested)
                 && TryLogUnappliedJobCommand(ex, job, "complete"))
@@ -599,24 +630,50 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
             catch (Exception ex) when (HttpRetryExecutor.IsNotApplied(ex))
             {
                 // The handler succeeded; only reporting it failed (retries exhausted on 429/503,
-                // or a connection failure before sending). Any other failure (e.g. HTTP 400 or a
-                // serialization error) is permanent and falls through to the auto-fail path. Never follow up with failJob, which would burn a retry for work that
-                // succeeded: the job times out and is re-activated instead (#579).
-                _logger.LogWarning(ex, "JobWorker '{Name}': failed to complete job {JobKey}; it will be re-activated after its timeout",
-                    _name, job.JobKey);
+                // or a connection failure before sending). The client already logged the warning.
+                // Never follow up with failJob: the job times out and is re-activated (#584).
+                if (_logger.IsEnabled(LogLevel.Debug))
+                    _logger.LogDebug("JobWorker '{Name}': completion of job {JobKey} not applied; it will be re-activated after its timeout",
+                        _name, job.JobKey);
                 return;
             }
             catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
             {
-                // Permanent completion failure (e.g. HTTP 400, serialization error): the handler
-                // succeeded but the result cannot be reported, so fail the job with a clear log.
-                _logger.LogError(ex, "JobWorker '{Name}': failed to complete job {JobKey}; failing it", _name, job.JobKey);
-                await SafeFailAsync(job, ex.Message, Math.Max(0, job.Retries - 1), null);
+                // Permanent completion failure (e.g. HTTP 400, serialization error). This is an
+                // error from the SDK's own job command, not from the handler, so it must never be
+                // turned into failJob (#584): log it; the job times out and is re-activated.
+                _logger.LogError(ex, "JobWorker '{Name}': failed to complete job {JobKey}; it will be re-activated after its timeout",
+                    _name, job.JobKey);
                 return;
             }
 
             if (_logger.IsEnabled(LogLevel.Debug))
                 _logger.LogDebug("JobWorker '{Name}': completed job {JobKey}", _name, job.JobKey);
+        }
+        catch (Exception ex) when (CommandAlreadySent(ledger, job))
+        {
+            // A command for this job may already have landed; never follow it up (#584).
+            // Still surface an unrelated handler defect thrown after that command: the client
+            // has nothing to report for it. Cancellation, explicit handler signals and command
+            // failures the client already logged stay quiet.
+            if (!(ex is OperationCanceledException && ct.IsCancellationRequested)
+                && ex is not BpmnErrorException and not JobFailureException
+                && !JobCommandFailure.Targets(ex, _client.InstanceId, job.JobKey.Value))
+            {
+                _logger.LogError(ex, "JobWorker '{Name}': handler failed for job {JobKey} after it sent a job command; not following up with another command",
+                    _name, job.JobKey);
+            }
+        }
+        catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested)
+            && JobCommandFailure.Targets(ex, _client.InstanceId, job.JobKey.Value))
+        {
+            // The handler issued a job command for its own job and it failed (also before
+            // transport, e.g. serialization throwing BpmnErrorException / JobFailureException).
+            // The client already logged it; a follow-up throwError/failJob would just fail the
+            // same way or race the first command (#584). The job times out and is re-activated.
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("JobWorker '{Name}': handler's job command for job {JobKey} failed; not following up with another job command",
+                    _name, job.JobKey);
         }
         catch (BpmnErrorException ex)
         {
@@ -644,10 +701,21 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         }
     }
 
+    private bool CommandAlreadySent(JobCommandLedger ledger, ActivatedJob job)
+    {
+        if (!ledger.CommandSent)
+            return false;
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug("JobWorker '{Name}': a command for job {JobKey} was already sent; not following up with another job command",
+                _name, job.JobKey);
+        return true;
+    }
+
     private async Task SafeFailAsync(ActivatedJob job, string errorMessage, int? retries, long? retryBackOff)
     {
         try
         {
+            using var scope = JobCommandScope.Enter(job.Deadline, _jobCommandRetry);
             await _client.FailJobAsync(job.JobKey, new JobFailRequest
             {
                 ErrorMessage = errorMessage,
@@ -658,6 +726,10 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         }
         catch (Exception ex) when (TryLogUnappliedJobCommand(ex, job, "fail"))
         {
+        }
+        catch (Exception ex) when (HttpRetryExecutor.IsNotApplied(ex))
+        {
+            // Retries exhausted; the client already logged the warning.
         }
         catch (Exception ex)
         {
@@ -670,6 +742,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     {
         try
         {
+            using var scope = JobCommandScope.Enter(job.Deadline, _jobCommandRetry);
             await _client.ThrowJobErrorAsync(job.JobKey, new JobErrorRequest
             {
                 ErrorCode = errorCode,
@@ -681,6 +754,10 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         catch (Exception ex) when (TryLogUnappliedJobCommand(ex, job, "throwError"))
         {
         }
+        catch (Exception ex) when (HttpRetryExecutor.IsNotApplied(ex))
+        {
+            // Retries exhausted; the client already logged the warning.
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "JobWorker '{Name}': failed to throw BPMN error for {JobKey}",
@@ -689,27 +766,31 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Handles the two job-command failures that must not trigger a follow-up command (#579):
+    /// Handles the two job-command failures that must not trigger a follow-up command (#579, #584):
     /// 404/409 (job already completed, failed, timed out or taken over) and an unknown outcome (500/502/504,
-    /// client timeout, connection lost after sending). Logs a warning without a stack trace and
-    /// returns true; returns false for any other failure.
+    /// client timeout, connection lost after sending). The client already logged the warning; this
+    /// logs at Debug and returns true; returns false for any other failure.
     /// </summary>
     private bool TryLogUnappliedJobCommand(Exception ex, ActivatedJob job, string command)
     {
         if (ex is HttpSdkException { Status: 404 or 409 }
             or HttpRequestException { StatusCode: HttpStatusCode.NotFound or HttpStatusCode.Conflict })
         {
-            _logger.LogWarning(
-                "JobWorker '{Name}': {Command} for job {JobKey}: job not found or not in an activatable state (already completed, failed, timed out or taken over)",
-                _name, command, job.JobKey);
+            // The client logged the single warning for this rejection (#584).
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(
+                    "JobWorker '{Name}': {Command} for job {JobKey}: job not found or not in an activatable state (already completed, failed, timed out or taken over)",
+                    _name, command, job.JobKey);
             return true;
         }
 
         if (HttpRetryExecutor.IsOutcomeUnknown(ex))
         {
-            _logger.LogWarning(
-                "JobWorker '{Name}': {Command} for job {JobKey}: outcome unknown ({Reason}); the job may have completed, otherwise it will time out and be re-activated",
-                _name, command, job.JobKey, ex is HttpSdkException s ? $"HTTP {s.Status}" : ex.GetType().Name);
+            // The client logged the single "outcome unknown after N attempts" warning (#584).
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(
+                    "JobWorker '{Name}': {Command} for job {JobKey}: outcome unknown ({Reason}); the job may have completed, otherwise it will time out and be re-activated",
+                    _name, command, job.JobKey, ex is HttpSdkException s ? $"HTTP {s.Status}" : ex.GetType().Name);
             return true;
         }
 

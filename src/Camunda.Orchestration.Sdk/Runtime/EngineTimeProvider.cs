@@ -50,6 +50,11 @@ public sealed class EngineTimeProvider : TimeProvider, IDisposable
     private long _currentTicks;
     private bool _disposed;
 
+    // Passive watchers: cancelled once engine time reaches their instant. Unlike a timer they
+    // never advance the clock themselves; they only observe advances made by others.
+    private readonly object _watchSync = new();
+    private readonly List<(long Ticks, CancellationTokenSource Cts)> _watchers = new();
+
     /// <summary>
     /// Creates a provider that pins <paramref name="engine"/> as time advances.
     /// </summary>
@@ -145,10 +150,71 @@ public sealed class EngineTimeProvider : TimeProvider, IDisposable
                 .ConfigureAwait(false);
 
             Interlocked.Exchange(ref _currentTicks, targetTicks);
+            FireWatchers(targetTicks);
         }
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Cancels <paramref name="cts"/> once engine time reaches <paramref name="instant"/>,
+    /// without advancing engine time. Cancels immediately if it already has. Dispose the
+    /// result to stop watching.
+    /// </summary>
+    internal IDisposable CancelWhenReached(DateTimeOffset instant, CancellationTokenSource cts)
+    {
+        var entry = (instant.UtcTicks, cts);
+        lock (_watchSync)
+        {
+            if (Interlocked.Read(ref _currentTicks) < instant.UtcTicks)
+            {
+                _watchers.Add(entry);
+                return new Unwatch(this, entry);
+            }
+        }
+        TryCancel(cts);
+        return new Unwatch(this, entry);
+    }
+
+    private void FireWatchers(long nowTicks)
+    {
+        List<CancellationTokenSource>? due = null;
+        lock (_watchSync)
+        {
+            for (var i = _watchers.Count - 1; i >= 0; i--)
+            {
+                if (_watchers[i].Ticks <= nowTicks)
+                {
+                    (due ??= new()).Add(_watchers[i].Cts);
+                    _watchers.RemoveAt(i);
+                }
+            }
+        }
+        if (due is null)
+            return;
+        foreach (var cts in due)
+            TryCancel(cts);
+    }
+
+    private static void TryCancel(CancellationTokenSource cts)
+    {
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private sealed class Unwatch(EngineTimeProvider owner, (long Ticks, CancellationTokenSource Cts) entry) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (owner._watchSync)
+                owner._watchers.Remove(entry);
         }
     }
 

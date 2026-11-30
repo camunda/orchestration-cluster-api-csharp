@@ -36,6 +36,10 @@ public class JobCommandRetryTests
     private static readonly int[] NotAppliedStatuses = { 429, 503 };
 
     public static IEnumerable<object[]> UnknownOutcome() => CommandsByStatus(UnknownOutcomeStatuses);
+
+    /// <summary>Unfenced fail/throwError: no retry after an unknown outcome under the default (off).</summary>
+    public static IEnumerable<object[]> UnfencedUnknownOutcome() =>
+        CommandsByStatus(UnknownOutcomeStatuses).Where(r => (string)r[0] != "completion");
     public static IEnumerable<object[]> NotApplied() => CommandsByStatus(NotAppliedStatuses);
 
     private static Task Invoke(CamundaClient client, string command) => command switch
@@ -47,8 +51,8 @@ public class JobCommandRetryTests
     };
 
     [Theory]
-    [MemberData(nameof(UnknownOutcome))]
-    public async Task Job_command_with_unknown_outcome_is_sent_exactly_once(string command, int status)
+    [MemberData(nameof(UnfencedUnknownOutcome))]
+    public async Task Unfenced_fail_or_error_with_unknown_outcome_is_sent_exactly_once(string command, int status)
     {
         var handler = new StubHandler(_ => Status(status));
         using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
@@ -71,10 +75,9 @@ public class JobCommandRetryTests
     }
 
     [Theory]
-    [InlineData("completion")]
     [InlineData("failure")]
     [InlineData("error")]
-    public async Task Job_command_client_timeout_is_not_retried(string command)
+    public async Task Unfenced_fail_or_error_client_timeout_is_not_retried(string command)
     {
         var handler = new StubHandler(_ => throw new TaskCanceledException("timeout", new TimeoutException()));
         using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
@@ -126,19 +129,21 @@ public class JobCommandRetryTests
             (_, _) => Task.FromResult<object?>(null));
         worker.Start();
 
+        // completeJob is retried after an unknown outcome (#584); 404/409 on a first attempt is not.
+        var expected = status is 404 or 409 ? 1 : 3;
+
         // Safety-net deadline, not a correctness signal.
-        await WaitUntilAsync(() => handler.Count("/v2/jobs/222/completion") == 1 && worker.ActiveJobs == 0);
+        await WaitUntilAsync(() => handler.Count("/v2/jobs/222/completion") == expected && worker.ActiveJobs == 0);
         await worker.StopAsync(TimeSpan.FromSeconds(1));
 
-        Assert.Equal(1, handler.Count("/v2/jobs/222/completion"));
+        Assert.Equal(expected, handler.Count("/v2/jobs/222/completion"));
         Assert.Equal(0, handler.Count("/v2/jobs/222/failure"));
     }
 
     [Theory]
-    [InlineData("completion")]
     [InlineData("failure")]
     [InlineData("error")]
-    public async Task Job_command_500_resource_exhausted_is_not_retried(string command)
+    public async Task Unfenced_fail_or_error_500_resource_exhausted_is_not_retried(string command)
     {
         var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError)
         {
@@ -198,7 +203,7 @@ public class JobCommandRetryTests
     }
 
     [Fact]
-    public async Task Worker_fails_job_when_completion_is_rejected_permanently()
+    public async Task Worker_never_fails_job_when_completion_is_rejected_permanently()
     {
         var handler = new StubHandler(path => path.EndsWith("/completion", StringComparison.Ordinal)
             ? Status(400)
@@ -211,11 +216,12 @@ public class JobCommandRetryTests
         worker.Start();
 
         // Safety-net deadline, not a correctness signal.
-        await WaitUntilAsync(() => handler.Count("/v2/jobs/222/failure") == 1 && worker.ActiveJobs == 0);
+        await WaitUntilAsync(() => handler.Count("/v2/jobs/222/completion") == 1 && worker.ActiveJobs == 0);
         await worker.StopAsync(TimeSpan.FromSeconds(1));
 
+        // A job-command error is never turned into failJob (#584).
         Assert.Equal(1, handler.Count("/v2/jobs/222/completion"));
-        Assert.Equal(1, handler.Count("/v2/jobs/222/failure"));
+        Assert.Equal(0, handler.Count("/v2/jobs/222/failure"));
     }
 
     [Fact]
@@ -269,11 +275,12 @@ public class JobCommandRetryTests
             (_, _) => Task.FromResult<object?>(null));
         worker.Start();
 
-        // Safety-net deadline, not a correctness signal.
-        await WaitUntilAsync(() => handler.Count("/v2/jobs/222/completion") == 1 && worker.ActiveJobs == 0);
+        // Safety-net deadline, not a correctness signal. completeJob is retried after an
+        // unknown outcome (#584).
+        await WaitUntilAsync(() => handler.Count("/v2/jobs/222/completion") == 3 && worker.ActiveJobs == 0);
         await worker.StopAsync(TimeSpan.FromSeconds(1));
 
-        Assert.Equal(1, handler.Count("/v2/jobs/222/completion"));
+        Assert.Equal(3, handler.Count("/v2/jobs/222/completion"));
         Assert.Equal(0, handler.Count("/v2/jobs/222/failure"));
         Assert.Equal(0, worker.ActiveJobs);
     }
@@ -317,7 +324,7 @@ public class JobCommandRetryTests
     public async Task Worker_logs_unapplied_command_as_warning_without_exception(string command, string outcome)
     {
         // Every worker command (complete, fail, throwError) must log 404/409 and unknown outcomes
-        // as a warning without a stack trace, never as an error.
+        // as exactly one warning without a stack trace, never as an error.
         var handler = new StubHandler(path => !path.EndsWith($"/{command}", StringComparison.Ordinal)
             ? new HttpResponseMessage(HttpStatusCode.NoContent)
             : int.TryParse(outcome, out var status) ? Status(status) : throw TransportFailure(outcome));
@@ -339,12 +346,14 @@ public class JobCommandRetryTests
             });
         worker.Start();
 
+        var expected = command == "completion" && outcome is not ("404" or "409") ? 3 : 1;
+
         // Safety-net deadline, not a correctness signal.
-        await WaitUntilAsync(() => handler.Count($"/v2/jobs/222/{command}") == 1 && worker.ActiveJobs == 0);
+        await WaitUntilAsync(() => handler.Count($"/v2/jobs/222/{command}") == expected && worker.ActiveJobs == 0);
         await worker.StopAsync(TimeSpan.FromSeconds(1));
 
-        var workerLogs = logs.Entries.Where(e => e.Category.Contains("JobWorker", StringComparison.Ordinal)).ToList();
-        Assert.Contains(workerLogs, e => e.Level == Microsoft.Extensions.Logging.LogLevel.Warning && e.Exception is null);
+        var workerLogs = logs.Entries.ToList();
+        Assert.Single(workerLogs, e => e.Level == Microsoft.Extensions.Logging.LogLevel.Warning && e.Exception is null);
         Assert.DoesNotContain(workerLogs, e => e.Level >= Microsoft.Extensions.Logging.LogLevel.Warning && e.Exception is not null);
         Assert.DoesNotContain(workerLogs, e => e.Level >= Microsoft.Extensions.Logging.LogLevel.Error);
     }
@@ -406,7 +415,9 @@ public class JobCommandRetryTests
                 ? client.CompleteJobAsync(JobKey.AssumeExists("1"))
                 : client.FailJobAsync(JobKey.AssumeExists("1")));
 
-            Assert.Equal(1, Volatile.Read(ref commandRequests));
+            // No transparent resend: completeJob is resent only by the SDK's own retry (one
+            // request per attempt, #584); failJob without a lease token is sent once.
+            Assert.Equal(command == "completion" ? 3 : 1, Volatile.Read(ref commandRequests));
         }
         finally
         {
