@@ -1303,6 +1303,16 @@ example:
 
 
 ---
+uid: Camunda.Orchestration.Sdk.CamundaClient.GetVariableHistoryItemAsync(Camunda.Orchestration.Sdk.VariableHistoryItemKey,Camunda.Orchestration.Sdk.ConsistencyOptions{Camunda.Orchestration.Sdk.VariableHistoryItemResult},System.Threading.CancellationToken)
+example:
+- *content
+---
+
+
+[!code-csharp[](../../examples/VariableElement.cs#GetVariableHistoryItem)]
+
+
+---
 uid: Camunda.Orchestration.Sdk.CamundaClient.GetWorkers
 example:
 - *content
