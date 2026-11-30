@@ -584,7 +584,8 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         // Tracks whether any complete/fail/throwError for this job was sent (by the worker or the
         // handler). Once one was, its outcome is succeeded or unknown: no follow-up command,
         // including after a cancellation (#584).
-        using var ledgerScope = JobCommandLedger.Enter(job.JobKey.Value, out var ledger);
+        using var ledgerScope = JobCommandLedger.Enter(
+            _client, job.JobKey.Value, job.JobLeaseToken?.Value, job.Deadline, out var ledger);
         try
         {
             var result = await _handler(job, ct).ConfigureAwait(false);
@@ -657,14 +658,14 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
             // failures the client already logged stay quiet.
             if (!(ex is OperationCanceledException && ct.IsCancellationRequested)
                 && ex is not BpmnErrorException and not JobFailureException
-                && !JobCommandFailure.Targets(ex, job.JobKey.Value))
+                && !JobCommandFailure.Targets(ex, _client.InstanceId, job.JobKey.Value))
             {
                 _logger.LogError(ex, "JobWorker '{Name}': handler failed for job {JobKey} after it sent a job command; not following up with another command",
                     _name, job.JobKey);
             }
         }
         catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested)
-            && JobCommandFailure.Targets(ex, job.JobKey.Value))
+            && JobCommandFailure.Targets(ex, _client.InstanceId, job.JobKey.Value))
         {
             // The handler issued a job command for its own job and it failed (also before
             // transport, e.g. serialization throwing BpmnErrorException / JobFailureException).
