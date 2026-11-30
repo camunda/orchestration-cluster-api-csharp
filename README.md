@@ -865,6 +865,13 @@ The handler return value determines the job outcome:
 | Throw `JobFailureException` | Fail with custom retries / back-off |
 | Throw any other exception | Auto-fail with `retries - 1` |
 
+**Behaviour change:** if the handler itself already sent a terminal command for its own job
+(`CompleteJobAsync`, `FailJobAsync` or `ThrowJobErrorAsync`), the worker sends no automatic
+command afterwards. A handler that returns normally after such a call is not auto-completed, and
+one that throws after it is not auto-failed. The command's outcome is succeeded or unknown, so a
+second command would only fail or race the first. The skip is logged at debug level. Previously
+the worker still sent an automatic complete when the handler returned.
+
 <!-- snippet-source: docs/examples/ReadmeExamples.cs | regions: ErrorHandling+ErrorHandlingFailure -->
 ```csharp
 // BPMN error — caught by error boundary events in the process model
