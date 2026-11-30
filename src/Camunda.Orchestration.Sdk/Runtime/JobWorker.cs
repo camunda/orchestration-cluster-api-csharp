@@ -649,9 +649,30 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
             if (_logger.IsEnabled(LogLevel.Debug))
                 _logger.LogDebug("JobWorker '{Name}': completed job {JobKey}", _name, job.JobKey);
         }
-        catch (Exception) when (CommandAlreadySent(ledger, job))
+        catch (Exception ex) when (CommandAlreadySent(ledger, job))
         {
             // A command for this job may already have landed; never follow it up (#584).
+            // Still surface an unrelated handler defect thrown after that command: the client
+            // has nothing to report for it. Cancellation, explicit handler signals and command
+            // failures the client already logged stay quiet.
+            if (!(ex is OperationCanceledException && ct.IsCancellationRequested)
+                && ex is not BpmnErrorException and not JobFailureException
+                && !JobCommandFailure.Targets(ex, job.JobKey.Value))
+            {
+                _logger.LogError(ex, "JobWorker '{Name}': handler failed for job {JobKey} after it sent a job command; not following up with another command",
+                    _name, job.JobKey);
+            }
+        }
+        catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested)
+            && JobCommandFailure.Targets(ex, job.JobKey.Value))
+        {
+            // The handler issued a job command for its own job and it failed (also before
+            // transport, e.g. serialization throwing BpmnErrorException / JobFailureException).
+            // The client already logged it; a follow-up throwError/failJob would just fail the
+            // same way or race the first command (#584). The job times out and is re-activated.
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("JobWorker '{Name}': handler's job command for job {JobKey} failed; not following up with another job command",
+                    _name, job.JobKey);
         }
         catch (BpmnErrorException ex)
         {
@@ -666,15 +687,6 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
             // Worker is stopping — don't fail the job; it will be re-activated after timeout
             if (_logger.IsEnabled(LogLevel.Debug))
                 _logger.LogDebug("JobWorker '{Name}': job {JobKey} cancelled due to worker shutdown",
-                    _name, job.JobKey);
-        }
-        catch (Exception ex) when (JobCommandFailure.Targets(ex, job.JobKey.Value))
-        {
-            // The handler issued a job command for its own job and it failed. The client already
-            // logged it; a follow-up failJob would just fail the same way or race the first
-            // command (#584). The job times out and is re-activated.
-            if (_logger.IsEnabled(LogLevel.Debug))
-                _logger.LogDebug("JobWorker '{Name}': handler's job command for job {JobKey} failed; not following up with failJob",
                     _name, job.JobKey);
         }
         catch (Exception ex)

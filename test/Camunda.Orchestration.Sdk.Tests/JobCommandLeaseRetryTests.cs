@@ -728,6 +728,90 @@ public class JobCommandLeaseRetryTests
             Assert.Equal(0, handler.Count($"/v2/jobs/222/{c}"));
     }
 
+    public static IEnumerable<object[]> CommandsAndSignalExceptions()
+    {
+        foreach (var command in Commands)
+        {
+            yield return new object[] { command, "bpmn" };
+            yield return new object[] { command, "fail" };
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(CommandsAndSignalExceptions))]
+    public async Task Handler_command_whose_serialization_throws_a_signal_exception_sends_no_follow_up(string command, string signal)
+    {
+        // A handler-issued command can fail before transport with an exception type the worker
+        // otherwise treats as a handler signal (e.g. a custom converter or getter throwing
+        // BpmnErrorException / JobFailureException). It is still a job-command failure: no
+        // throwError / failJob follow-up may be sent (#584).
+        var handler = new StubHandler(_ => NoContent());
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+        var bad = new Dictionary<string, object> { ["t"] = new ThrowingGetter(signal) };
+        var calls = 0;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, ct) =>
+            {
+                Interlocked.Increment(ref calls);
+                await (command switch
+                {
+                    "completion" => client.CompleteJobAsync(job, new JobCompletionRequest { Variables = bad }, ct),
+                    "failure" => client.FailJobAsync(job, new JobFailRequest { Retries = 1, Variables = bad }, ct),
+                    _ => client.ThrowJobErrorAsync(job, new JobErrorRequest { ErrorCode = "E", Variables = bad }, ct),
+                });
+                return null;
+            });
+        worker.Start();
+
+        await WaitUntilAsync(() => Volatile.Read(ref calls) == 1 && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        foreach (var c in Commands)
+            Assert.Equal(0, handler.Count($"/v2/jobs/222/{c}"));
+    }
+
+    private sealed class ThrowingGetter(string signal)
+    {
+        public string Value => signal == "bpmn"
+            ? throw new BpmnErrorException("FROM_SERIALIZER")
+            : throw new JobFailureException("from serializer");
+    }
+
+    [Theory]
+    [MemberData(nameof(AllCommands))]
+    public async Task Handler_exception_after_its_command_was_sent_is_logged_as_an_error(string command)
+    {
+        // The worker suppresses follow-up commands once one was sent, but an unrelated handler
+        // defect thrown afterwards must still be visible at normal logging levels.
+        var handler = new StubHandler(_ => NoContent());
+        var logs = new LogCapture();
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler, LoggerFactory = logs });
+        var calls = 0;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, ct) =>
+            {
+                Interlocked.Increment(ref calls);
+                await (command switch
+                {
+                    "completion" => client.CompleteJobAsync(job, new JobCompletionRequest(), ct),
+                    "failure" => client.FailJobAsync(job, new JobFailRequest { Retries = 1 }, ct),
+                    _ => client.ThrowJobErrorAsync(job, new JobErrorRequest { ErrorCode = "E" }, ct),
+                });
+                throw new InvalidOperationException("handler defect");
+            });
+        worker.Start();
+
+        await WaitUntilAsync(() => Volatile.Read(ref calls) == 1 && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Contains(logs.Entries, e => e.Level == LogLevel.Error && e.HasException && e.Message.Contains("job 222", StringComparison.Ordinal));
+        Assert.Equal(1, handler.Count($"/v2/jobs/222/{command}"));
+    }
+
     [Theory]
     [MemberData(nameof(AllCommands))]
     public async Task Handler_command_failing_to_serialize_is_logged_as_an_error(string command)
