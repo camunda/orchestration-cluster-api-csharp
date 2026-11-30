@@ -55,6 +55,8 @@ for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
     # Safe: the only local commit is the version-bump commit semantic-release
     # just made and failed to push -- nothing else depends on it.
     git reset --hard "origin/${BRANCH}"
+    # The new tip may include a merge the security gate never checked.
+    bash "$(dirname "$0")/check-gated-commits.sh"
     # release-assets/ is gitignored, so `reset --hard` above doesn't clear it.
     # Remove the stale pack output so a retry with a different next version
     # doesn't leave both the old and new .nupkg for publish-nuget.sh to push.

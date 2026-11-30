@@ -100,6 +100,7 @@ Uses [semantic-release](https://github.com/semantic-release/semantic-release) fo
 - SDK major tracks Camunda server minor (server 8.9 → SDK 9.x). Current stable major set via `CAMUNDA_SDK_CURRENT_STABLE_MAJOR` repo variable.
 - Config: `release.config.cjs` imports shared base from `@camunda8/sdk-infra`, `commitlint.config.cjs` likewise
 - Commit messages linted via commitlint in CI (Conventional Commits required)
+- Security gate: the release workflow's `publish` job also needs the `security-gate` job (camunda/sdk-infra's shared `sdk-security-gate.yml`). It checks the pushed commit for open code scanning and Dependabot alerts at or above `high`, and for any open secret scanning alert, which has no severity. Dependabot only reports the default branch, so on `stable/**` that check is skipped with a warning. It runs in `mode: report` (warnings only) during rollout. To release past a finding once it enforces, set the `SECURITY_GATE_OVERRIDE_REASON` and `SECURITY_GATE_OVERRIDE_EXPIRES` (`YYYY-MM-DD`, at most 30 days ahead) repo variables, and delete them after the release.
 
 ## Code Style & Linting
 
