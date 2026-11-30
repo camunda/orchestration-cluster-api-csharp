@@ -455,11 +455,17 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             }
         }
         HttpResponseMessage response;
-        if (isJobCommand && jobCommand?.SendCutoffMs is { } sendCutoff)
+        if (isJobCommand && jobCommand?.SendCutoffMs is { } sendCutoff && _timeProvider is not EngineTimeProvider)
         {
             // The guard above and in AuthHandler only runs in the SDK's own pipeline. A supplied
             // HttpClient may hold the request in its own handlers past the cutoff, so bound the
             // whole send with a token that cancels at the cutoff.
+            //
+            // The watchdog must only wait for the cutoff, never cause it. An EngineTimeProvider
+            // timer advances engine time to its due instant instead of waiting, so a watchdog on
+            // it would itself push the clock to the cutoff and cancel an eligible retry. Engine
+            // time only moves when something pins it, so there is nothing passive to watch: the
+            // send-time guard is the bound there.
             var remaining = sendCutoff - _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
             using var cutoffCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             using var timer = _timeProvider.CreateTimer(

@@ -1014,16 +1014,18 @@ public class JobCommandLeaseRetryTests
     {
         // A supplied HttpClient bypasses the SDK's AuthHandler. A handler in it that holds the
         // retry (e.g. slow custom auth) must be cancelled at the cutoff, not forward it late.
-        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        // Cutoff = deadline - 5 min, so it falls ~1.5 s from now.
-        var job = UnleasedJob(now + 5 * 60 * 1000 + 1500);
+        // Time is fake and advanced explicitly, so no wall-clock window decides the outcome.
+        var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch);
+        var now = clock.GetUtcNow().ToUnixTimeMilliseconds();
+        // Cutoff = deadline - 5 min, so it falls 1 h after the start: far past any backoff.
+        var job = UnleasedJob(now + 5 * 60 * 1000 + 60 * 60 * 1000);
         var n = 0;
         var forwardedLate = 0;
         var holder = new HoldingHandler(async (request, ct) =>
         {
             if (Interlocked.Increment(ref n) == 1)
                 return Status(first);
-            // Safety net only: the cutoff token is expected to cancel this within ~1.5 s.
+            // Real-time safety net only: the test cancels this by advancing fake time.
             await Task.Delay(TimeSpan.FromSeconds(60), ct);
             Interlocked.Increment(ref forwardedLate);
             return Status(204);
@@ -1033,18 +1035,67 @@ public class JobCommandLeaseRetryTests
         {
             Config = Config(c => c["CAMUNDA_JOB_COMMAND_RETRY_UNFENCED"] = "within-lease"),
             HttpClient = http,
+            TimeProvider = clock,
         });
         var settings = new JobCommandRetrySettings(UnfencedJobCommandRetry.WithinLease, 5 * 60 * 1000);
-        var activated = new ActivatedJob(job, TimeProvider.System) { CommandRetrySettings = settings };
+        var activated = new ActivatedJob(job, clock) { CommandRetrySettings = settings };
 
-        var ex = await Assert.ThrowsAsync<HttpSdkException>(() => command == "failure"
+        var pending = command == "failure"
             ? client.FailJobAsync(activated, new JobFailRequest { Retries = 1 })
-            : client.ThrowJobErrorAsync(activated, new JobErrorRequest { ErrorCode = "E" }));
+            : client.ThrowJobErrorAsync(activated, new JobErrorRequest { ErrorCode = "E" });
+
+        // Step through the backoff until the retry is in the holder. Each step is far smaller
+        // than the hour left before the cutoff, so the retry is always still eligible.
+        var safety = Environment.TickCount64 + 10_000;
+        while (Volatile.Read(ref n) < 2)
+        {
+            Assert.True(Environment.TickCount64 < safety, "retry never reached the supplied client");
+            clock.Advance(TimeSpan.FromMilliseconds(100));
+            await Task.Delay(5);
+        }
+        // The cutoff watchdog is registered before SendAsync is called; jump past the cutoff.
+        clock.Advance(TimeSpan.FromHours(2));
+
+        var ex = await Assert.ThrowsAsync<HttpSdkException>(() => pending);
 
         Assert.Equal(first, ex.Status);
         Assert.Equal(2, n);
         Assert.Equal(0, forwardedLate);
         Assert.Equal(first == 429 ? 1 : 0, client.GetBackpressureState().Consecutive);
+    }
+
+    [Theory]
+    [MemberData(nameof(UnfencedRetryFirstFailures))]
+    public async Task Send_cutoff_watchdog_does_not_advance_an_engine_clock(string command, int first)
+    {
+        // EngineTimeProvider timers advance engine time instead of waiting for it. A cutoff
+        // watchdog built on one would pin the engine to the cutoff and cancel an eligible retry.
+        var engine = new FakeEngine();
+        using var clock = new EngineTimeProvider(engine, DateTimeOffset.UnixEpoch);
+        var now = clock.GetUtcNow().ToUnixTimeMilliseconds();
+        var deadline = now + 10 * 60 * 1000;
+        var cutoff = deadline - 5 * 60 * 1000;
+        var job = UnleasedJob(deadline);
+        var n = 0;
+        var holder = new HoldingHandler((request, ct) =>
+            Task.FromResult(Interlocked.Increment(ref n) == 1 ? Status(first) : Status(204)));
+        using var http = new HttpClient(holder) { BaseAddress = new Uri("https://mock.local/v2/") };
+        using var client = new CamundaClient(new CamundaOptions
+        {
+            Config = Config(c => c["CAMUNDA_JOB_COMMAND_RETRY_UNFENCED"] = "within-lease"),
+            HttpClient = http,
+            TimeProvider = clock,
+        });
+        var settings = new JobCommandRetrySettings(UnfencedJobCommandRetry.WithinLease, 5 * 60 * 1000);
+        var activated = new ActivatedJob(job, clock) { CommandRetrySettings = settings };
+
+        await (command == "failure"
+            ? client.FailJobAsync(activated, new JobFailRequest { Retries = 1 })
+            : client.ThrowJobErrorAsync(activated, new JobErrorRequest { ErrorCode = "E" }));
+
+        Assert.Equal(2, n);
+        lock (engine.Pins)
+            Assert.All(engine.Pins, pin => Assert.True(pin < cutoff, $"engine pinned to {pin}, cutoff {cutoff}"));
     }
 
     private sealed class HoldingHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
