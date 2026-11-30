@@ -2053,6 +2053,7 @@ TYPE Camunda.Orchestration.Sdk.CamundaClient : class interfaces=[Camunda.Orchest
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.UserTaskResult> GetUserTaskAsync(Camunda.Orchestration.Sdk.UserTaskKey userTaskKey, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.UserTaskResult>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.UserTaskSearchQueryResult> SearchUserTasksAsync(Camunda.Orchestration.Sdk.UserTaskSearchQuery? body = null, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.UserTaskSearchQueryResult>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.UserUpdateResult> UpdateUserAsync(Camunda.Orchestration.Sdk.Username username, Camunda.Orchestration.Sdk.UserUpdateRequest body, System.Threading.CancellationToken ct = null)
+  METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.VariableHistoryItemResult> GetVariableHistoryItemAsync(Camunda.Orchestration.Sdk.VariableHistoryItemKey variableHistoryItemKey, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.VariableHistoryItemResult>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.VariableHistoryItemSearchQueryResult> SearchVariableHistoryAsync(Camunda.Orchestration.Sdk.VariableHistoryItemSearchQuery? body = null, System.Boolean? truncateValues = null, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.VariableHistoryItemSearchQueryResult>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.VariableMap<T>> SearchVariablesAsDtoAsync<T>(Camunda.Orchestration.Sdk.ProcessInstanceKey processInstanceKey, Camunda.Orchestration.Sdk.ScopeKey? scopeKey = null, Camunda.Orchestration.Sdk.TenantId? tenantId = null, System.Int32 pageSize = 100, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.VariableResult> GetVariableAsync(Camunda.Orchestration.Sdk.VariableKey variableKey, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.VariableResult>? consistency = null, System.Threading.CancellationToken ct = null)
@@ -7528,6 +7529,27 @@ TYPE Camunda.Orchestration.Sdk.VariableHistoryItemOperationTypeFilterProperty : 
   PROP Camunda.Orchestration.Sdk.VariableHistoryItemOperationTypeEnum? Neq { get; set; } [JsonPropertyName("$neq")]
   PROP System.Boolean? Exists { get; set; } [JsonPropertyName("$exists")]
   PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.VariableHistoryItemOperationTypeEnum>? In { get; set; } [JsonPropertyName("$in")]
+
+TYPE Camunda.Orchestration.Sdk.VariableHistoryItemResult : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.ElementId? AgentElementId { get; set; } [JsonPropertyName("agentElementId")]
+  PROP Camunda.Orchestration.Sdk.ElementId? ElementId { get; set; } [JsonPropertyName("elementId")]
+  PROP Camunda.Orchestration.Sdk.ElementInstanceKey? ElementInstanceKey { get; set; } [JsonPropertyName("elementInstanceKey")]
+  PROP Camunda.Orchestration.Sdk.ProcessDefinitionId ProcessDefinitionId { get; set; } [JsonPropertyName("processDefinitionId")]
+  PROP Camunda.Orchestration.Sdk.ProcessDefinitionKey ProcessDefinitionKey { get; set; } [JsonPropertyName("processDefinitionKey")]
+  PROP Camunda.Orchestration.Sdk.ProcessInstanceKey ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
+  PROP Camunda.Orchestration.Sdk.ProcessInstanceKey? RootProcessInstanceKey { get; set; } [JsonPropertyName("rootProcessInstanceKey")]
+  PROP Camunda.Orchestration.Sdk.ScopeKey ScopeKey { get; set; } [JsonPropertyName("scopeKey")]
+  PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
+  PROP Camunda.Orchestration.Sdk.VariableHistoryItemActorTypeEnum ActorType { get; set; } [JsonPropertyName("actorType")]
+  PROP Camunda.Orchestration.Sdk.VariableHistoryItemKey VariableHistoryItemKey { get; set; } [JsonPropertyName("variableHistoryItemKey")]
+  PROP Camunda.Orchestration.Sdk.VariableHistoryItemOperationTypeEnum OperationType { get; set; } [JsonPropertyName("operationType")]
+  PROP Camunda.Orchestration.Sdk.VariableHistoryItemVariableOperationTypeEnum VariableOperationType { get; set; } [JsonPropertyName("variableOperationType")]
+  PROP Camunda.Orchestration.Sdk.VariableKey VariableKey { get; set; } [JsonPropertyName("variableKey")]
+  PROP System.DateTimeOffset Timestamp { get; set; } [JsonPropertyName("timestamp")]
+  PROP System.String Name { get; set; } [JsonPropertyName("name")]
+  PROP System.String Value { get; set; } [JsonPropertyName("value")]
+  PROP System.String? ActorId { get; set; } [JsonPropertyName("actorId")]
 
 TYPE Camunda.Orchestration.Sdk.VariableHistoryItemResultBase : sealed class
   CTOR ()
