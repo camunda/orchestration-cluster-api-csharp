@@ -57316,6 +57316,12 @@ references:
   commentId: F:Camunda.Orchestration.Sdk.VariableHistoryItemVariableOperationTypeEnum.SIGNALBROADCAST
   fullName: Camunda.Orchestration.Sdk.VariableHistoryItemVariableOperationTypeEnum.SIGNALBROADCAST
   nameWithType: VariableHistoryItemVariableOperationTypeEnum.SIGNALBROADCAST
+- uid: Camunda.Orchestration.Sdk.VariableHistoryItemVariableOperationTypeEnum.TASKLISTENERCOMPLETION
+  name: TASKLISTENERCOMPLETION
+  href: api/Camunda.Orchestration.Sdk.VariableHistoryItemVariableOperationTypeEnum.html#Camunda_Orchestration_Sdk_VariableHistoryItemVariableOperationTypeEnum_TASKLISTENERCOMPLETION
+  commentId: F:Camunda.Orchestration.Sdk.VariableHistoryItemVariableOperationTypeEnum.TASKLISTENERCOMPLETION
+  fullName: Camunda.Orchestration.Sdk.VariableHistoryItemVariableOperationTypeEnum.TASKLISTENERCOMPLETION
+  nameWithType: VariableHistoryItemVariableOperationTypeEnum.TASKLISTENERCOMPLETION
 - uid: Camunda.Orchestration.Sdk.VariableHistoryItemVariableOperationTypeEnum.UNKNOWN
   name: UNKNOWN
   href: api/Camunda.Orchestration.Sdk.VariableHistoryItemVariableOperationTypeEnum.html#Camunda_Orchestration_Sdk_VariableHistoryItemVariableOperationTypeEnum_UNKNOWN
