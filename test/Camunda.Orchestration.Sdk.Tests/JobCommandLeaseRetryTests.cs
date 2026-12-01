@@ -339,6 +339,40 @@ public class JobCommandLeaseRetryTests
         Assert.Equal(0, inner.Count("/v2/jobs/1/failure"));
     }
 
+    [Fact]
+    public async Task Auth_handler_recomputes_the_send_cutoff_after_authentication()
+    {
+        var config = ConfigurationHydrator.Hydrate(env: new Dictionary<string, string?>
+        {
+            ["CAMUNDA_REST_ADDRESS"] = "https://mock.local",
+            ["CAMUNDA_AUTH_STRATEGY"] = "BASIC",
+            ["CAMUNDA_BASIC_AUTH_USERNAME"] = "u",
+            ["CAMUNDA_BASIC_AUTH_PASSWORD"] = "p",
+        });
+        var inner = new StubHandler(_ => Status(204));
+        using var auth = new AuthHandler(config, inner, null, TimeProvider.System, new SeededRandomSource(1));
+        using var invoker = new HttpMessageInvoker(auth);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://mock.local/v2/jobs/1/failure");
+        long? cutoff = long.MaxValue;
+        var attempt = new JobCommandAttempt { JobKey = "1", SendCutoffProvider = () => cutoff };
+        // The pre-send check passes against the original deadline...
+        attempt.EnsureBeforeCutoff(TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds());
+        // ...then the deadline shortens while the retry is pending: the post-auth check must see it.
+        cutoff = 0;
+        var previous = JobCommandAttempt.Ambient;
+        JobCommandAttempt.Ambient = attempt;
+        try
+        {
+            await Assert.ThrowsAsync<JobCommandCutoffException>(() => invoker.SendAsync(request, CancellationToken.None));
+        }
+        finally
+        {
+            JobCommandAttempt.Ambient = previous;
+        }
+
+        Assert.Equal(0, inner.Count("/v2/jobs/1/failure"));
+    }
+
     // ── the command ledger and failure tags are keyed by client instance ──
 
     [Theory]

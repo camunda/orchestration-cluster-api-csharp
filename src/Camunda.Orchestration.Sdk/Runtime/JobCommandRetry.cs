@@ -811,10 +811,18 @@ internal sealed class JobCommandAttempt
     /// </summary>
     public long? SendCutoffMs { get; set; }
 
+    /// <summary>
+    /// Recomputes the send cutoff at each check, so a deadline that changes while the attempt
+    /// is pending (e.g. a timeout update that shortens it during authentication) is honoured.
+    /// Takes precedence over <see cref="SendCutoffMs"/>.
+    /// </summary>
+    public Func<long?>? SendCutoffProvider { get; set; }
+
     /// <exception cref="JobCommandCutoffException">The send cutoff has passed.</exception>
     public void EnsureBeforeCutoff(long nowMs)
     {
-        if (SendCutoffMs is { } cutoff && nowMs >= cutoff)
+        var current = SendCutoffProvider is { } provider ? provider() : SendCutoffMs;
+        if (current is { } cutoff && nowMs >= cutoff)
             throw new JobCommandCutoffException();
     }
 
