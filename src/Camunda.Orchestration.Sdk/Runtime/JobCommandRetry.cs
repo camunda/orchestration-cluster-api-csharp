@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Camunda.Orchestration.Sdk.Contract;
 
 namespace Camunda.Orchestration.Sdk;
@@ -119,17 +120,29 @@ internal sealed class JobCommandScope
 /// <see cref="LeaseState"/>, held at activation. The first job command (complete, fail,
 /// throwError) handed to the transport settles it; a settled lease is never settled again, so
 /// the worker never follows up with failJob or throwError, also not on cancellation (#584).
+/// <para>Lease-expiry fencing (#606): the lease is lost (the kernel's <c>expire</c> event) once
+/// the activation's deadline has passed, or once the same job is activated again by a worker of the
+/// same client, which supersedes this activation. A lost lease is never settled: a stale
+/// complete, fail or throwError is refused locally, before it reaches the transport, so it cannot
+/// settle another worker's activation of the job.</para>
 /// </summary>
 internal sealed class JobCommandLedger
 {
     private static readonly AsyncLocal<JobCommandLedger?> Current = new();
+
+    /// <summary>Creates a registry of live activations, one per client: the newest live activation per job key.</summary>
+    public static ConcurrentDictionary<string, JobCommandLedger> NewRegistry() => new(StringComparer.Ordinal);
+
     private readonly object _lock = new();
     private LeaseState _lease = LeaseState.Held;
     private object? _owner;
 
     public required string JobKey { get; init; }
 
-    /// <summary>Whether the lease may no longer be settled: a command for <see cref="JobKey"/> was handed to the transport.</summary>
+    /// <summary>The activation's deadline (epoch ms), or <c>null</c> if unknown (never expires by time).</summary>
+    public long? DeadlineMs { get; init; }
+
+    /// <summary>Whether the lease may no longer be settled: a command was sent, or the lease was lost.</summary>
     public bool CommandSent
     {
         get
@@ -139,13 +152,46 @@ internal sealed class JobCommandLedger
         }
     }
 
+    /// <summary>Whether the lease was lost (expired or superseded) before it was settled.</summary>
+    public bool Lost
+    {
+        get
+        {
+            lock (_lock)
+                return _lease == LeaseState.Lost;
+        }
+    }
+
     /// <summary>Sets a fresh ambient ledger for <paramref name="jobKey"/> until the handle is disposed.</summary>
-    public static IDisposable Enter(string jobKey, out JobCommandLedger ledger)
+    public static IDisposable Enter(string jobKey, out JobCommandLedger ledger) => Enter(jobKey, null, null, out ledger);
+
+    /// <summary>
+    /// Sets a fresh ambient ledger for one activation of <paramref name="jobKey"/> with the given
+    /// deadline until the handle is disposed. Any older live activation of the same job in
+    /// <paramref name="registry"/> (the client's workers) is superseded: its lease is lost.
+    /// </summary>
+    public static IDisposable Enter(string jobKey, long? deadlineMs,
+        ConcurrentDictionary<string, JobCommandLedger>? registry, out JobCommandLedger ledger)
     {
         var previous = Current.Value;
-        ledger = new JobCommandLedger { JobKey = jobKey };
-        Current.Value = ledger;
-        return new Restore(previous);
+        var created = new JobCommandLedger { JobKey = jobKey, DeadlineMs = deadlineMs };
+        ledger = created;
+        JobCommandLedger? superseded = null;
+        registry?.AddOrUpdate(jobKey, created, (_, old) =>
+        {
+            superseded = old;
+            return created;
+        });
+        superseded?.Expire();
+        Current.Value = created;
+        return new Restore(previous, created, registry);
+    }
+
+    /// <summary>The kernel's <c>expire</c> event: a held lease becomes lost; a settled one stays settled.</summary>
+    public void Expire()
+    {
+        lock (_lock)
+            Kernel.ExpireLease(ref _lease);
     }
 
     /// <summary>
@@ -153,30 +199,52 @@ internal sealed class JobCommandLedger
     /// job, claiming it for <paramref name="command"/> (one logical command, across its retries).
     /// A different command for an already settled lease is rejected before it is sent: the
     /// kernel only settles a held lease, so a handler cannot complete and then fail a job.
+    /// A lease whose deadline is at or before <paramref name="nowMs"/>, or that was superseded by
+    /// a newer activation, is lost and refused with <see cref="JobLeaseLostException"/>.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The lease was settled by another command.</exception>
-    public static void RecordSent(string? jobKey, object? command)
+    /// <exception cref="InvalidOperationException">The lease was settled by another command, or lost.</exception>
+    public static void RecordSent(string? jobKey, object? command, long nowMs = long.MinValue)
     {
         if (Current.Value is not { } ledger || jobKey is null || ledger.JobKey != jobKey)
             return;
         lock (ledger._lock)
         {
+            if (ledger._lease == LeaseState.Held && ledger.DeadlineMs is { } deadline && nowMs >= deadline)
+                Kernel.ExpireLease(ref ledger._lease);
             if (Kernel.Settle(ref ledger._lease))
             {
                 ledger._owner = command;
                 return;
             }
-            if (command is not null && ReferenceEquals(ledger._owner, command))
+            if (ledger._lease == LeaseState.Settled && command is not null && ReferenceEquals(ledger._owner, command))
                 return; // a retry of the command that settled the lease
+            if (ledger._lease == LeaseState.Lost)
+                throw new JobLeaseLostException(jobKey);
         }
         throw new InvalidOperationException(
             $"Job {jobKey} was already settled by an earlier complete, fail or throwError command; a job can be settled only once.");
     }
 
-    private sealed class Restore(JobCommandLedger? previous) : IDisposable
+    private sealed class Restore(JobCommandLedger? previous, JobCommandLedger entered,
+        ConcurrentDictionary<string, JobCommandLedger>? registry) : IDisposable
     {
-        public void Dispose() => Current.Value = previous;
+        public void Dispose()
+        {
+            registry?.TryRemove(new KeyValuePair<string, JobCommandLedger>(entered.JobKey, entered));
+            Current.Value = previous;
+        }
     }
+}
+
+/// <summary>
+/// A job command was refused locally because this activation's lease was lost: the job's deadline
+/// passed, or the job was activated again (superseding this activation). Sending it could settle
+/// another worker's activation of the job (#606).
+/// </summary>
+internal sealed class JobLeaseLostException(string jobKey)
+    : InvalidOperationException($"Job {jobKey}: the activation's lease has expired or been superseded; the stale complete, fail or throwError command was not sent.")
+{
+    public string JobKey { get; } = jobKey;
 }
 
 /// <summary>What the client learned about one job command while sending it.</summary>

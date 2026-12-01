@@ -30,6 +30,9 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     private readonly ILoggerFactory _loggerFactory;
     private readonly BackpressureManager _bp;
     private readonly TimeProvider _timeProvider;
+
+    /// <summary>The live job activations of this client's workers, for lease supersession (#606).</summary>
+    internal System.Collections.Concurrent.ConcurrentDictionary<string, JobCommandLedger> LiveActivations { get; } = JobCommandLedger.NewRegistry();
     private readonly IRandomSource _randomSource;
     internal readonly JsonSerializerOptions _jsonOptions;
 
@@ -364,7 +367,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         // A command cancelled before it is sent must not consume the job's settlement claim.
         ct.ThrowIfCancellationRequested();
         if (IsJobCommandPath(method, path))
-            JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient);
+            JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
+                _timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
         var response = await _httpClient.SendAsync(request, ct);
 
         if (!response.IsSuccessStatusCode)

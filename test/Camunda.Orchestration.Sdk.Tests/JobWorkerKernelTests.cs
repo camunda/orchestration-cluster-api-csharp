@@ -13,7 +13,7 @@ public class JobWorkerKernelTests
 {
     private static string Job(int key) => $$"""
         {"type":"t","processDefinitionId":"p","processDefinitionVersion":1,"elementId":"e",
-         "customHeaders":{},"worker":"w","retries":3,"deadline":1700000000000,"variables":{},
+         "customHeaders":{},"worker":"w","retries":3,"deadline":4102444800000,"variables":{},
          "tenantId":"<default>","jobKey":"{{key}}","processInstanceKey":"1","processDefinitionKey":"2",
          "elementInstanceKey":"3","kind":"BPMN_ELEMENT","listenerEventType":"UNSPECIFIED"}
         """;

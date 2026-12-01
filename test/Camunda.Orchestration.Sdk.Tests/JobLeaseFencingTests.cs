@@ -1,0 +1,172 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Camunda.Orchestration.Sdk.Tests;
+
+/// <summary>
+/// Lease-expiry fencing (#606): once an activation's lease has expired (its deadline passed) or
+/// been superseded (the same job was activated again), a settlement command from that stale
+/// activation is refused locally and never reaches the wire, so it cannot settle another
+/// worker's activation of the job.
+///
+/// <para>Class-of-defect scope: every settlement path (the worker's automatic complete, a
+/// handler-issued complete, the worker's failJob after a handler error, and throwError after a
+/// BPMN error) crossed with both ways a lease is lost (expiry, supersession). For each, the only
+/// settlement on the wire must be the new activation's.</para>
+/// </summary>
+public class JobLeaseFencingTests
+{
+    private const long Start = 1_000_000_000_000;
+    private const long StaleDeadline = Start + 10_000;
+    private const long FreshDeadline = Start + 600_000;
+
+    private sealed class StubHandler(Func<HttpRequestMessage, string, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+            return respond(request, body);
+        }
+    }
+
+    private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK)
+    {
+        Content = new StringContent(body, Encoding.UTF8, "application/json"),
+    };
+
+    private static string Jobs(string jobKey, long deadline, string token) => $$"""
+        {"jobs":[{
+            "type":"fence-test","processDefinitionId":"p","processDefinitionVersion":1,
+            "elementId":"e","customHeaders":{},"worker":"w","retries":3,
+            "deadline":{{deadline}},"variables":{},"tenantId":"<default>",
+            "jobKey":"{{jobKey}}","processInstanceKey":"789012","processDefinitionKey":"345678",
+            "elementInstanceKey":"901234","kind":"BPMN_ELEMENT","listenerEventType":"UNSPECIFIED",
+            "jobLeaseToken":"{{token}}"
+        }]}
+        """;
+
+    private static async Task<bool> WaitFor(Func<bool> condition, int timeoutMs = 10_000)
+    {
+        // Safety net only: every condition is driven by a deterministic signal from the test.
+        var deadline = Environment.TickCount64 + timeoutMs;
+        while (Environment.TickCount64 < deadline)
+        {
+            if (condition())
+                return true;
+            await Task.Delay(5);
+        }
+        return condition();
+    }
+
+    [Theory]
+    [InlineData("auto-complete", "expired")]
+    [InlineData("handler-complete", "expired")]
+    [InlineData("fail", "expired")]
+    [InlineData("throw-error", "expired")]
+    [InlineData("auto-complete", "superseded")]
+    [InlineData("handler-complete", "superseded")]
+    [InlineData("fail", "superseded")]
+    [InlineData("throw-error", "superseded")]
+    public async Task Stale_settlement_is_not_sent_after_reactivation_on_another_worker(string action, string cause)
+    {
+        const string jobKey = "2251799813685249";
+        var clock = new FakeTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(Start));
+        var servedA = 0;
+        var serveB = 0; // 1 once B may activate the job
+        var servedB = 0;
+        var settlements = new ConcurrentQueue<(string Path, string? Token)>();
+
+        var http = new StubHandler((req, body) =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/jobs/activation", StringComparison.Ordinal))
+            {
+                using var doc = JsonDocument.Parse(body);
+                var worker = doc.RootElement.GetProperty("worker").GetString();
+                if (worker == "worker-a" && Interlocked.Exchange(ref servedA, 1) == 0)
+                    return Json(Jobs(jobKey, cause == "expired" ? StaleDeadline : FreshDeadline, "lease-a"));
+                if (worker == "worker-b" && Volatile.Read(ref serveB) == 1 && Interlocked.Exchange(ref servedB, 1) == 0)
+                    return Json(Jobs(jobKey, FreshDeadline, "lease-b"));
+                return Json("""{"jobs":[]}""");
+            }
+            string? token = null;
+            if (body.Length > 0)
+            {
+                using var doc = JsonDocument.Parse(body);
+                if (doc.RootElement.TryGetProperty("jobLeaseToken", out var t))
+                    token = t.GetString();
+            }
+            settlements.Enqueue((path, token));
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+
+        using var client = CamundaClient.Create(new CamundaOptions
+        {
+            Config = new Dictionary<string, string>
+            {
+                ["CAMUNDA_REST_ADDRESS"] = "http://localhost:8080/v2",
+                ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
+            },
+            HttpMessageHandler = http,
+            TimeProvider = clock,
+        });
+
+        var aStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseA = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Exception? handlerCommandError = null;
+
+        await using var workerA = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "fence-test", WorkerName = "worker-a", JobTimeoutMs = 10_000, PollIntervalMs = 1_000, WithLease = true },
+            async (job, ct) =>
+            {
+                aStarted.TrySetResult();
+                await releaseA.Task;
+                switch (action)
+                {
+                    case "handler-complete":
+                        try
+                        {
+                            await client.CompleteJobAsync(job, new JobCompletionRequest(), ct);
+                        }
+                        catch (Exception ex)
+                        {
+                            handlerCommandError = ex;
+                        }
+                        return null;
+                    case "fail":
+                        throw new InvalidOperationException("boom");
+                    case "throw-error":
+                        throw new BpmnErrorException("ERR", "bpmn");
+                    default:
+                        return null;
+                }
+            });
+
+        await aStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        if (cause == "expired")
+            clock.Advance(TimeSpan.FromSeconds(20)); // past A's deadline: the job times out
+
+        // The job is re-activated on another worker, which completes it with its own lease.
+        Volatile.Write(ref serveB, 1);
+        await using var workerB = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "fence-test", WorkerName = "worker-b", JobTimeoutMs = 10_000, PollIntervalMs = 1_000, WithLease = true },
+            (_, _) => Task.FromResult<object?>(null));
+
+        Assert.True(await WaitFor(() => settlements.Any(s => s.Token == "lease-b")), "worker B never completed the job");
+        Assert.True(await WaitFor(() => workerB.ActiveJobs == 0), "worker B never finished the job");
+
+        // Now the stale activation on worker A tries to settle the job.
+        releaseA.TrySetResult();
+        Assert.True(await WaitFor(() => workerA.ActiveJobs == 0), "worker A never finished the job");
+
+        var single = Assert.Single(settlements);
+        Assert.Equal($"/v2/jobs/{jobKey}/completion", single.Path);
+        Assert.Equal("lease-b", single.Token);
+        if (action == "handler-complete")
+            Assert.IsAssignableFrom<InvalidOperationException>(handlerCommandError);
+    }
+}

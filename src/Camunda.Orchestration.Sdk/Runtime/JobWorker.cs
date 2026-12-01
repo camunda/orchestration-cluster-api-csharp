@@ -741,7 +741,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         // Tracks whether any complete/fail/throwError for this job was sent (by the worker or the
         // handler). Once one was, its outcome is succeeded or unknown: no follow-up command,
         // including after a cancellation (#584).
-        using var ledgerScope = JobCommandLedger.Enter(job.JobKey.Value, out var ledger);
+        using var ledgerScope = JobCommandLedger.Enter(job.JobKey.Value, job.Deadline, _client.LiveActivations, out var ledger);
         try
         {
             var result = await _handler(job, ct).ConfigureAwait(false);
@@ -786,6 +786,15 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                 && TryLogUnappliedJobCommand(ex, job, "complete"))
             {
                 // Outcome unknown or job not found: never follow up with failJob (#579).
+                return;
+            }
+            catch (JobLeaseLostException)
+            {
+                // The lease expired or was superseded before completion: the stale complete was
+                // refused locally so it cannot settle another worker's activation (#606).
+                if (_logger.IsEnabled(LogLevel.Warning))
+                    _logger.LogWarning("JobWorker '{Name}': lease of job {JobKey} expired or was superseded; completion not sent",
+                        _name, job.JobKey);
                 return;
             }
             catch (Exception ex) when (HttpRetryExecutor.IsNotApplied(ex))
