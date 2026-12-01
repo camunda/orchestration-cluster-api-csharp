@@ -92,8 +92,37 @@ public class JobLeaseOrderingTests
         var registry = JobCommandLedger.NewRegistry();
         var a = JobCommandLedger.Register("1", Start + 600_000, registry, Start, "lease-a");
         JobCommandLedger.RecordSent("1", Attempt("1", true), Start, "lease-other", registry);
-        JobCommandLedger.RecordSent("1", Attempt("1", false), Start, null, registry);
         Assert.False(a.CommandSent);
+    }
+
+    [Theory]
+    [InlineData(false, "lease-a")]
+    [InlineData(false, null)]
+    [InlineData(true, "lease-a")]
+    [InlineData(true, null)]
+    public void Tokenless_failure_releases_the_activation_so_a_reactivation_can_complete(bool inContext, string? activationToken)
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var a = JobCommandLedger.Register("1", Start + 600_000, registry, Start, activationToken);
+        // A tokenless fail (retries left): the server may make the job activatable again.
+        if (inContext)
+        {
+            using (JobCommandLedger.Enter(a))
+                JobCommandLedger.RecordSent("1", Attempt("1", false), Start, null, registry);
+        }
+        else
+        {
+            JobCommandLedger.RecordSent("1", Attempt("1", false), Start, null, registry);
+        }
+        Assert.True(a.CommandSent);
+        // Re-activation with a shorter timeout (earlier epoch than A's).
+        var now = Start + 20_000;
+        var b = JobCommandLedger.Register("1", now + 30_000, registry, now, "lease-b");
+        Assert.False(b.Lost);
+        Assert.Same(b, registry["1"]);
+        using (JobCommandLedger.Enter(b))
+            JobCommandLedger.RecordSent("1", Attempt("1", true), now, "lease-b", registry);
+        Assert.True(b.CommandSent);
     }
 
     [Fact]

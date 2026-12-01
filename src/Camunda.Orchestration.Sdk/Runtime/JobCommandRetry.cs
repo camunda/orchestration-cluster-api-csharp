@@ -607,17 +607,19 @@ internal sealed class JobCommandLedger
     }
 
     /// <summary>
-    /// A token-bearing complete, fail or throwError sent outside the activation's ambient
-    /// context (e.g. from another task). It targets the registered activation holding that lease
-    /// token, which then no longer holds the job: the server may make the job activatable again
-    /// (a failure with retries left), so the activation must not outrank a re-activation (#609).
+    /// A complete, fail or throwError sent outside the activation's ambient context (e.g. from
+    /// another task). A token-bearing command targets the registered activation holding that lease
+    /// token; a tokenless one is not fenced by the server, so it settles whatever activation of
+    /// the job is current and targets the client's live activation of the job. That activation
+    /// then no longer holds the job: the server may make the job activatable again (a failure
+    /// with retries left), so it must not keep local ownership and outrank a re-activation (#609).
     /// </summary>
     private static void SettleOutOfContext(string? jobKey, string? leaseToken,
         ConcurrentDictionary<string, JobCommandLedger>? registry)
     {
-        if (jobKey is null || leaseToken is null || registry is null
-            || !registry.TryGetValue(jobKey, out var ledger)
-            || !string.Equals(ledger.LeaseToken, leaseToken, StringComparison.Ordinal))
+        if (jobKey is null || registry is null || !registry.TryGetValue(jobKey, out var ledger))
+            return;
+        if (leaseToken is not null && !string.Equals(ledger.LeaseToken, leaseToken, StringComparison.Ordinal))
             return;
         lock (ledger._lock)
         {
