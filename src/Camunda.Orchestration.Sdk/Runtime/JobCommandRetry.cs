@@ -351,7 +351,23 @@ internal sealed class JobCommandLedger
                     created.Supersede();
                     return created;
                 }
-                old.Supersede();
+                // Symmetrically, a newer epoch does not prove the live activation lost: a delayed
+                // response of an earlier activation with a longer timeout can arrive after a valid
+                // re-activation (#611). A live activation with its own distinct lease token stays
+                // registered as deferred, so commands fenced by its token are left to the server.
+                if (old.HoldsLease(nowMs) && old.LeaseToken is { } oldToken
+                    && old.CurrentEpoch is { } heldEpoch
+                    && created.LeaseEpoch is { } newEpoch && newEpoch > heldEpoch
+                    && !string.Equals(oldToken, created.LeaseToken, StringComparison.Ordinal))
+                {
+                    lock (old._lock)
+                        old._epochDeferred = true;
+                    registry[DeferredKey(jobKey, oldToken)] = old;
+                }
+                else
+                {
+                    old.Supersede();
+                }
             }
             registry[jobKey] = created;
         }
@@ -511,8 +527,9 @@ internal sealed class JobCommandLedger
             // A deferred activation (#611) may only send updates fenced by its own lease token.
             if (_epochDeferred && !fenced)
             {
+                // Left registered: CompleteUpdate (always called by the sender) removes it and
+                // clears the overlap-group state, so a stale group minimum cannot linger.
                 update.Detached = true;
-                _inFlight.Remove(update);
                 throw new JobLeaseLostException(JobKey);
             }
             if (_superseded || _lease == LeaseState.Lost || (_deadlineMs is { } deadline && nowMs >= deadline))
@@ -521,7 +538,6 @@ internal sealed class JobCommandLedger
                 update.Detached = true;
                 if (!fenced)
                 {
-                    _inFlight.Remove(update);
                     throw new JobLeaseLostException(JobKey);
                 }
                 return;
@@ -533,7 +549,6 @@ internal sealed class JobCommandLedger
                 update.Detached = true;
                 if (!fenced)
                 {
-                    _inFlight.Remove(update);
                     throw new JobLeaseLostException(JobKey);
                 }
                 return;

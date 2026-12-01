@@ -161,4 +161,61 @@ public class JobLeaseCrossClientTimeoutTests
         Assert.True(older.Lost);
         Assert.False(older.DeferredToServer(Start));
     }
+
+    [Theory]
+    [InlineData("lease-2")]
+    [InlineData(null)]
+    public void Delayed_higher_deadline_activation_does_not_revoke_valid_reactivation(string? delayedToken)
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        // The valid re-activation (5-minute lease) registers first; the delayed response of the
+        // original activation (10-minute lease) arrives afterwards with a later deadline.
+        var reactivation = JobCommandLedger.Register("1", Start + 300_000, registry, Start + 90_000, "lease-3");
+        var delayed = JobCommandLedger.Register("1", Start + 600_000, registry, Start + 90_001, delayedToken);
+        Assert.Same(delayed, registry["1"]);
+        Assert.True(reactivation.DeferredToServer(Start + 90_002));
+
+        using (JobCommandLedger.Enter(reactivation, registry))
+        {
+            Assert.Throws<JobLeaseLostException>(() =>
+                JobCommandLedger.RecordSent("1", Attempt("1", false), Start + 100_000, null, registry));
+            JobCommandLedger.RecordSent("1", Attempt("1", true), Start + 100_000, "lease-3", registry);
+        }
+        Assert.True(reactivation.CommandSent);
+        Assert.Single(registry);
+    }
+
+    [Fact]
+    public void Tokenless_live_activation_is_still_superseded_by_newer_epoch()
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var old = JobCommandLedger.Register("1", Start + 300_000, registry, Start);
+        JobCommandLedger.Register("1", Start + 600_000, registry, Start + 1, "lease-2");
+        Assert.True(old.IsLost(Start + 2));
+        Assert.False(old.DeferredToServer(Start + 2));
+    }
+
+    [Fact]
+    public void Refused_overlapping_update_does_not_leave_stale_group_minimum()
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        JobCommandLedger.Register("1", Start + 600_000, registry, Start, "lease-1");
+        var reactivation = JobCommandLedger.Register("1", Start + 300_000, registry, Start, "lease-2");
+
+        // A fenced shortening overlaps an unfenced update; the shortening finishes first, then
+        // the unfenced one is refused at the transport and completed by the sender.
+        var shorten = reactivation.BeginUpdate(60_000, fenced: true);
+        var unfenced = reactivation.BeginUpdate(600_000);
+        shorten.MarkSent(Start + 1_000);
+        reactivation.CompleteUpdate(shorten, applied: true);
+        Assert.Throws<JobLeaseLostException>(() => unfenced.MarkSent(Start + 2_000));
+        reactivation.CompleteUpdate(unfenced, applied: false);
+        Assert.Equal(Start + 61_000, reactivation.DeadlineMs);
+
+        // A later, non-overlapping extension is not clamped to the old group minimum.
+        var extend = reactivation.BeginUpdate(600_000, fenced: true);
+        extend.MarkSent(Start + 10_000);
+        reactivation.CompleteUpdate(extend, applied: true);
+        Assert.Equal(Start + 610_000, reactivation.DeadlineMs);
+    }
 }

@@ -147,8 +147,14 @@ public class JobLeaseOrderingTests
         var registry = JobCommandLedger.NewRegistry();
         var older = JobCommandLedger.Register("1", Start + 300_000, registry, Start, "lease-old");
         var newer = JobCommandLedger.Register("1", Start + 600_000, registry, Start, "lease-new");
-        Assert.True(older.Lost);
         Assert.Same(newer, registry["1"]);
+        // Deadline order alone cannot prove the older lease lost (#611: another client may have
+        // changed a timeout), so a leased older activation is deferred to the server: only
+        // commands fenced by its own token may still be sent.
+        Assert.True(older.DeferredToServer(Start));
+        using (JobCommandLedger.Enter(older))
+            Assert.Throws<JobLeaseLostException>(() => JobCommandLedger.RecordSent("1",
+                new JobCommandAttempt { JobKey = "1", Fenced = false }, Start + 1, null, registry));
     }
 
     [Theory]
@@ -166,7 +172,10 @@ public class JobLeaseOrderingTests
         var now = Start + 20_000;
         var b = JobCommandLedger.Register("1", now + 30_000, registry, now, "lease-b");
         Assert.False(b.Lost);
-        Assert.True(a.Lost);
+        // With its shortening confirmed, A's lease is known lost; while the response is
+        // pending it is deferred to the server instead (#611).
+        Assert.Equal(!responsePending, a.Lost);
+        Assert.Equal(responsePending, a.DeferredToServer(now));
         Assert.Same(b, registry["1"]);
         if (responsePending)
             a.CompleteUpdate(update, applied: true);
