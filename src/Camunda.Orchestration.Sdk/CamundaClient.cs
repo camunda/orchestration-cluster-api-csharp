@@ -368,7 +368,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         ct.ThrowIfCancellationRequested();
         if (IsJobCommandPath(method, path))
             JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
-                _timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
+                _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), JobCommandAttempt.LeaseToken(body), LiveActivations);
         // The activation a timeout update was issued for is fixed before it is sent; the
         // transport anchors and revalidates it after authentication (#606).
         var updated = method == HttpMethod.Patch && body is JobUpdateRequest { Changeset.Timeout: { } timeout } update
