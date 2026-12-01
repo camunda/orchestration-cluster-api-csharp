@@ -470,6 +470,73 @@ public class JobCommandRetryTests
     }
 
 
+    private static readonly string[] TerminalCommandPaths = { "completion", "failure", "error" };
+
+    public static IEnumerable<object[]> HandlerCommands() => TerminalCommandPaths.Select(c => new object[] { c });
+
+    private static Task HandlerSends(CamundaClient client, ActivatedJob job, string command) => command switch
+    {
+        "completion" => client.CompleteJobAsync(job.JobKey, new JobCompletionRequest()),
+        "failure" => client.FailJobAsync(job.JobKey, new JobFailRequest { Retries = 1 }),
+        "error" => client.ThrowJobErrorAsync(job.JobKey, new JobErrorRequest { ErrorCode = "E" }),
+        _ => throw new ArgumentOutOfRangeException(nameof(command)),
+    };
+
+    private static int TerminalCommands(StubHandler handler) =>
+        handler.Count("/v2/jobs/222/completion") + handler.Count("/v2/jobs/222/failure") + handler.Count("/v2/jobs/222/error");
+
+    /// <summary>
+    /// A handler that sent a terminal command for its own job and then returns normally must not
+    /// trigger the worker's automatic complete (#586): exactly one command reaches the engine.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(HandlerCommands))]
+    public async Task Worker_skips_auto_complete_when_handler_sent_terminal_command(string command)
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, _) =>
+            {
+                await HandlerSends(client, job, command);
+                return null;
+            });
+        worker.Start();
+
+        // Safety-net deadline, not a correctness signal: the job is done once ActiveJobs is 0.
+        await WaitUntilAsync(() => handler.Count($"/v2/jobs/222/{command}") == 1 && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(1, handler.Count($"/v2/jobs/222/{command}"));
+        Assert.Equal(1, TerminalCommands(handler));
+    }
+
+    /// <summary>A handler that sent a terminal command and then throws gets no automatic failJob (#586).</summary>
+    [Theory]
+    [MemberData(nameof(HandlerCommands))]
+    public async Task Worker_skips_auto_fail_when_handler_sent_terminal_command_then_throws(string command)
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, _) =>
+            {
+                await HandlerSends(client, job, command);
+                throw new InvalidOperationException("after command");
+            });
+        worker.Start();
+
+        // Safety-net deadline, not a correctness signal.
+        await WaitUntilAsync(() => handler.Count($"/v2/jobs/222/{command}") == 1 && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(1, TerminalCommands(handler));
+    }
+
     private static HttpResponseMessage Status(int status) => new((HttpStatusCode)status)
     {
         Content = new StringContent(
