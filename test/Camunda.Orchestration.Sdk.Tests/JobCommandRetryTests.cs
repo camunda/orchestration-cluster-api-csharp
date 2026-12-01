@@ -629,7 +629,7 @@ public class JobCommandRetryTests
 
     private const string JobJson = """
         {"type":"t","processDefinitionId":"p","processDefinitionVersion":1,"elementId":"e",
-         "customHeaders":{},"worker":"w","retries":3,"deadline":1700000000000,"variables":{},
+         "customHeaders":{},"worker":"w","retries":3,"deadline":4102444800000,"variables":{},
          "tenantId":"<default>","jobKey":"222","processInstanceKey":"789012",
          "processDefinitionKey":"345678","elementInstanceKey":"901234","kind":"BPMN_ELEMENT",
          "listenerEventType":"UNSPECIFIED"}

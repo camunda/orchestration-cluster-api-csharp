@@ -25,7 +25,7 @@ public class JobWorkerLeaseTests
             "customHeaders": {},
             "worker": "w",
             "retries": 3,
-            "deadline": 1700000000000,
+            "deadline": 4102444800000,
             "variables": {},
             "tenantId": "<default>",
             "jobKey": "{{jobKey}}",

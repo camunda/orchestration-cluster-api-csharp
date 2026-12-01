@@ -66,7 +66,7 @@ public class JobWorkerTests
         Assert.Equal("test-type", job.Type);
         Assert.Equal("test-worker", job.Worker);
         Assert.Equal(3, job.Retries);
-        Assert.Equal(1700000000000, job.Deadline);
+        Assert.Equal(4102444800000, job.Deadline);
         Assert.Equal(JobKindEnum.BPMNELEMENT, job.Kind);
     }
 
@@ -422,7 +422,7 @@ public class JobWorkerTests
             "customHeaders": {{customHeaders ?? "{}"}},
             "worker": "test-worker",
             "retries": 3,
-            "deadline": 1700000000000,
+            "deadline": 4102444800000,
             "variables": {{variables ?? "{}"}},
             "tenantId": "<default>",
             "jobKey": "123456",

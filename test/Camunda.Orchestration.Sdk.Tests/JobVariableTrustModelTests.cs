@@ -145,7 +145,7 @@ public class JobVariableTrustModelTests
                     "customHeaders": {},
                     "worker": "w",
                     "retries": 3,
-                    "deadline": 1700000000000,
+                    "deadline": 4102444800000,
                     "variables": {{variablesJson}},
                     "tenantId": "<default>",
                     "jobKey": "123456",

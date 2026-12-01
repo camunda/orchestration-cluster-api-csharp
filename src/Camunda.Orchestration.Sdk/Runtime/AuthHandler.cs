@@ -17,6 +17,7 @@ internal sealed class AuthHandler : DelegatingHandler
     private readonly OAuthManager? _oauth;
     private readonly string? _basicHeader;
     private readonly ILogger _logger;
+    private readonly TimeProvider _timeProvider;
     private readonly object _tokenClientGate = new();
     private HttpClient? _tokenClient;
     private bool _disposed;
@@ -26,6 +27,7 @@ internal sealed class AuthHandler : DelegatingHandler
     {
         _config = config;
         _logger = logger ?? NullLogger.Instance;
+        _timeProvider = timeProvider;
 
         switch (config.Auth.Strategy)
         {
@@ -55,6 +57,9 @@ internal sealed class AuthHandler : DelegatingHandler
             request.Headers.TryAddWithoutValidation("Authorization", _basicHeader);
         }
 
+        // Authentication may have waited (token fetch): an unfenced job command whose lease
+        // lapsed meanwhile must not reach the wire (#606).
+        JobCommandLedger.EnsureHeldAtTransport(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
         return await base.SendAsync(request, ct);
     }
 

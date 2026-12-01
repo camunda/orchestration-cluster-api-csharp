@@ -136,7 +136,7 @@ public class JobWorkerHandlerFailureTests
             "customHeaders": {},
             "worker": "w",
             "retries": {{retries}},
-            "deadline": 1700000000000,
+            "deadline": 4102444800000,
             "variables": {},
             "tenantId": "<default>",
             "jobKey": "{{jobKey}}",

@@ -30,6 +30,9 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     private readonly ILoggerFactory _loggerFactory;
     private readonly BackpressureManager _bp;
     private readonly TimeProvider _timeProvider;
+
+    /// <summary>The live job activations of this client's workers, for lease supersession (#606).</summary>
+    internal System.Collections.Concurrent.ConcurrentDictionary<string, JobCommandLedger> LiveActivations { get; } = JobCommandLedger.NewRegistry();
     private readonly IRandomSource _randomSource;
     internal readonly JsonSerializerOptions _jsonOptions;
 
@@ -364,8 +367,36 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         // A command cancelled before it is sent must not consume the job's settlement claim.
         ct.ThrowIfCancellationRequested();
         if (IsJobCommandPath(method, path))
-            JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient);
-        var response = await _httpClient.SendAsync(request, ct);
+            JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
+                _timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
+        // The activation a timeout update was issued for is fixed before it is sent; the
+        // transport anchors and revalidates it after authentication (#606).
+        var updated = method == HttpMethod.Patch && body is JobUpdateRequest { Changeset.Timeout: { } timeout } update
+            ? JobCommandLedger.ForUpdate(JobCommandAttempt.KeyFromPath(path), update.JobLeaseToken?.Value, LiveActivations) is { } target
+                ? target.BeginUpdate(timeout, fenced: update.JobLeaseToken is not null)
+                : null
+            : null;
+        var applied = false;
+        HttpResponseMessage response;
+        var previousUpdate = JobCommandLedger.TimeoutUpdate.Ambient;
+        JobCommandLedger.TimeoutUpdate.Ambient = updated;
+        try
+        {
+            // A caller-supplied HttpClient has no AuthHandler, so revalidate and anchor here
+            // instead: otherwise updates are never anchored and lease loss is not caught.
+            if (!_ownsHttpClient)
+                JobCommandLedger.EnsureHeldAtTransport(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
+            response = await _httpClient.SendAsync(request, ct);
+            applied = response.IsSuccessStatusCode;
+        }
+        finally
+        {
+            JobCommandLedger.TimeoutUpdate.Ambient = previousUpdate;
+            // A successful update moves the deadline; a failed one may have been applied
+            // (unknown outcome), so it may only shorten it.
+            if (updated is not null)
+                updated.Ledger.CompleteUpdate(updated, applied);
+        }
 
         if (!response.IsSuccessStatusCode)
         {
