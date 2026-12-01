@@ -420,7 +420,9 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         _jobTimeoutMs = config.JobTimeoutMs.Value;
         _maxConcurrentJobs = config.MaxConcurrentJobs.Value;
         _slots = WorkerSlotState.Make(_maxConcurrentJobs);
-        _activationLimit = ActivationLimiter.Make(_maxConcurrentJobs, client.Config.Backpressure.ObserveOnly);
+        _activationLimit = ActivationLimiter.Make(
+            _maxConcurrentJobs,
+            client.Config.Backpressure.ObserveOnly || !client.Config.Backpressure.Enabled);
         _name = config.WorkerName ?? $"worker-{config.JobType}-{Interlocked.Increment(ref _counter)}";
         _logger = loggerFactory.CreateLogger($"Camunda.Orchestration.Sdk.JobWorker.{_name}");
 
