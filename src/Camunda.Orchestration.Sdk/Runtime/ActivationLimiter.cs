@@ -1,3 +1,5 @@
+using Camunda.Orchestration.Sdk.Contract;
+
 namespace Camunda.Orchestration.Sdk;
 
 /// <summary>
@@ -12,8 +14,9 @@ namespace Camunda.Orchestration.Sdk;
 /// the worker uses this limiter instead:
 /// <list type="bullet">
 /// <item>decrease by 10% (at least 1) per signal, so only sustained backpressure shrinks it far;</item>
-/// <item>recover by max(1, limit/4) per <c>RecoveryWindow</c> consecutive healthy calls;</item>
-/// <item>never go below max(1, capacity/4);</item>
+/// <item>recover by max(1, limit/4) per min(<c>RecoveryWindow</c>, limit) consecutive healthy calls, so a
+/// one-slot dip at a small capacity recovers as fast as it costs;</item>
+/// <item>never go below max(1, capacity/4), with capacity clamped like <see cref="WorkerSlotState"/>;</item>
 /// <item>observe-only (never gates) under the LEGACY backpressure profile.</item>
 /// </list>
 /// Not thread-safe: the worker steps and reads it under its slot lock.
@@ -30,7 +33,7 @@ internal struct ActivationLimiter
 
     public static ActivationLimiter Make(int capacity, bool observeOnly)
     {
-        var max = Math.Max(1, capacity);
+        var max = KernelLimits.Clamp(capacity, 1, KernelLimits.MaxSlots);
         return new ActivationLimiter
         {
             MaxLimit = max,
@@ -54,7 +57,7 @@ internal struct ActivationLimiter
 
     public void OnHealthy()
     {
-        if (++_healthyStreak < RecoveryWindow)
+        if (++_healthyStreak < Math.Min(RecoveryWindow, CurrentLimit))
             return;
         _healthyStreak = 0;
         CurrentLimit = Math.Min(MaxLimit, CurrentLimit + Math.Max(1, CurrentLimit / 4));

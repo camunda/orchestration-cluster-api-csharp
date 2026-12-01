@@ -1,3 +1,5 @@
+using Camunda.Orchestration.Sdk.Contract;
+
 namespace Camunda.Orchestration.Sdk.Tests;
 
 /// <summary>
@@ -8,7 +10,11 @@ public class ActivationLimiterTests
 {
     [Theory]
     [InlineData(1, 10)]
+    [InlineData(2, 10)]
+    [InlineData(3, 10)]
     [InlineData(4, 10)]
+    [InlineData(5, 10)]
+    [InlineData(7, 10)]
     [InlineData(32, 10)]
     [InlineData(32, 8)]
     [InlineData(100, 10)]
@@ -43,6 +49,18 @@ public class ActivationLimiterTests
         Assert.Equal(Math.Max(1, capacity / 4), l.CurrentLimit);
         Assert.True(l.Admits(l.CurrentLimit - 1));
         Assert.False(l.Admits(l.CurrentLimit));
+    }
+
+    [Theory]
+    [InlineData(10_001)]
+    [InlineData(40_000)]
+    [InlineData(int.MaxValue)]
+    public void Capacity_is_clamped_to_the_slot_maximum(int capacity)
+    {
+        var l = ActivationLimiter.Make(capacity, observeOnly: false);
+        Assert.Equal(KernelLimits.MaxSlots, l.MaxLimit);
+        Assert.Equal(WorkerSlotState.Make(capacity).Capacity, l.MaxLimit);
+        Assert.Equal(KernelLimits.MaxSlots / 4, l.MinLimit);
     }
 
     [Fact]
