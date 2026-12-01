@@ -1,3 +1,11 @@
+# [11.0.0-alpha.28](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.27...v11.0.0-alpha.28) (2026-12-01)
+
+
+### Bug Fixes
+
+* bound unfenced retries at send time and key job-command attribution by client ([#591](https://github.com/camunda/orchestration-cluster-api-csharp/issues/591)) ([4742a3d](https://github.com/camunda/orchestration-cluster-api-csharp/commit/4742a3d4bbb048ea44b9aa49215fe6553646a712))
+* **gen:** regenerate artifacts [skip ci] ([206e0f7](https://github.com/camunda/orchestration-cluster-api-csharp/commit/206e0f784b6cf0e8aea5377d72a0b721b432b55f))
+
 # [11.0.0-alpha.27](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.26...v11.0.0-alpha.27) (2026-12-01)
 
 
