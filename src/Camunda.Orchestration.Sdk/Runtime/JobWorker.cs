@@ -297,7 +297,18 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
 
     private CancellationTokenSource? _cts;
     private Task? _pollTask;
+<<<<<<< HEAD
     private int _activeJobs;
+=======
+
+    // Activation slots and the activation AIMD limit are the contract kernel's machines; every
+    // read and step happens under _slotLock. The poller sleeps on _wake between polls, and a
+    // release that takes the worker from full to not full (the kernel's wake bit) ends the sleep.
+    private readonly object _slotLock = new();
+    private WorkerSlotState _slots;
+    private ActivationLimiter _activationLimit;
+    private TaskCompletionSource _wake = new(TaskCreationOptions.RunContinuationsAsynchronously);
+>>>>>>> 087cd02a8 (fix(worker): keep activation limit useful under routine C8 backpressure (#614))
 
     internal JobWorker(
         CamundaClient client,
@@ -350,6 +361,13 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
 
         _jobTimeoutMs = config.JobTimeoutMs.Value;
         _maxConcurrentJobs = config.MaxConcurrentJobs.Value;
+<<<<<<< HEAD
+=======
+        _slots = WorkerSlotState.Make(_maxConcurrentJobs);
+        _activationLimit = ActivationLimiter.Make(
+            _slots.Capacity,
+            client.Config.Backpressure.ObserveOnly || !client.Config.Backpressure.Enabled);
+>>>>>>> 087cd02a8 (fix(worker): keep activation limit useful under routine C8 backpressure (#614))
         _name = config.WorkerName ?? $"worker-{config.JobType}-{Interlocked.Increment(ref _counter)}";
         _logger = loggerFactory.CreateLogger($"Camunda.Orchestration.Sdk.JobWorker.{_name}");
 
@@ -358,7 +376,64 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     }
 
     /// <summary>Number of jobs currently being processed.</summary>
+<<<<<<< HEAD
     public int ActiveJobs => Volatile.Read(ref _activeJobs);
+=======
+    public int ActiveJobs
+    {
+        get
+        {
+            lock (_slotLock)
+                return _slots.InFlight;
+        }
+    }
+
+    private void MarkStopped()
+    {
+        lock (_slotLock)
+            _slots.MarkStopped();
+    }
+
+    private void ReleaseSlot()
+    {
+        bool wake;
+        lock (_slotLock)
+        {
+            // Wake the poller when the release frees the worker's capacity (the kernel's wake
+            // bit), or when it reopens activation under a reduced AIMD limit.
+            var wasBlocked = !_activationLimit.Admits(_slots.InFlight);
+            wake = _slots.ReleaseSlots(1);
+            wake |= wasBlocked && _activationLimit.Admits(_slots.InFlight);
+        }
+        if (wake)
+            Interlocked.Exchange(ref _wake, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
+    }
+
+    /// <summary>
+    /// Sleeps for the poll interval, or until a released slot wakes the poller. Capture
+    /// <paramref name="wake"/> before reading the slots, so a release in between is not lost.
+    /// </summary>
+    private async Task WaitForPollAsync(Task wake, CancellationToken ct)
+    {
+        using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var delay = Task.Delay(TimeSpan.FromMilliseconds(_config.PollIntervalMs), _timeProvider, delayCts.Token);
+        await Task.WhenAny(wake, delay).ConfigureAwait(false);
+        delayCts.Cancel();
+        ct.ThrowIfCancellationRequested();
+    }
+
+    private void OnActivationBackpressure()
+    {
+        lock (_slotLock)
+            _activationLimit.OnBackpressure();
+    }
+
+    private void OnActivationHealthy()
+    {
+        lock (_slotLock)
+            _activationLimit.OnHealthy();
+    }
+>>>>>>> 087cd02a8 (fix(worker): keep activation limit useful under routine C8 backpressure (#614))
 
     /// <summary>Whether the poll loop is currently running.</summary>
     public bool IsRunning => _pollTask is { IsCompleted: false };
@@ -476,7 +551,19 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                 var capacity = _maxConcurrentJobs - ActiveJobs;
                 if (capacity <= 0)
                 {
+<<<<<<< HEAD
                     await Task.Delay(TimeSpan.FromMilliseconds(_config.PollIntervalMs), _timeProvider, ct).ConfigureAwait(false);
+=======
+                    // Only activation is gated by the AIMD limit; the batch is the free slots,
+                    // capped by the limit's headroom over the jobs already in flight.
+                    batch = _activationLimit.Admits(_slots.InFlight)
+                        ? _slots.RequestedBatchSize(_activationLimit.EffectiveLimit - _slots.InFlight)
+                        : 0;
+                }
+                if (batch <= 0)
+                {
+                    await WaitForPollAsync(wake, ct).ConfigureAwait(false);
+>>>>>>> 087cd02a8 (fix(worker): keep activation limit useful under routine C8 backpressure (#614))
                     continue;
                 }
 
