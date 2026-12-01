@@ -100,6 +100,8 @@ public class JobWorkerKernelTests
         var requested = handler.Requested.ToArray();
         Assert.Equal(8, requested[0]);
         Assert.Equal(6, requested[1]);
-        Assert.All(requested.Skip(2), n => Assert.InRange(n, 1, 2));
+        // Only the immediate post-backpressure batch is pinned: later empty polls may let the
+        // limit recover, so subsequent requests can legitimately ask for more.
+        Assert.InRange(requested[2], 1, 2);
     }
 }

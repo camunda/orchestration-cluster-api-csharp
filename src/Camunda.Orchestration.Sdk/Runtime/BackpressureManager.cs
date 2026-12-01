@@ -14,7 +14,7 @@ namespace Camunda.Orchestration.Sdk;
 /// <see cref="BackpressureConfig.InitialMax"/> and scales it down (soft, then severe);
 /// healthy responses grow it back and, after sustained health, return it to unlimited.
 /// <see cref="AcquireAsync"/> returns the <see cref="PermitToken"/> that
-/// <see cref="Release(PermitToken)"/> must be given back: the token's generation keeps a
+/// <see cref="Release(ref PermitToken)"/> must be given back: the token's generation keeps a
 /// permit counted in one epoch from draining another epoch's in-flight count.
 /// </remarks>
 internal sealed class BackpressureManager : IDisposable, IAsyncDisposable
@@ -130,8 +130,11 @@ internal sealed class BackpressureManager : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>Returns a permit taken by <see cref="AcquireAsync"/>. Releasing a token twice is a no-op.</summary>
-    public void Release(PermitToken token)
+    /// <summary>
+    /// Returns a permit taken by <see cref="AcquireAsync"/> and consumes the caller's token, so
+    /// releasing the same variable twice is a no-op and cannot free another holder's permit.
+    /// </summary>
+    public void Release(ref PermitToken token)
     {
         if (!_enabled || !token.Counted)
             return;

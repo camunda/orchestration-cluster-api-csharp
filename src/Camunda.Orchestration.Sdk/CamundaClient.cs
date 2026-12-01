@@ -137,7 +137,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
         finally
         {
-            _bp.Release(permit);
+            _bp.Release(ref permit);
         }
     }
 
@@ -361,6 +361,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
 
         SdkUserAgent.Apply(request, _config.UserAgent, _httpClient.DefaultRequestHeaders.UserAgent);
+        // A command cancelled before it is sent must not consume the job's settlement claim.
+        ct.ThrowIfCancellationRequested();
         if (IsJobCommandPath(method, path))
             JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient);
         var response = await _httpClient.SendAsync(request, ct);

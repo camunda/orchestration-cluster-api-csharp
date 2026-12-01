@@ -395,8 +395,8 @@ public class HttpSdkExceptionRetryTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => third);
 
-        bp.Release(a);
-        bp.Release(b);
+        bp.Release(ref a);
+        bp.Release(ref b);
         Assert.Equal(0, bp.Outstanding);
     }
 
@@ -425,7 +425,7 @@ public class HttpSdkExceptionRetryTests
         cts.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued);
 
-        bp.Release(held); // must NOT hand it to the cancelled waiter
+        bp.Release(ref held); // must NOT hand it to the cancelled waiter
 
         using var reacquireCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         bp.Release(await bp.AcquireAsync(reacquireCts.Token)); // would hang forever if the permit leaked
@@ -444,7 +444,7 @@ public class HttpSdkExceptionRetryTests
         using var cts = new CancellationTokenSource();
         var queued = bp.AcquireAsync(cts.Token);
 
-        bp.Release(held); // grant the queued waiter
+        bp.Release(ref held); // grant the queued waiter
         cts.Cancel(); // cancel immediately after the grant
 
         try
@@ -493,9 +493,9 @@ public class HttpSdkExceptionRetryTests
         var t1 = await bp.AcquireAsync().WaitAsync(TimeSpan.FromSeconds(5));
         var t2 = await bp.AcquireAsync().WaitAsync(TimeSpan.FromSeconds(5));
         var t3 = await bp.AcquireAsync().WaitAsync(TimeSpan.FromSeconds(5)); // would deadlock against a fixed capacity of 2
-        bp.Release(t1);
-        bp.Release(t2);
-        bp.Release(t3);
+        bp.Release(ref t1);
+        bp.Release(ref t2);
+        bp.Release(ref t3);
     }
 
     [Fact]
@@ -514,8 +514,8 @@ public class HttpSdkExceptionRetryTests
         clock.Advance(TimeSpan.FromMilliseconds(1500));
         bp.RecordHealthy(); // cap 2: the queued waiter is admitted without any release
         var granted = await queued.WaitAsync(TimeSpan.FromSeconds(5));
-        bp.Release(held);
-        bp.Release(granted);
+        bp.Release(ref held);
+        bp.Release(ref granted);
     }
 
     // ---- 4. JobWorker: backpressure rejection is not an error ----

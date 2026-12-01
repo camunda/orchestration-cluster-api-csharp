@@ -571,6 +571,44 @@ public class JobCommandRetryTests
         Assert.Equal(1, TerminalCommands(handler));
     }
 
+    [Theory]
+    [MemberData(nameof(HandlerCommandPairs))]
+    public async Task A_command_cancelled_before_send_does_not_consume_the_settlement(string first, string second)
+    {
+        // A pre-cancelled command never reaches the transport, so it must leave the lease
+        // available for a later command with a live token.
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+        Exception? cancelled = null;
+        var done = false;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, _) =>
+            {
+                using var cts = new CancellationTokenSource();
+                cts.Cancel();
+                cancelled = await Record.ExceptionAsync(() => first switch
+                {
+                    "completion" => client.CompleteJobAsync(job.JobKey, new JobCompletionRequest(), cts.Token),
+                    "failure" => client.FailJobAsync(job.JobKey, new JobFailRequest { Retries = 1 }, cts.Token),
+                    _ => client.ThrowJobErrorAsync(job.JobKey, new JobErrorRequest { ErrorCode = "E" }, cts.Token),
+                });
+                await HandlerSends(client, job, second);
+                Volatile.Write(ref done, true);
+                return null;
+            });
+        worker.Start();
+
+        // Safety-net deadline, not a correctness signal.
+        await WaitUntilAsync(() => Volatile.Read(ref done) && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        Assert.IsAssignableFrom<OperationCanceledException>(cancelled);
+        Assert.Equal(1, handler.Count($"/v2/jobs/222/{second}"));
+        Assert.Equal(1, TerminalCommands(handler));
+    }
+
     private static HttpResponseMessage Status(int status) => new((HttpStatusCode)status)
     {
         Content = new StringContent(

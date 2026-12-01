@@ -76,8 +76,31 @@ public class BackpressureTests
         var tokens = new List<Contract.PermitToken>();
         for (var i = 0; i < 20; i++)
             tokens.Add(await bp.AcquireAsync().WaitAsync(TimeSpan.FromSeconds(5)));
-        foreach (var t in tokens)
-            bp.Release(t);
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            var t = tokens[i];
+            bp.Release(ref t);
+        }
+        Assert.Equal(0, bp.Outstanding);
+    }
+
+    [Fact]
+    public async Task DuplicateReleaseOfTheSameToken_DoesNotFreeAnotherHoldersPermit()
+    {
+        var bp = Manager(new BackpressureConfig { InitialMax = 1 });
+        bp.RecordBackpressure(); // cap the gate so occupancy is enforced
+
+        var a = await bp.AcquireAsync();
+        var waitingB = bp.AcquireAsync();
+        bp.Release(ref a);
+        var b = await waitingB.WaitAsync(TimeSpan.FromSeconds(5));
+
+        bp.Release(ref a); // duplicate: must be a no-op
+        Assert.Equal(1, bp.Outstanding);
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => bp.AcquireAsync(cts.Token));
+
+        bp.Release(ref b);
         Assert.Equal(0, bp.Outstanding);
     }
 
@@ -89,8 +112,8 @@ public class BackpressureTests
         var a = await bp.AcquireAsync();
         var b = await bp.AcquireAsync();
         Assert.Equal(2, bp.Outstanding);
-        bp.Release(a);
-        bp.Release(b);
+        bp.Release(ref a);
+        bp.Release(ref b);
         Assert.Equal(0, bp.Outstanding);
     }
 
@@ -107,9 +130,9 @@ public class BackpressureTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => bp.AcquireAsync(cts.Token));
 
         var waiting = bp.AcquireAsync();
-        bp.Release(early);
+        bp.Release(ref early);
         var late = await waiting.WaitAsync(TimeSpan.FromSeconds(5));
-        bp.Release(late);
+        bp.Release(ref late);
         Assert.Equal(0, bp.Outstanding);
     }
 
@@ -368,12 +391,12 @@ public class BackpressureTests
         // cancelled acquisitions must not have consumed capacity or left dead weight
         // ahead of it.
         var pending = bp.AcquireAsync();
-        bp.Release(held);
+        bp.Release(ref held);
         var granted = await pending.WaitAsync(TimeSpan.FromSeconds(5));
 
         // Releasing the pending waiter returns the gate to full capacity: a fresh
         // acquire is granted immediately (fast path), proving no permit leaked.
-        bp.Release(granted);
+        bp.Release(ref granted);
         await bp.AcquireAsync().WaitAsync(TimeSpan.FromSeconds(5));
     }
 
