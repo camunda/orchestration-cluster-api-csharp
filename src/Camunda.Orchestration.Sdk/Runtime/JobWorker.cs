@@ -445,7 +445,13 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     {
         bool wake;
         lock (_slotLock)
+        {
+            // Wake the poller when the release frees the worker's capacity (the kernel's wake
+            // bit), or when it reopens activation under a reduced AIMD limit.
+            var wasBlocked = !Kernel.AdmitsRpc(_activationLimit, RpcKind.Activate, _slots.InFlight);
             wake = _slots.ReleaseSlots(1);
+            wake |= wasBlocked && Kernel.AdmitsRpc(_activationLimit, RpcKind.Activate, _slots.InFlight);
+        }
         if (wake)
             Interlocked.Exchange(ref _wake, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
     }
@@ -595,9 +601,9 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                 lock (_slotLock)
                 {
                     // Only activation is gated by the AIMD limit; the batch is the free slots,
-                    // capped by that limit.
+                    // capped by the limit's headroom over the jobs already in flight.
                     batch = Kernel.AdmitsRpc(_activationLimit, RpcKind.Activate, _slots.InFlight)
-                        ? _slots.RequestedBatchSize(_activationLimit.CurrentLimit)
+                        ? _slots.RequestedBatchSize(_activationLimit.CurrentLimit - _slots.InFlight)
                         : 0;
                 }
                 if (batch <= 0)

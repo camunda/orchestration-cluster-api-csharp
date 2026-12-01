@@ -268,6 +268,25 @@ public class BackpressureTests
     }
 
     [Fact]
+    public void Gate_StaysCapped_WhenTheWallClockStepsBackwards()
+    {
+        // The kernel treats a backwards clock step as a wrap (a huge elapsed time). A wall-clock
+        // correction must not read as 30 s of health and reopen the gate at once.
+        var clock = new SettableClock();
+        var bp = Manager(new BackpressureConfig { DecayQuietMs = 1000, RecoveryIntervalMs = 1000 }, clock);
+
+        bp.RecordBackpressure();
+        clock.Now += TimeSpan.FromMilliseconds(1500);
+        bp.RecordHealthy(); // healthy from here
+        clock.Now -= TimeSpan.FromMilliseconds(1);
+        bp.RecordHealthy();
+        clock.Now += TimeSpan.FromMilliseconds(1000);
+        bp.RecordHealthy();
+
+        Assert.NotNull(bp.GetState().PermitsMax);
+    }
+
+    [Fact]
     public void Gate_ReturnsToUnlimited_AfterSustainedHealth()
     {
         var clock = new FakeTimeProvider();
@@ -416,5 +435,11 @@ public class BackpressureTests
                 ex is OperationCanceledException or ObjectDisposedException,
                 $"iter {iter}: expected cancellation/disposal but got {(ex == null ? "no exception" : ex.GetType().Name)}: {ex?.Message}");
         }
+    }
+
+    private sealed class SettableClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 }

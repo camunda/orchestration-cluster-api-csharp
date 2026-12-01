@@ -125,6 +125,7 @@ internal sealed class JobCommandLedger
     private static readonly AsyncLocal<JobCommandLedger?> Current = new();
     private readonly object _lock = new();
     private LeaseState _lease = LeaseState.Held;
+    private object? _owner;
 
     public required string JobKey { get; init; }
 
@@ -147,14 +148,29 @@ internal sealed class JobCommandLedger
         return new Restore(previous);
     }
 
-    /// <summary>Called just before a job command is sent; settles the ambient lease if it is for that job.</summary>
-    public static void RecordSent(string? jobKey)
+    /// <summary>
+    /// Called just before a job command is sent. Settles the ambient lease if it is for that
+    /// job, claiming it for <paramref name="command"/> (one logical command, across its retries).
+    /// A different command for an already settled lease is rejected before it is sent: the
+    /// kernel only settles a held lease, so a handler cannot complete and then fail a job.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The lease was settled by another command.</exception>
+    public static void RecordSent(string? jobKey, object? command)
     {
-        if (Current.Value is { } ledger && jobKey is not null && ledger.JobKey == jobKey)
+        if (Current.Value is not { } ledger || jobKey is null || ledger.JobKey != jobKey)
+            return;
+        lock (ledger._lock)
         {
-            lock (ledger._lock)
-                Kernel.Settle(ref ledger._lease);
+            if (Kernel.Settle(ref ledger._lease))
+            {
+                ledger._owner = command;
+                return;
+            }
+            if (command is not null && ReferenceEquals(ledger._owner, command))
+                return; // a retry of the command that settled the lease
         }
+        throw new InvalidOperationException(
+            $"Job {jobKey} was already settled by an earlier complete, fail or throwError command; a job can be settled only once.");
     }
 
     private sealed class Restore(JobCommandLedger? previous) : IDisposable

@@ -538,6 +538,39 @@ public class JobCommandRetryTests
         Assert.Equal(1, TerminalCommands(handler));
     }
 
+    public static IEnumerable<object[]> HandlerCommandPairs() =>
+        from first in TerminalCommandPaths
+        from second in TerminalCommandPaths
+        select new object[] { first, second };
+
+    [Theory]
+    [MemberData(nameof(HandlerCommandPairs))]
+    public async Task A_job_is_settled_at_most_once(string first, string second)
+    {
+        // Contract kernel lease: a settled lease is never settled again. A second command for
+        // the same job is rejected before it is sent, whichever commands they are.
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+        Exception? rejected = null;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, _) =>
+            {
+                await HandlerSends(client, job, first);
+                rejected = await Record.ExceptionAsync(() => HandlerSends(client, job, second));
+                return null;
+            });
+        worker.Start();
+
+        // Safety-net deadline, not a correctness signal.
+        await WaitUntilAsync(() => Volatile.Read(ref rejected) is not null && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        Assert.IsType<InvalidOperationException>(rejected);
+        Assert.Equal(1, TerminalCommands(handler));
+    }
+
     private static HttpResponseMessage Status(int status) => new((HttpStatusCode)status)
     {
         Content = new StringContent(
