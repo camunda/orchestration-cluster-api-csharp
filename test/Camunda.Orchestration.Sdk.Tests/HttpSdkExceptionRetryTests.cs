@@ -428,7 +428,8 @@ public class HttpSdkExceptionRetryTests
         bp.Release(ref held); // must NOT hand it to the cancelled waiter
 
         using var reacquireCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        bp.Release(await bp.AcquireAsync(reacquireCts.Token)); // would hang forever if the permit leaked
+        var reacquired = await bp.AcquireAsync(reacquireCts.Token); // would hang forever if the permit leaked
+        bp.Release(ref reacquired);
     }
 
     [Fact]
@@ -449,7 +450,8 @@ public class HttpSdkExceptionRetryTests
 
         try
         {
-            bp.Release(await queued); // grant won the race: the waiter holds the permit now
+            var granted = await queued; // grant won the race: the waiter holds the permit now
+            bp.Release(ref granted);
         }
         catch (OperationCanceledException)
         {
@@ -458,7 +460,8 @@ public class HttpSdkExceptionRetryTests
         }
 
         using var reacquireCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        bp.Release(await bp.AcquireAsync(reacquireCts.Token)); // would hang forever if the permit leaked
+        var reacquired = await bp.AcquireAsync(reacquireCts.Token); // would hang forever if the permit leaked
+        bp.Release(ref reacquired);
         Assert.Equal(0, bp.Outstanding);
     }
 
