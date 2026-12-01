@@ -194,7 +194,9 @@ needs a process instance key (e.g. CancelProcessInstanceRequest).</p>
   </dl>
   <dl class="jumplist">
     <dt><a class="xref" href="Camunda.Orchestration.Sdk.CreateProcessInstanceResult.Variables.html#Camunda_Orchestration_Sdk_CreateProcessInstanceResult_Variables">Variables</a></dt>
-    <dd><p>All the variables visible in the root scope.</p>
+    <dd><p>The result variables of the process instance. Only filled when the request sets
+<code>awaitCompletion</code> to <code>true</code>; otherwise this is an empty object. Use <code>fetchVariables</code>
+to limit which variables are returned.</p>
 </dd>
   </dl>
 
