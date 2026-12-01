@@ -400,8 +400,8 @@ public class SecretLeakageTests
         public void Dispose()
         {
             _stop.Cancel();
-            _listener.Stop();
             _loop.GetAwaiter().GetResult();
+            _listener.Stop();
             _stop.Dispose();
         }
 
