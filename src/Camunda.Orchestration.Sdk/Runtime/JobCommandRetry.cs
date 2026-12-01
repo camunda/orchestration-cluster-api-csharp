@@ -597,7 +597,11 @@ internal sealed class JobCommandLedger
         var ledger = AmbientFor(jobKey) ?? Resolve(jobKey, leaseToken, registry);
         if (ledger is null)
             return null;
-        if (leaseToken is not null && ledger.LeaseToken is not null
+        // A token-bearing update targets exactly the activation holding that token. An update
+        // whose activation is not registered yet (it races registration) must not fall through to
+        // another activation, tokenless or not: it is a no-op locally, so it can never move a
+        // deadline that orders, and so blocks, the token's own fenced completion (#611).
+        if (leaseToken is not null
             && !string.Equals(leaseToken, ledger.LeaseToken, StringComparison.Ordinal))
             return null;
         return ledger;

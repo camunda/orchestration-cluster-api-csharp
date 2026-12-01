@@ -218,4 +218,37 @@ public class JobLeaseCrossClientTimeoutTests
         reactivation.CompleteUpdate(extend, applied: true);
         Assert.Equal(Start + 610_000, reactivation.DeadlineMs);
     }
+
+    /// <summary>
+    /// Registration races a timeout extension (#611): an update carrying the lease token of an
+    /// activation not registered yet must be a no-op locally (it must not move another
+    /// activation's deadline, whatever that one's lease mode), and once the activation is
+    /// registered its token-fenced extension and completion go through.
+    /// </summary>
+    [Theory]
+    [InlineData(null, 300_000L)]
+    [InlineData(null, 900_000L)]
+    [InlineData("lease-1", 300_000L)]
+    [InlineData("lease-1", 900_000L)]
+    public void Extension_racing_registration_never_blocks_token_fenced_completion(string? liveToken, long newDeadline)
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var live = JobCommandLedger.Register("1", Start + 600_000, registry, Start, liveToken);
+
+        // The extension for the new lease arrives before its activation is registered.
+        Assert.Null(JobCommandLedger.ForUpdate("1", "lease-2", registry));
+        Assert.Equal(Start + 600_000, live.DeadlineMs);
+
+        var reactivation = JobCommandLedger.Register("1", Start + newDeadline, registry, Start + 1, "lease-2");
+        var target = JobCommandLedger.ForUpdate("1", "lease-2", registry);
+        Assert.Same(reactivation, target);
+        var update = target!.BeginUpdate(1_200_000, fenced: true);
+        update.MarkSent(Start + 2);
+        target.CompleteUpdate(update, applied: true);
+
+        using (JobCommandLedger.Enter(reactivation))
+            JobCommandLedger.RecordSent("1", Attempt("1", true), Start + 3, "lease-2", registry);
+        Assert.True(reactivation.CommandSent);
+        Assert.Equal(Start + 600_000, live.DeadlineMs);
+    }
 }
