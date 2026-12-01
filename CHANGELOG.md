@@ -1,3 +1,10 @@
+# [11.0.0-alpha.24](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.23...v11.0.0-alpha.24) (2026-12-01)
+
+
+### Features
+
+* run retry, backpressure and job worker through the contract kernel ([#603](https://github.com/camunda/orchestration-cluster-api-csharp/issues/603)) ([6d589d5](https://github.com/camunda/orchestration-cluster-api-csharp/commit/6d589d58f82da6a8ff2fb70398f08eefe8b1e515)), closes [#595](https://github.com/camunda/orchestration-cluster-api-csharp/issues/595)
+
 # [11.0.0-alpha.23](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.22...v11.0.0-alpha.23) (2026-12-01)
 
 
