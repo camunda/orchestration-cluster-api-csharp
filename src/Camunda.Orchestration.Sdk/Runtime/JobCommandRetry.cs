@@ -138,8 +138,12 @@ internal sealed class JobCommandLedger
     private object? _owner;
     private bool _superseded;
     private long? _deadlineMs;
+    private long _lastUpdateStartMs = long.MinValue;
 
     public required string JobKey { get; init; }
+
+    /// <summary>The activation's lease token, or <c>null</c> if it was activated without a lease.</summary>
+    public string? LeaseToken { get; init; }
 
     /// <summary>The activation's deadline (epoch ms), or <c>null</c> if unknown (never expires by time).</summary>
     public long? DeadlineMs
@@ -212,9 +216,9 @@ internal sealed class JobCommandLedger
     /// supersede the live activation: it can no longer hold the job.</para>
     /// </summary>
     public static JobCommandLedger Register(string jobKey, long? deadlineMs,
-        ConcurrentDictionary<string, JobCommandLedger>? registry, long nowMs = long.MinValue)
+        ConcurrentDictionary<string, JobCommandLedger>? registry, long nowMs = long.MinValue, string? leaseToken = null)
     {
-        var created = new JobCommandLedger { JobKey = jobKey, DeadlineMs = deadlineMs };
+        var created = new JobCommandLedger { JobKey = jobKey, DeadlineMs = deadlineMs, LeaseToken = leaseToken };
         if (deadlineMs is { } deadline && nowMs >= deadline)
         {
             created.Expire();
@@ -268,7 +272,9 @@ internal sealed class JobCommandLedger
     /// <paramref name="requestStartMs"/> + <paramref name="timeoutMs"/>. The deadline is anchored
     /// to when the update was sent, not when its response arrived, so response latency never
     /// lengthens the local lease. An update sent after the lease was lost (superseded, or at or
-    /// past its deadline) does not restore it.
+    /// past its deadline) does not restore it. Updates are ordered by when they were sent: a late
+    /// response to an update sent before the last applied one is ignored, so it never rewinds a
+    /// newer deadline.
     /// </summary>
     public void ExtendDeadline(long requestStartMs, long timeoutMs)
     {
@@ -280,8 +286,34 @@ internal sealed class JobCommandLedger
                 Kernel.ExpireLease(ref _lease);
                 return;
             }
+            if (requestStartMs < _lastUpdateStartMs)
+                return;
+            _lastUpdateStartMs = requestStartMs;
             _deadlineMs = requestStartMs + timeoutMs;
         }
+    }
+
+    /// <summary>
+    /// The activation a job update for <paramref name="jobKey"/> was issued for, resolved when the
+    /// update is sent: the ambient activation (the handler's own job), else the client's current
+    /// live activation of the job. An update carrying a lease token applies only to the
+    /// activation holding that token; one for another (older or newer) activation is out of
+    /// context and resolves to <c>null</c>, so it never moves this activation's deadline.
+    /// </summary>
+    public static JobCommandLedger? ForUpdate(string? jobKey, string? leaseToken,
+        ConcurrentDictionary<string, JobCommandLedger>? registry)
+    {
+        if (jobKey is null)
+            return null;
+        var ledger = AmbientFor(jobKey);
+        if (ledger is null && registry is not null)
+            registry.TryGetValue(jobKey, out ledger);
+        if (ledger is null)
+            return null;
+        if (leaseToken is not null && ledger.LeaseToken is not null
+            && !string.Equals(leaseToken, ledger.LeaseToken, StringComparison.Ordinal))
+            return null;
+        return ledger;
     }
 
     /// <summary>

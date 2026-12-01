@@ -369,6 +369,10 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         if (IsJobCommandPath(method, path))
             JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
                 _timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
+        // The activation a timeout update was issued for is fixed before it is sent (#606).
+        var updated = method == HttpMethod.Patch && body is JobUpdateRequest { Changeset.Timeout: not null } update
+            ? JobCommandLedger.ForUpdate(JobCommandAttempt.KeyFromPath(path), update.JobLeaseToken?.Value, LiveActivations)
+            : null;
         var requestStartMs = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
         var response = await _httpClient.SendAsync(request, ct);
 
@@ -383,8 +387,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
 
         // A successful timeout update moves the activation's deadline (#606).
-        if (method == HttpMethod.Patch && body is JobUpdateRequest { Changeset.Timeout: { } timeout }
-            && JobCommandLedger.AmbientFor(JobCommandAttempt.KeyFromPath(path)) is { } updated)
+        if (updated is not null && body is JobUpdateRequest { Changeset.Timeout: { } timeout })
             updated.ExtendDeadline(requestStartMs, timeout);
 
         if (_logger.IsEnabled(LogLevel.Debug))

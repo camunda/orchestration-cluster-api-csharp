@@ -286,6 +286,68 @@ public class JobLeaseFencingTests
     }
 
     [Fact]
+    public void Late_timeout_response_does_not_rewind_a_newer_lease()
+    {
+        var a = JobCommandLedger.Register("1", StaleDeadline, null);
+        a.ExtendDeadline(Start + 2_000, 60_000); // newer update, answered first
+        a.ExtendDeadline(Start + 1_000, 5_000);  // older update, answered late
+        Assert.Equal(Start + 62_000, a.DeadlineMs);
+        using var _ = JobCommandLedger.Enter(a);
+        JobCommandLedger.RecordSent("1", Attempt("1", false), Start + 30_000);
+        Assert.False(a.Lost);
+    }
+
+    [Fact]
+    public void Heartbeat_from_a_previous_activation_does_not_move_the_current_lease()
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var old = JobCommandLedger.Register("1", StaleDeadline, registry, Start, "lease-a");
+        var current = JobCommandLedger.Register("1", StaleDeadline, registry, Start, "lease-b");
+        // Out of context (no ambient ledger): resolved by job key and lease token.
+        Assert.Null(JobCommandLedger.ForUpdate("1", "lease-a", registry));
+        Assert.Same(current, JobCommandLedger.ForUpdate("1", "lease-b", registry));
+        // In the old activation's own context, a heartbeat for the new lease is out of context too.
+        using (JobCommandLedger.Enter(old))
+            Assert.Null(JobCommandLedger.ForUpdate("1", "lease-b", null));
+        // An update for a superseded activation never restores it.
+        old.ExtendDeadline(Start, 600_000);
+        Assert.True(old.Lost);
+        Assert.Equal(StaleDeadline, current.DeadlineMs);
+    }
+
+    [Fact]
+    public async Task Out_of_context_heartbeat_extends_the_lease_so_a_valid_completion_is_sent()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(Start));
+        var http = new StubHandler((_, _) => new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var client = CamundaClient.Create(new CamundaOptions
+        {
+            Config = new Dictionary<string, string>
+            {
+                ["CAMUNDA_REST_ADDRESS"] = "http://localhost:8080/v2",
+                ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
+            },
+            HttpMessageHandler = http,
+            TimeProvider = clock,
+        });
+        var ledger = JobCommandLedger.Register("1", StaleDeadline, client.LiveActivations, Start, "lease-a");
+        // Heartbeat sent from a task outside the handler's async context.
+        await Task.Run(() => client.UpdateJobAsync(JobKey.AssumeExists("1"), new JobUpdateRequest
+        {
+            Changeset = new JobChangeset { Timeout = 60_000 },
+            JobLeaseToken = JobLeaseToken.AssumeExists("lease-a"),
+        }));
+        Assert.Equal(Start + 60_000, ledger.DeadlineMs);
+        // A heartbeat carrying another activation's token is ignored.
+        await Task.Run(() => client.UpdateJobAsync(JobKey.AssumeExists("1"), new JobUpdateRequest
+        {
+            Changeset = new JobChangeset { Timeout = 1 },
+            JobLeaseToken = JobLeaseToken.AssumeExists("lease-z"),
+        }));
+        Assert.Equal(Start + 60_000, ledger.DeadlineMs);
+    }
+
+    [Fact]
     public void Unfenced_command_is_refused_at_transport_when_lease_lapsed_during_auth()
     {
         var a = JobCommandLedger.Register("1", StaleDeadline, null);
