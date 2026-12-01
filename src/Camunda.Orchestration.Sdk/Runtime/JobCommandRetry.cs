@@ -143,6 +143,11 @@ internal sealed class JobCommandLedger
     private long? _groupMinMs;
     private long? _groupBaseMs;
     private bool _groupAnyApplied;
+    // Registered behind a live activation by epoch alone, with a distinct server lease token
+    // (#611): another client may have shortened the live lease, so the local order may be wrong.
+    private bool _epochDeferred;
+    // The local deadline ordering of this activation was contradicted by the server (#611).
+    private bool _epochUntrusted;
 
     public required string JobKey { get; init; }
 
@@ -230,6 +235,40 @@ internal sealed class JobCommandLedger
         }
     }
 
+    private bool EpochUntrusted
+    {
+        get
+        {
+            lock (_lock)
+                return _epochUntrusted;
+        }
+    }
+
+    /// <summary>
+    /// Whether this activation was ordered behind a live one by deadline alone and may still be
+    /// settled by a command carrying its lease token (the server decides; #611).
+    /// </summary>
+    public bool EpochDeferred
+    {
+        get
+        {
+            lock (_lock)
+                return _epochDeferred;
+        }
+    }
+
+    /// <summary>
+    /// Whether this activation is lost only by local deadline ordering and its next command (which
+    /// carries its lease token) is left to the server (#611): epoch-deferred, unsettled, and within
+    /// its own deadline.
+    /// </summary>
+    public bool DeferredToServer(long nowMs)
+    {
+        lock (_lock)
+            return _epochDeferred && _lease != LeaseState.Settled
+                && !(_deadlineMs is { } deadline && nowMs >= deadline);
+    }
+
     private bool HoldsLease(long nowMs) => !IsLost(nowMs) && !IsSettled();
 
     private bool IsSettled()
@@ -297,10 +336,21 @@ internal sealed class JobCommandLedger
                 // epoch is bounded by the live lease's current deadline and by the earliest
                 // deadline any update still in flight could have set.
                 if (old.HoldsLease(nowMs)
+                    && !old.EpochUntrusted
                     && old.CurrentEpoch is { } liveEpoch
                     && created.LeaseEpoch is { } epoch && epoch < liveEpoch)
                 {
                     created.Supersede();
+                    // A timeout change by another client (#611) can shorten the live lease on
+                    // the server without this client seeing it, so a distinct lease token with
+                    // an older epoch may be a valid re-activation. Defer to the server: its
+                    // lease-token fenced commands are left to the server's token check.
+                    if (created.LeaseToken is not null && old.LeaseToken is not null
+                        && !string.Equals(created.LeaseToken, old.LeaseToken, StringComparison.Ordinal))
+                    {
+                        lock (created._lock)
+                            created._epochDeferred = true;
+                    }
                     return created;
                 }
                 old.Supersede();
@@ -581,6 +631,8 @@ internal sealed class JobCommandLedger
             SettleOutOfContext(jobKey, leaseToken, registry);
             return;
         }
+        if (ledger.TryResolveDeferred(command, nowMs, leaseToken, registry))
+            return;
         lock (ledger._lock)
         {
             var stale = ledger._superseded || (ledger._deadlineMs is { } deadline && nowMs >= deadline);
@@ -604,6 +656,41 @@ internal sealed class JobCommandLedger
         }
         throw new InvalidOperationException(
             $"Job {jobKey} was already settled by an earlier complete, fail or throwError command; a job can be settled only once.");
+    }
+
+    /// <summary>
+    /// A fenced command for this activation's current lease token, where the activation was
+    /// ordered behind a live one only by local deadlines (#611). Local deadline ordering defers to
+    /// the server: the command is sent (the server's lease token check decides), the activation
+    /// settles, and the live activation's epoch is refreshed (no longer trusted for ordering).
+    /// </summary>
+    private bool TryResolveDeferred(object? command, long nowMs, string? leaseToken,
+        ConcurrentDictionary<string, JobCommandLedger>? registry)
+    {
+        if (leaseToken is null || command is not JobCommandAttempt { Fenced: true })
+            return false;
+        lock (_lock)
+        {
+            if (!_epochDeferred || !string.Equals(leaseToken, LeaseToken, StringComparison.Ordinal))
+                return false;
+            if (_lease == LeaseState.Settled)
+            {
+                if (ReferenceEquals(_owner, command))
+                    return true;
+                throw new InvalidOperationException(
+                    $"Job {JobKey} was already settled by an earlier complete, fail or throwError command; a job can be settled only once.");
+            }
+            if (_deadlineMs is { } deadline && nowMs >= deadline)
+                return false;
+            _lease = LeaseState.Settled;
+            _owner = command;
+        }
+        if (registry is not null && registry.TryGetValue(JobKey, out var live) && !ReferenceEquals(live, this))
+        {
+            lock (live._lock)
+                live._epochUntrusted = true;
+        }
+        return true;
     }
 
     /// <summary>
