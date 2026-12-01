@@ -171,7 +171,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             // A retry of an unfenced fail/throwError must not reach the network at or after
             // deadline - margin; SendVoidAsync and the transport check it right before the send.
             attempt.SendCutoffMs = attempts > 1
-                ? JobCommandRetryPolicy.SendCutoff(operationId, attempt.Fenced, scope)
+                ? JobCommandRetryPolicy.SendCutoff(operationId, attempt.Fenced, scope,
+                    JobCommandRetryPolicy.CurrentDeadline(attempt.JobKey, LiveActivations))
                 : null;
             try
             {
@@ -188,7 +189,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             JobCommandRetryPolicy.KernelCommand(operationId),
             fenced: () => attempt.Fenced,
             withinCutoff: delayMs => JobCommandRetryPolicy.WithinCutoff(
-                scope, _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), delayMs),
+                scope, _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), delayMs,
+                JobCommandRetryPolicy.CurrentDeadline(attempt.JobKey, LiveActivations)),
             onDoneOnRetry: ex =>
             {
                 if (IsStatus(ex, 409))

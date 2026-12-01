@@ -876,11 +876,11 @@ internal static class JobCommandRetryPolicy
     /// <see cref="UnfencedJobCommandRetry.WithinLease"/> with a known deadline; the default
     /// <see cref="UnfencedJobCommandRetry.Off"/> never retries an unfenced unknown outcome.
     /// </summary>
-    public static bool WithinCutoff(JobCommandScope? scope, long nowMs, long delayMs)
+    public static bool WithinCutoff(JobCommandScope? scope, long nowMs, long delayMs, long? deadlineMs = null)
     {
         if (scope is not { Settings.Unfenced: UnfencedJobCommandRetry.WithinLease })
             return false;
-        var cutoff = scope.DeadlineMs - scope.Settings.LeaseMarginMs;
+        var cutoff = (deadlineMs ?? scope.DeadlineMs) - scope.Settings.LeaseMarginMs;
         return nowMs + delayMs < cutoff;
     }
 
@@ -889,12 +889,20 @@ internal static class JobCommandRetryPolicy
     /// <c>null</c> when no lease cutoff applies (complete, fenced commands, or no known deadline).
     /// Unlike <see cref="WithinCutoff"/> it binds every retry, also one after a not-applied
     /// response (429/503): an unfenced command sent after the deadline could hit another
-    /// worker's activation.
+    /// worker's activation. <paramref name="deadlineMs"/>, when known, is the job's current
+    /// deadline (see <see cref="CurrentDeadline"/>) and replaces the activation deadline.
     /// </summary>
-    public static long? SendCutoff(string operationId, bool fenced, JobCommandScope? scope) =>
+    public static long? SendCutoff(string operationId, bool fenced, JobCommandScope? scope, long? deadlineMs = null) =>
         operationId == "completeJob" || fenced || scope is null
             ? null
-            : scope.DeadlineMs - scope.Settings.LeaseMarginMs;
+            : (deadlineMs ?? scope.DeadlineMs) - scope.Settings.LeaseMarginMs;
+
+    /// <summary>
+    /// The job's current deadline: the client's live activation ledger for the job, which a
+    /// successful timeout extension (or shortening) updates, else the scope's activation deadline.
+    /// </summary>
+    public static long? CurrentDeadline(string? jobKey, ConcurrentDictionary<string, JobCommandLedger>? registry) =>
+        JobCommandLedger.AmbientFor(jobKey, registry)?.DeadlineMs;
 }
 
 /// <summary>

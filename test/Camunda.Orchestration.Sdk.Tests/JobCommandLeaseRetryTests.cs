@@ -514,6 +514,36 @@ public class JobCommandLeaseRetryTests
     }
 
     [Fact]
+    public void Cutoff_follows_the_current_ledger_deadline_after_a_timeout_change()
+    {
+        // The scope carries the activation deadline; a successful timeout update moves only the
+        // ledger's deadline. Both cutoffs (retry planning and send time) must use the ledger's.
+        var registry = JobCommandLedger.NewRegistry();
+        var settings = new JobCommandRetrySettings(UnfencedJobCommandRetry.WithinLease, 2000);
+        using var _ = JobCommandScope.Enter(10_000, settings);
+        var scope = JobCommandScope.Ambient;
+        using var entered = JobCommandLedger.Enter("7", 10_000, registry, out var ledger);
+
+        ledger.ExtendDeadline(5_000, 20_000); // extended: deadline 25_000
+        var extended = JobCommandRetryPolicy.CurrentDeadline("7", registry);
+        Assert.Equal(25_000, extended);
+        Assert.True(JobCommandRetryPolicy.WithinCutoff(scope, 20_000, 0, extended));
+        Assert.False(JobCommandRetryPolicy.WithinCutoff(scope, 20_000, 0));
+        foreach (var cmd in new[] { "failJob", "throwJobError" })
+            Assert.Equal(23_000, JobCommandRetryPolicy.SendCutoff(cmd, false, scope, extended));
+
+        ledger.ExtendDeadline(6_000, 1_000); // shortened: deadline 7_000
+        var shortened = JobCommandRetryPolicy.CurrentDeadline("7", registry);
+        Assert.Equal(7_000, shortened);
+        Assert.False(JobCommandRetryPolicy.WithinCutoff(scope, 5_500, 0, shortened));
+        Assert.Equal(5_000, JobCommandRetryPolicy.SendCutoff("failJob", false, scope, shortened));
+
+        // Another client's registry or another job key: no ledger, the scope's deadline applies.
+        Assert.Null(JobCommandRetryPolicy.CurrentDeadline("7", JobCommandLedger.NewRegistry()));
+        Assert.Null(JobCommandRetryPolicy.CurrentDeadline("8", registry));
+    }
+
+    [Fact]
     public void Within_lease_cutoff_is_deadline_minus_margin()
     {
         var settings = new JobCommandRetrySettings(UnfencedJobCommandRetry.WithinLease, 2000);
