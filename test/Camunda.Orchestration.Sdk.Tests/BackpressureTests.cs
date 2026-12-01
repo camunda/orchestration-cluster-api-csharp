@@ -271,9 +271,10 @@ public class BackpressureTests
     public void Gate_StaysCapped_WhenTheWallClockStepsBackwards()
     {
         // The kernel treats a backwards clock step as a wrap (a huge elapsed time). A wall-clock
-        // correction must not read as 30 s of health and reopen the gate at once.
+        // correction must not read as 30 s of health and reopen the gate at once. The SDK's
+        // live clock (CamundaTimeProvider) is non-decreasing and is what prevents it (ruling 2a).
         var clock = new SettableClock();
-        var bp = Manager(new BackpressureConfig { DecayQuietMs = 1000, RecoveryIntervalMs = 1000 }, clock);
+        var bp = Manager(new BackpressureConfig { DecayQuietMs = 1000, RecoveryIntervalMs = 1000 }, new CamundaTimeProvider(clock));
 
         bp.RecordBackpressure();
         clock.Now += TimeSpan.FromMilliseconds(1500);

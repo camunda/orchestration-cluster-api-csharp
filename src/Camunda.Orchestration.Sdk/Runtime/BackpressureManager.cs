@@ -21,7 +21,6 @@ internal sealed class BackpressureManager : IDisposable, IAsyncDisposable
 {
     private readonly ILogger _logger;
     private readonly TimeProvider _timeProvider;
-    private long _lastWallMs = long.MinValue;
 
     // All mutable state below is guarded by _lock. The waiter queue is a LinkedList so a
     // cancelled acquisition can remove its own node under the lock (#479 review).
@@ -67,16 +66,10 @@ internal sealed class BackpressureManager : IDisposable, IAsyncDisposable
     // Factors are configured as fractions (0.7); the kernel takes a ratio of integers.
     private static long Percent(double factor) => (long)Math.Round(factor * 100, MidpointRounding.AwayFromZero);
 
-    // The kernel reads any backwards step of its clock as a wrap, so a wall-clock correction
-    // would look like a very long quiet period and reopen the gate at once. Clamp the wall
-    // clock to never run backwards (the SDK's timing is wall-clock only). Called under _lock.
-    private long NowMs()
-    {
-        var wall = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
-        if (wall > _lastWallMs)
-            _lastWallMs = wall;
-        return Kernel.GateClock(_lastWallMs);
-    }
+    // The kernel reads a backwards step of its clock as a wrap. The SDK's live clock
+    // (CamundaTimeProvider) never decreases, per the injected-clock contract's ruling 2a
+    // (camunda/orchestration-cluster-api-js#450), so this needs no clamp of its own.
+    private long NowMs() => Kernel.GateClock(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
 
     /// <summary>
     /// Waits for a permit and returns its token. A disabled gate hands out an uncounted token
