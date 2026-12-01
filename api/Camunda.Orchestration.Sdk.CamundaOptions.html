@@ -211,7 +211,9 @@ virtual.</p>
     <dd><p>Clock used for all SDK runtime cadence: worker poll loops, eventual consistency
 polling, retry backoff, backpressure decay, and OAuth refresh.</p>
 <p>Defaults to <a class="xref" href="Camunda.Orchestration.Sdk.CamundaTimeProvider.Live.html#Camunda_Orchestration_Sdk_CamundaTimeProvider_Live">Live</a> — the system clock,
-clamped so it cannot move backwards.</p>
+clamped so it cannot move backwards. Passing <code>TimeProvider.System</code> also gets
+this live clock. A custom live clock you supply is used as-is, so it should be
+non-decreasing too (wrap it in <a class="xref" href="Camunda.Orchestration.Sdk.CamundaTimeProvider.html">CamundaTimeProvider</a>).</p>
 <p>Supply a <code>FakeTimeProvider</code> to make the client's own timing virtual in
 tests. Note that this pins the <em>client</em> clock only; pinning the engine clock
 is a separate, explicit step via <code>PinClockAsync</code>.</p>

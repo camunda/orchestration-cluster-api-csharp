@@ -91,7 +91,7 @@
 
 
 <h1 id="Camunda_Orchestration_Sdk_CamundaOptions_TimeProvider_" data-uid="Camunda.Orchestration.Sdk.CamundaOptions.TimeProvider*" class="text-break">
-Property TimeProvider  <a class="header-action link-secondary" title="View source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/CamundaOptions.cs/#L62"><i class="bi bi-code-slash"></i></a>
+Property TimeProvider  <a class="header-action link-secondary" title="View source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/CamundaOptions.cs/#L64"><i class="bi bi-code-slash"></i></a>
 </h1>
 
 <div class="facts text-secondary">
@@ -121,13 +121,15 @@ Property TimeProvider  <a class="header-action link-secondary" title="View sourc
 
 <h3 id="Camunda_Orchestration_Sdk_CamundaOptions_TimeProvider" data-uid="Camunda.Orchestration.Sdk.CamundaOptions.TimeProvider">
   TimeProvider
-  <a class="header-action link-secondary" title="View source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/CamundaOptions.cs/#L62"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/CamundaOptions.cs/#L64"><i class="bi bi-code-slash"></i></a>
 </h3>
 
 <div class="markdown level1 summary"><p>Clock used for all SDK runtime cadence: worker poll loops, eventual consistency
 polling, retry backoff, backpressure decay, and OAuth refresh.</p>
 <p>Defaults to <a class="xref" href="Camunda.Orchestration.Sdk.CamundaTimeProvider.Live.html#Camunda_Orchestration_Sdk_CamundaTimeProvider_Live">Live</a> — the system clock,
-clamped so it cannot move backwards.</p>
+clamped so it cannot move backwards. Passing <code>TimeProvider.System</code> also gets
+this live clock. A custom live clock you supply is used as-is, so it should be
+non-decreasing too (wrap it in <a class="xref" href="Camunda.Orchestration.Sdk.CamundaTimeProvider.html">CamundaTimeProvider</a>).</p>
 <p>Supply a <code>FakeTimeProvider</code> to make the client's own timing virtual in
 tests. Note that this pins the <em>client</em> clock only; pinning the engine clock
 is a separate, explicit step via <code>PinClockAsync</code>.</p>
@@ -158,7 +160,7 @@ is a separate, explicit step via <code>PinClockAsync</code>.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/CamundaOptions.cs/#L62" class="edit-link">Edit this page</a>
+          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/CamundaOptions.cs/#L64" class="edit-link">Edit this page</a>
         </div>
 
 
