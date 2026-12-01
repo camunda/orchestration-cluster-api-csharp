@@ -915,8 +915,8 @@ internal static class JobCommandRetryPolicy
             : (deadlineMs ?? scope.DeadlineMs) - scope.Settings.LeaseMarginMs;
 
     /// <summary>
-    /// The job's current deadline: the client's live activation ledger for the job, which a
-    /// successful timeout extension (or shortening) updates, else the scope's activation deadline.
+    /// The scope to apply to a job command: the given scope, else one built from the client's
+    /// activation ledger for the job (its retry settings and current deadline), else <c>null</c>.
     /// </summary>
     public static JobCommandScope? EffectiveScope(JobCommandScope? scope, string? jobKey,
         ConcurrentDictionary<string, JobCommandLedger>? registry) =>
@@ -924,6 +924,10 @@ internal static class JobCommandRetryPolicy
             ? new JobCommandScope { DeadlineMs = deadline, Settings = settings }
             : null);
 
+    /// <summary>
+    /// The job's current deadline: the client's live activation ledger for the job, which a
+    /// successful timeout extension (or shortening) updates, else the scope's activation deadline.
+    /// </summary>
     public static long? CurrentDeadline(string? jobKey, ConcurrentDictionary<string, JobCommandLedger>? registry) =>
         JobCommandLedger.AmbientFor(jobKey, registry)?.DeadlineMs;
 }
