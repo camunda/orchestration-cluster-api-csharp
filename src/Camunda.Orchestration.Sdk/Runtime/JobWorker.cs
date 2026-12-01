@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
+using Camunda.Orchestration.Sdk.Contract;
 using Microsoft.Extensions.Logging;
 
 namespace Camunda.Orchestration.Sdk;
@@ -171,6 +172,9 @@ public sealed class ActivatedJob
     /// through the <see cref="ActivatedJob"/> client overloads honour the worker's overrides.
     /// </summary>
     internal JobCommandRetrySettings? CommandRetrySettings { get; init; }
+
+    /// <summary>The activation's lease ledger, registered by the worker when it scheduled the job (#606).</summary>
+    internal JobCommandLedger? Ledger { get; set; }
 
     /// <summary>
     /// The clock the worker's own cadence runs on. Handlers should read time and wait
@@ -355,7 +359,14 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
 
     private CancellationTokenSource? _cts;
     private Task? _pollTask;
-    private int _activeJobs;
+
+    // Activation slots and the activation AIMD limit are the contract kernel's machines; every
+    // read and step happens under _slotLock. The poller sleeps on _wake between polls, and a
+    // release that takes the worker from full to not full (the kernel's wake bit) ends the sleep.
+    private readonly object _slotLock = new();
+    private WorkerSlotState _slots;
+    private AimdState _activationLimit;
+    private TaskCompletionSource _wake = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     internal JobWorker(
         CamundaClient client,
@@ -408,6 +419,8 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
 
         _jobTimeoutMs = config.JobTimeoutMs.Value;
         _maxConcurrentJobs = config.MaxConcurrentJobs.Value;
+        _slots = WorkerSlotState.Make(_maxConcurrentJobs);
+        _activationLimit = AimdState.Make(1, _maxConcurrentJobs, 16);
         _name = config.WorkerName ?? $"worker-{config.JobType}-{Interlocked.Increment(ref _counter)}";
         _logger = loggerFactory.CreateLogger($"Camunda.Orchestration.Sdk.JobWorker.{_name}");
 
@@ -416,7 +429,60 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     }
 
     /// <summary>Number of jobs currently being processed.</summary>
-    public int ActiveJobs => Volatile.Read(ref _activeJobs);
+    public int ActiveJobs
+    {
+        get
+        {
+            lock (_slotLock)
+                return _slots.InFlight;
+        }
+    }
+
+    private void MarkStopped()
+    {
+        lock (_slotLock)
+            _slots.MarkStopped();
+    }
+
+    private void ReleaseSlot()
+    {
+        bool wake;
+        lock (_slotLock)
+        {
+            // Wake the poller when the release frees the worker's capacity (the kernel's wake
+            // bit), or when it reopens activation under a reduced AIMD limit.
+            var wasBlocked = !Kernel.AdmitsRpc(_activationLimit, RpcKind.Activate, _slots.InFlight);
+            wake = _slots.ReleaseSlots(1);
+            wake |= wasBlocked && Kernel.AdmitsRpc(_activationLimit, RpcKind.Activate, _slots.InFlight);
+        }
+        if (wake)
+            Interlocked.Exchange(ref _wake, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
+    }
+
+    /// <summary>
+    /// Sleeps for the poll interval, or until a released slot wakes the poller. Capture
+    /// <paramref name="wake"/> before reading the slots, so a release in between is not lost.
+    /// </summary>
+    private async Task WaitForPollAsync(Task wake, CancellationToken ct)
+    {
+        using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var delay = Task.Delay(TimeSpan.FromMilliseconds(_config.PollIntervalMs), _timeProvider, delayCts.Token);
+        await Task.WhenAny(wake, delay).ConfigureAwait(false);
+        delayCts.Cancel();
+        ct.ThrowIfCancellationRequested();
+    }
+
+    private void OnActivationBackpressure()
+    {
+        lock (_slotLock)
+            _activationLimit.OnBackpressure();
+    }
+
+    private void OnActivationHealthy()
+    {
+        lock (_slotLock)
+            _activationLimit.OnHealthy();
+    }
 
     /// <summary>Whether the poll loop is currently running.</summary>
     public bool IsRunning => _pollTask is { IsCompleted: false };
@@ -456,6 +522,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     /// <returns>A snapshot of remaining active jobs and whether the grace period was exceeded.</returns>
     public async Task<StopResult> StopAsync(TimeSpan? gracePeriod = null)
     {
+        MarkStopped();
         _cts?.Cancel();
 
         if (_pollTask != null)
@@ -497,6 +564,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        MarkStopped();
         _cts?.Cancel();
 
         if (_pollTask != null)
@@ -531,10 +599,19 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         {
             while (!ct.IsCancellationRequested)
             {
-                var capacity = _maxConcurrentJobs - ActiveJobs;
-                if (capacity <= 0)
+                var wake = Volatile.Read(ref _wake).Task;
+                int batch;
+                lock (_slotLock)
                 {
-                    await Task.Delay(TimeSpan.FromMilliseconds(_config.PollIntervalMs), _timeProvider, ct).ConfigureAwait(false);
+                    // Only activation is gated by the AIMD limit; the batch is the free slots,
+                    // capped by the limit's headroom over the jobs already in flight.
+                    batch = Kernel.AdmitsRpc(_activationLimit, RpcKind.Activate, _slots.InFlight)
+                        ? _slots.RequestedBatchSize(_activationLimit.CurrentLimit - _slots.InFlight)
+                        : 0;
+                }
+                if (batch <= 0)
+                {
+                    await WaitForPollAsync(wake, ct).ConfigureAwait(false);
                     continue;
                 }
 
@@ -548,7 +625,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                             Type = _config.JobType,
                             Worker = _name,
                             Timeout = _jobTimeoutMs,
-                            MaxJobsToActivate = capacity,
+                            MaxJobsToActivate = batch,
                             FetchVariable = _config.FetchVariables,
                             RequestTimeout = _config.PollTimeoutMs ?? 0,
                             TenantIds = _resolvedTenantIds,
@@ -565,6 +642,8 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                         // for a missing token, so the worker stops rather than silently looping.
                         throw new LeaseNotHonoredException(UnknownJobKey, PresentWhen.LeaseRequestFlag());
                     }
+
+                    OnActivationHealthy();
 
                     if (response?.Jobs == null || response.Jobs.Count == 0)
                     {
@@ -594,9 +673,26 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                             job.JobKey.Value,
                             job.JobLeaseToken?.Value);
 
-                        Interlocked.Increment(ref _activeJobs);
+                        int taken;
+                        lock (_slotLock)
+                            taken = _slots.ReserveSlots(1);
+                        if (taken == 0)
+                        {
+                            // Stopped (or full) while the batch was in flight: leave the job to
+                            // time out and be re-activated rather than run it past the slot limit.
+                            if (_logger.IsEnabled(LogLevel.Debug))
+                                _logger.LogDebug("JobWorker '{Name}': no free slot for job {JobKey}; leaving it to time out",
+                                    _name, job.JobKey);
+                            continue;
+                        }
 
-                        // Fire-and-forget — concurrency is controlled by capacity calculation
+                        // Register the activation in activation order, before its handler is
+                        // scheduled, so a delayed handler task of an older activation cannot
+                        // supersede this one (#606).
+                        job.Ledger = JobCommandLedger.Register(job.JobKey.Value, job.Deadline, _client.LiveActivations,
+                            _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), job.JobLeaseToken?.Value);
+
+                        // Fire-and-forget: concurrency is bounded by the reserved slot
                         _ = Task.Run(() => ExecuteJobAsync(job, ct), CancellationToken.None);
                     }
 
@@ -626,7 +722,8 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                     // The broker is shedding load (429, or 503/500 RESOURCE_EXHAUSTED).
                     // The client has already retried and fed the backpressure manager;
                     // log quietly and back off for the poll interval rather than
-                    // treating it as an error (#479).
+                    // treating it as an error (#479). It also halves the activation limit.
+                    OnActivationBackpressure();
                     if (_logger.IsEnabled(LogLevel.Debug))
                         _logger.LogDebug("JobWorker '{Name}': activation backpressured ({Message}); backing off",
                             _name, ex.Message);
@@ -653,14 +750,20 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         // Tracks whether any complete/fail/throwError for this job was sent (by the worker or the
         // handler). Once one was, its outcome is succeeded or unknown: no follow-up command,
         // including after a cancellation (#584).
-        using var ledgerScope = JobCommandLedger.Enter(
-            _client, job.JobKey.Value, job.JobLeaseToken?.Value, job.Deadline, out var ledger);
+        var ledger = job.Ledger ??= JobCommandLedger.Register(job.JobKey.Value, job.Deadline, _client.LiveActivations,
+            _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), job.JobLeaseToken?.Value);
+        using var ledgerScope = JobCommandLedger.Enter(ledger, _client.LiveActivations);
         try
         {
             var result = await _handler(job, ct).ConfigureAwait(false);
 
             // The handler already sent complete, fail or throwError for this job itself: its
             // outcome is succeeded or unknown, so never follow up with an automatic complete (#586).
+            if (ledger.IsLost(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds()))
+            {
+                LogLeaseLost(job, "completion");
+                return;
+            }
             if (ledger.CommandSent)
             {
                 if (_logger.IsEnabled(LogLevel.Debug))
@@ -699,6 +802,15 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                 && TryLogUnappliedJobCommand(ex, job, "complete"))
             {
                 // Outcome unknown or job not found: never follow up with failJob (#579).
+                return;
+            }
+            catch (JobLeaseLostException)
+            {
+                // The lease expired or was superseded before completion: the stale complete was
+                // refused locally so it cannot settle another worker's activation (#606).
+                if (_logger.IsEnabled(LogLevel.Warning))
+                    _logger.LogWarning("JobWorker '{Name}': lease of job {JobKey} expired or was superseded; completion not sent",
+                        _name, job.JobKey);
                 return;
             }
             catch (Exception ex) when (HttpRetryExecutor.IsNotApplied(ex))
@@ -759,12 +871,24 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         }
         finally
         {
-            Interlocked.Decrement(ref _activeJobs);
+            ReleaseSlot();
         }
+    }
+
+    private void LogLeaseLost(ActivatedJob job, string what)
+    {
+        if (_logger.IsEnabled(LogLevel.Warning))
+            _logger.LogWarning("JobWorker '{Name}': lease of job {JobKey} expired or was superseded; {What} not sent",
+                _name, job.JobKey, what);
     }
 
     private bool CommandAlreadySent(JobCommandLedger ledger, ActivatedJob job)
     {
+        if (ledger.IsLost(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds()))
+        {
+            LogLeaseLost(job, "follow-up command");
+            return true;
+        }
         if (!ledger.CommandSent)
             return false;
         if (_logger.IsEnabled(LogLevel.Debug))
@@ -788,6 +912,14 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         }
         catch (Exception ex) when (TryLogUnappliedJobCommand(ex, job, "fail"))
         {
+        }
+        catch (JobLeaseLostException)
+        {
+            // The lease expired or was superseded: the stale command was refused locally so it
+            // cannot settle another worker's activation (#606). Intended outcome, not an error.
+            if (_logger.IsEnabled(LogLevel.Warning))
+                _logger.LogWarning("JobWorker '{Name}': lease of job {JobKey} expired or was superseded; failure not sent",
+                    _name, job.JobKey);
         }
         catch (Exception ex) when (HttpRetryExecutor.IsNotApplied(ex))
         {
@@ -815,6 +947,14 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         }
         catch (Exception ex) when (TryLogUnappliedJobCommand(ex, job, "throwError"))
         {
+        }
+        catch (JobLeaseLostException)
+        {
+            // The lease expired or was superseded: the stale command was refused locally so it
+            // cannot settle another worker's activation (#606). Intended outcome, not an error.
+            if (_logger.IsEnabled(LogLevel.Warning))
+                _logger.LogWarning("JobWorker '{Name}': lease of job {JobKey} expired or was superseded; BPMN error not sent",
+                    _name, job.JobKey);
         }
         catch (Exception ex) when (HttpRetryExecutor.IsNotApplied(ex))
         {

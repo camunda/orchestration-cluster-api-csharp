@@ -1,3 +1,46 @@
+# [11.0.0-alpha.27](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.26...v11.0.0-alpha.27) (2026-12-01)
+
+
+### Bug Fixes
+
+* defer local lease ordering to the server on cross-client timeout changes ([#612](https://github.com/camunda/orchestration-cluster-api-csharp/issues/612)) ([7461037](https://github.com/camunda/orchestration-cluster-api-csharp/commit/7461037254e5a7dfdaef39195c9dc4459608ede0)), closes [#611](https://github.com/camunda/orchestration-cluster-api-csharp/issues/611) [#611](https://github.com/camunda/orchestration-cluster-api-csharp/issues/611) [#611](https://github.com/camunda/orchestration-cluster-api-csharp/issues/611)
+
+# [11.0.0-alpha.26](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.25...v11.0.0-alpha.26) (2026-12-01)
+
+
+### Bug Fixes
+
+* **gen:** regenerate artifacts [skip ci] ([888bfe4](https://github.com/camunda/orchestration-cluster-api-csharp/commit/888bfe48aa16c1076b96b272c43cc97002e1e101))
+* order job leases by epoch and freeze deadline after settlement ([#610](https://github.com/camunda/orchestration-cluster-api-csharp/issues/610)) ([45094f8](https://github.com/camunda/orchestration-cluster-api-csharp/commit/45094f86c0679944738004ce4639c7c2699a3f29)), closes [#609](https://github.com/camunda/orchestration-cluster-api-csharp/issues/609) [#609](https://github.com/camunda/orchestration-cluster-api-csharp/issues/609) [#609](https://github.com/camunda/orchestration-cluster-api-csharp/issues/609) [#609](https://github.com/camunda/orchestration-cluster-api-csharp/issues/609)
+
+# [11.0.0-alpha.25](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.24...v11.0.0-alpha.25) (2026-12-01)
+
+
+### Bug Fixes
+
+* refuse stale job settlement after lease expiry or supersession ([#607](https://github.com/camunda/orchestration-cluster-api-csharp/issues/607)) ([72c6c12](https://github.com/camunda/orchestration-cluster-api-csharp/commit/72c6c12cb6f47d50a14fa46de2a61703463597ad)), closes [#606](https://github.com/camunda/orchestration-cluster-api-csharp/issues/606)
+
+# [11.0.0-alpha.24](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.23...v11.0.0-alpha.24) (2026-12-01)
+
+
+### Features
+
+* run retry, backpressure and job worker through the contract kernel ([#603](https://github.com/camunda/orchestration-cluster-api-csharp/issues/603)) ([6d589d5](https://github.com/camunda/orchestration-cluster-api-csharp/commit/6d589d58f82da6a8ff2fb70398f08eefe8b1e515)), closes [#595](https://github.com/camunda/orchestration-cluster-api-csharp/issues/595)
+
+# [11.0.0-alpha.23](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.22...v11.0.0-alpha.23) (2026-12-01)
+
+
+### Bug Fixes
+
+* run a client given TimeProvider.System on the non-decreasing live clock ([#605](https://github.com/camunda/orchestration-cluster-api-csharp/issues/605)) ([a4d7fa2](https://github.com/camunda/orchestration-cluster-api-csharp/commit/a4d7fa27b9d03f3aed80694a58c9dd56142b34c5))
+
+# [11.0.0-alpha.22](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.21...v11.0.0-alpha.22) (2026-11-30)
+
+
+### Features
+
+* add example coverage for getVariableHistoryItem ([#594](https://github.com/camunda/orchestration-cluster-api-csharp/issues/594)) ([82c08b1](https://github.com/camunda/orchestration-cluster-api-csharp/commit/82c08b12b06be30d9b395357215112917fed2cb4))
+
 # [11.0.0-alpha.21](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.20...v11.0.0-alpha.21) (2026-11-30)
 
 

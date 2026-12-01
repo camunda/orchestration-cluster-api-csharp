@@ -95,19 +95,24 @@ public class JobCommandRetryTests
     [InlineData(HttpRequestError.Unknown, false)]
     public void Job_command_transport_failures_retry_only_before_send(HttpRequestError error, bool retryable)
     {
-        var decision = HttpRetryExecutor.ClassifyJobCommand(new HttpRequestException(error, "boom"));
-        Assert.Equal(retryable, decision.Retryable);
+        Assert.Equal(retryable, HttpRetryExecutor.IsNotApplied(new HttpRequestException(error, "boom")));
     }
 
-    [Fact]
-    public async Task Other_operations_keep_retrying_500()
+    [Theory]
+    [InlineData(500, 1)]
+    [InlineData(502, 3)]
+    [InlineData(503, 3)]
+    [InlineData(504, 3)]
+    public async Task Other_operations_retry_the_contracts_transient_statuses(int status, int expectedCalls)
     {
-        var handler = new StubHandler(_ => Status(500));
+        // Contract kernel: an ordinary call retries 429, 502, 503, 504 and transport errors;
+        // a plain 500 is not transient (a 500 RESOURCE_EXHAUSTED counts as 503).
+        var handler = new StubHandler(_ => Status(status));
         using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
 
         await Assert.ThrowsAnyAsync<Exception>(() => client.GetTopologyAsync());
 
-        Assert.Equal(3, handler.Count("/v2/topology"));
+        Assert.Equal(expectedCalls, handler.Count("/v2/topology"));
     }
 
     [Theory]
@@ -533,6 +538,77 @@ public class JobCommandRetryTests
         Assert.Equal(1, TerminalCommands(handler));
     }
 
+    public static IEnumerable<object[]> HandlerCommandPairs() =>
+        from first in TerminalCommandPaths
+        from second in TerminalCommandPaths
+        select new object[] { first, second };
+
+    [Theory]
+    [MemberData(nameof(HandlerCommandPairs))]
+    public async Task A_job_is_settled_at_most_once(string first, string second)
+    {
+        // Contract kernel lease: a settled lease is never settled again. A second command for
+        // the same job is rejected before it is sent, whichever commands they are.
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+        Exception? rejected = null;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, _) =>
+            {
+                await HandlerSends(client, job, first);
+                rejected = await Record.ExceptionAsync(() => HandlerSends(client, job, second));
+                return null;
+            });
+        worker.Start();
+
+        // Safety-net deadline, not a correctness signal.
+        await WaitUntilAsync(() => Volatile.Read(ref rejected) is not null && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        Assert.IsType<InvalidOperationException>(rejected);
+        Assert.Equal(1, TerminalCommands(handler));
+    }
+
+    [Theory]
+    [MemberData(nameof(HandlerCommandPairs))]
+    public async Task A_command_cancelled_before_send_does_not_consume_the_settlement(string first, string second)
+    {
+        // A pre-cancelled command never reaches the transport, so it must leave the lease
+        // available for a later command with a live token.
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+        Exception? cancelled = null;
+        var done = false;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, _) =>
+            {
+                using var cts = new CancellationTokenSource();
+                cts.Cancel();
+                cancelled = await Record.ExceptionAsync(() => first switch
+                {
+                    "completion" => client.CompleteJobAsync(job.JobKey, new JobCompletionRequest(), cts.Token),
+                    "failure" => client.FailJobAsync(job.JobKey, new JobFailRequest { Retries = 1 }, cts.Token),
+                    _ => client.ThrowJobErrorAsync(job.JobKey, new JobErrorRequest { ErrorCode = "E" }, cts.Token),
+                });
+                await HandlerSends(client, job, second);
+                Volatile.Write(ref done, true);
+                return null;
+            });
+        worker.Start();
+
+        // Safety-net deadline, not a correctness signal.
+        await WaitUntilAsync(() => Volatile.Read(ref done) && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        Assert.IsAssignableFrom<OperationCanceledException>(cancelled);
+        Assert.Equal(1, handler.Count($"/v2/jobs/222/{second}"));
+        Assert.Equal(1, TerminalCommands(handler));
+    }
+
     private static HttpResponseMessage Status(int status) => new((HttpStatusCode)status)
     {
         Content = new StringContent(
@@ -553,7 +629,7 @@ public class JobCommandRetryTests
 
     private const string JobJson = """
         {"type":"t","processDefinitionId":"p","processDefinitionVersion":1,"elementId":"e",
-         "customHeaders":{},"worker":"w","retries":3,"deadline":1700000000000,"variables":{},
+         "customHeaders":{},"worker":"w","retries":3,"deadline":4102444800000,"variables":{},
          "tenantId":"<default>","jobKey":"222","processInstanceKey":"789012",
          "processDefinitionKey":"345678","elementInstanceKey":"901234","kind":"BPMN_ELEMENT",
          "listenerEventType":"UNSPECIFIED"}

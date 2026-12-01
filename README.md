@@ -387,7 +387,7 @@ var client = CamundaClient.Create(); // TLS configured from env vars
 
 ### HTTP Retry
 
-Automatic retry with exponential backoff and jitter for transient failures (429, 503, 500, timeouts).
+Automatic retry with exponential backoff and jitter for transient failures: 429, 502, 503, 504, a 500 carrying `RESOURCE_EXHAUSTED`, timeouts and transport errors. Other statuses, including a plain 500, fail fast. The retry decision is the shared Camunda SDK contract kernel (`Camunda.Orchestration.Sdk.Contract.Kernel.Step`), replayed in the tests against the golden traces from orchestration-cluster-api-ada.
 
 #### Job commands
 
@@ -473,11 +473,12 @@ All other 5xx variants are treated as non-retryable (fail fast) and do **not** i
 
 #### How It Works
 
-1. Normal state starts with the concurrency cap from `CAMUNDA_SDK_BACKPRESSURE_INITIAL_MAX` (default 16).
-2. On backpressure signals the manager reduces available permits using the soft factor (70% by default).
+1. The gate starts unlimited. The first backpressure signal caps it at `CAMUNDA_SDK_BACKPRESSURE_INITIAL_MAX` (default 16), and every signal reduces the cap by the soft factor (70% by default, rounded up).
+2. Requests already in flight when the cap drops still count against it, so the gate never overshoots the new cap.
 3. Repeated consecutive signals escalate severity to `severe`, applying a stronger reduction factor (50%).
-4. Successful (non-backpressure) completions trigger passive recovery checks that gradually restore permits over time if the system stays quiet.
-5. Quiet periods (no signals for a configurable decay interval) downgrade severity and reset the consecutive counter.
+4. Successful (non-backpressure) completions trigger recovery checks, at most once per recovery interval: while still under pressure the cap steps back up by `recoveryStep` towards the initial cap; once healthy it grows by 3/2.
+5. Quiet periods (no signals for a configurable decay interval) downgrade severity and reset the consecutive counter. After 30 seconds healthy the gate returns to unlimited.
+6. Job commands (complete, fail, throwError) free capacity: they never wait for a permit and never feed the gate.
 
 The policy is intentionally conservative: it only engages after genuine pressure signals and recovers gradually to avoid oscillation.
 
@@ -528,7 +529,7 @@ The `LEGACY` profile disables adaptive gating entirely — signals are still tra
 var state = client.GetBackpressureState();
 // state.Severity: "healthy", "soft", or "severe"
 // state.Consecutive: consecutive backpressure signals observed
-// state.PermitsMax: current concurrency cap (null when LEGACY / not engaged)
+// state.PermitsMax: current concurrency cap (null while unlimited, or when LEGACY)
 ```
 
 ### Eventual Consistency

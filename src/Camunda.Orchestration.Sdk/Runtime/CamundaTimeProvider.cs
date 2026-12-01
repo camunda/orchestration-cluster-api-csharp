@@ -39,6 +39,17 @@ public sealed class CamundaTimeProvider : TimeProvider
 #pragma warning restore RS0030
 
     /// <summary>
+    /// The clock a client runs on: <see cref="Live"/> when none is configured or the raw
+    /// system clock is, since the live clock must never decrease (ruling 2a of the
+    /// injected-clock contract, camunda/orchestration-cluster-api-js#450). Any other clock
+    /// is a test or custom clock and keeps its own semantics (a test clock may set time back).
+    /// </summary>
+    internal static TimeProvider Resolve(TimeProvider? configured) =>
+#pragma warning disable RS0030 // identity check only; the system clock is not read here
+        configured is null || ReferenceEquals(configured, TimeProvider.System) ? Live : configured;
+#pragma warning restore RS0030
+
+    /// <summary>
     /// Wraps <paramref name="inner"/> so that observed time never decreases.
     /// </summary>
     public CamundaTimeProvider(TimeProvider inner)

@@ -1,26 +1,37 @@
-using System.Net;
+using Camunda.Orchestration.Sdk.Contract;
 using Microsoft.Extensions.Logging;
 
 namespace Camunda.Orchestration.Sdk;
 
 /// <summary>
 /// HTTP retry with exponential backoff and jitter. Mirrors the JS SDK's executeWithHttpRetry.
+/// Whether and when to retry is the contract kernel's <see cref="Kernel.Step"/>; this class only
+/// maps an exception to the kernel's (status, request sent) pair, adds jitter, and sleeps.
 /// </summary>
 internal static class HttpRetryExecutor
 {
+    /// <summary>
+    /// Runs <paramref name="operation"/> under the kernel's retry loop. Without
+    /// <paramref name="job"/> it is an ordinary call; with it, a job command
+    /// (see <see cref="JobRetryContext"/>). <paramref name="onFailure"/> sees every failed
+    /// attempt, including the last one, before the retry decision (used to feed backpressure).
+    /// A job command that the kernel calls done on a retry (404, or 409 when fenced: an earlier
+    /// attempt landed) returns <c>default</c>.
+    /// </summary>
     public static async Task<T> ExecuteWithRetryAsync<T>(
         Func<Task<T>> operation,
         HttpRetryConfig config,
         ILogger logger,
         TimeProvider timeProvider,
         IRandomSource randomSource,
-        Func<Exception, RetryDecision>? classifier = null,
-        Func<Exception, TimeSpan, bool>? allowRetryAfter = null,
+        Action<Exception>? onFailure = null,
+        JobRetryContext? job = null,
         CancellationToken ct = default)
     {
-        Exception? lastError = null;
+        var attempt = 1;
+        var sawUnknown = false;
 
-        for (var attempt = 0; attempt < config.MaxAttempts; attempt++)
+        while (true)
         {
             try
             {
@@ -34,132 +45,184 @@ internal static class HttpRetryExecutor
                 if (ct.IsCancellationRequested)
                     throw;
 
-                lastError = ex;
-                var decision = classifier?.Invoke(ex) ?? DefaultClassify(ex);
+                onFailure?.Invoke(ex);
 
-                if (!decision.Retryable || attempt + 1 >= config.MaxAttempts)
+                KernelRetryDecision decision;
+                var unfencedUnknown = false;
+                if (job is null)
+                {
+                    decision = Kernel.Step(
+                        CallClass.Ordinary, attempt, OrdinaryStatus(ex), RequestSent(ex),
+                        config.MaxAttempts, config.BaseDelayMs, config.MaxDelayMs);
+                }
+                else
+                {
+                    var status = JobStatus(ex);
+                    var sent = RequestSent(ex);
+                    var fenced = job.Fenced;
+                    var planned = PlannedDelayMs(config, attempt);
+                    var within = job.WithinCutoff(MaxJitteredMs(planned));
+                    decision = Kernel.Step(
+                        CallClass.Job, attempt, status, sent,
+                        config.MaxAttempts, config.BaseDelayMs, config.MaxDelayMs,
+                        job.Command, fenced, sawUnknown, within);
+                    sawUnknown |= Kernel.IsJobCommandOutcomeUnknown(status, sent);
+                    // Only an unfenced fail/throwError with an unknown outcome is bound by the cutoff.
+                    unfencedUnknown = sawUnknown && !fenced && job.Command != RetryCommand.Complete;
+                    if (decision.Action == RetryAction.Done)
+                    {
+                        job.OnDoneOnRetry(ex);
+                        return default!;
+                    }
+                }
+
+                if (decision.Action != RetryAction.Retry)
                 {
                     if (logger.IsEnabled(LogLevel.Debug))
-                        logger.LogDebug("Non-retryable or max retries exhausted: {Reason}", decision.Reason);
+                        logger.LogDebug("Not retrying after attempt {Attempt} ({Reason}): {Error}",
+                            attempt, decision.Reason, ex.GetType().Name);
                     throw;
                 }
 
-                var delay = Math.Min(
-                    config.BaseDelayMs * (int)Math.Pow(2, attempt),
-                    config.MaxDelayMs);
-                var jitter = (int)(delay * 0.2 * (randomSource.NextDouble() - 0.5));
-                var sleepMs = delay + jitter;
-
-                // A caller-imposed cutoff (e.g. a job lease deadline) can veto a retry that
-                // would only start after it.
-                if (allowRetryAfter is not null && !allowRetryAfter(ex, TimeSpan.FromMilliseconds(sleepMs)))
-                {
-                    if (logger.IsEnabled(LogLevel.Debug))
-                        logger.LogDebug("Retry stopped: next attempt would start after the cutoff ({Reason})", decision.Reason);
-                    throw;
-                }
+                var delayMs = DelayMs(config, decision.DelayMs);
+                var jitter = (int)(delayMs * 0.2 * (randomSource.NextDouble() - 0.5));
+                var sleepMs = delayMs + jitter;
 
                 if (logger.IsEnabled(LogLevel.Debug))
-                    logger.LogDebug("Retry attempt {Attempt}/{Max} after {Delay}ms: {Reason}",
-                        attempt + 1, config.MaxAttempts, sleepMs, decision.Reason);
+                    logger.LogDebug("Retry attempt {Attempt}/{Max} after {Delay}ms",
+                        decision.NextAttempt, config.MaxAttempts, sleepMs);
 
                 await Task.Delay(TimeSpan.FromMilliseconds(sleepMs), timeProvider, ct);
 
                 // The delay can resume later than planned (e.g. thread-pool pressure): recheck the
                 // cutoff with no remaining delay before the next attempt starts.
-                if (allowRetryAfter is not null && !allowRetryAfter(ex, TimeSpan.Zero))
+                if (unfencedUnknown && !job!.WithinCutoff(0))
                 {
                     if (logger.IsEnabled(LogLevel.Debug))
-                        logger.LogDebug("Retry stopped: the cutoff passed during the backoff ({Reason})", decision.Reason);
+                        logger.LogDebug("Retry stopped: the cutoff passed during the backoff");
                     throw;
                 }
+
+                attempt = decision.NextAttempt;
             }
         }
-
-        throw lastError ?? new InvalidOperationException("Unexpected retry exhaustion");
     }
 
+    // A nonpositive base delay is honoured as "no delay" (the kernel's range starts at 1 ms).
+    private static int DelayMs(HttpRetryConfig config, int kernelDelayMs) =>
+        config.BaseDelayMs <= 0 ? 0 : kernelDelayMs;
+
+    private static int PlannedDelayMs(HttpRetryConfig config, int attempt) =>
+        DelayMs(config, Kernel.RetryDelayMs(attempt, config.BaseDelayMs, config.MaxDelayMs));
+
+    // The jitter adds at most 10% of the delay; check the cutoff against the latest start.
+    private static long MaxJitteredMs(int delayMs) => delayMs + (delayMs / 10) + 1;
+
+    /// <summary>
+    /// The kernel status of a failed ordinary call: the HTTP status; a 500 the server marked
+    /// <c>RESOURCE_EXHAUSTED</c> counts as 503 (load shedding, not an outage); 0 for a transport
+    /// error or client timeout; -1 (never retried) for anything else.
+    /// </summary>
+    internal static int OrdinaryStatus(Exception ex) => ex switch
+    {
+        HttpSdkException { IsBackpressure: true, Status: 500 } => 503,
+        _ => JobStatus(ex),
+    };
+
+    /// <summary>
+    /// The kernel status of a failed job command: as <see cref="OrdinaryStatus"/>, but any 500
+    /// (including <c>RESOURCE_EXHAUSTED</c>) stays 500, an unknown outcome (#579).
+    /// </summary>
+    internal static int JobStatus(Exception ex) => ex switch
+    {
+        HttpSdkException s => s.Status ?? -1,
+        HttpRequestException { StatusCode: { } code } => (int)code,
+        HttpRequestException => 0,
+        OperationCanceledException => 0,
+        _ => -1,
+    };
+
+    /// <summary>
+    /// Whether the request may have reached the server. Only a connection failure before
+    /// sending (connect refused, DNS, TLS handshake) proves it did not.
+    /// </summary>
+    internal static bool RequestSent(Exception ex) => ex switch
+    {
+        HttpRequestException { StatusCode: null } h => h.HttpRequestError is not (HttpRequestError.ConnectionError
+            or HttpRequestError.NameResolutionError
+            or HttpRequestError.SecureConnectionError),
+        _ => true,
+    };
+
+    /// <summary>
+    /// Whether an ordinary call would be retried after this failure (for one attempt with budget left).
+    /// </summary>
     public static RetryDecision DefaultClassify(Exception ex)
     {
-        if (ex is HttpRequestException httpEx)
-        {
-            var status = httpEx.StatusCode;
-            if (status is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
-                return new RetryDecision(true, $"http-{(int)status}");
-            if (status == HttpStatusCode.InternalServerError)
-                return new RetryDecision(true, "http-500");
-        }
-
-        // Non-2xx responses surface as HttpSdkException (see CamundaClient.BuildHttpException),
-        // not HttpRequestException — without this branch they were never retried (#479).
-        if (ex is HttpSdkException sdkEx)
-        {
-            if (sdkEx.Status is 429 or 503 or 500)
-                return new RetryDecision(true, $"http-{sdkEx.Status}");
-        }
-
-        if (ex is TaskCanceledException or OperationCanceledException)
-            return new RetryDecision(true, "timeout");
-
-        return new RetryDecision(false, ex.GetType().Name);
+        var status = OrdinaryStatus(ex);
+        return new RetryDecision(
+            Kernel.IsRetryableStatus(status),
+            status switch
+            {
+                -1 => ex.GetType().Name,
+                0 => ex is OperationCanceledException ? "timeout" : "transport",
+                _ => $"http-{status}",
+            });
     }
 
     /// <summary>
     /// Operation ids of the job commands. They are not idempotent: a retry of a command that
     /// was applied but whose response was lost gets 404. They are therefore retried only when
-    /// the server says the command was not applied (#579).
+    /// the server says the command was not applied (#579), or as <see cref="Kernel.Step"/> allows.
     /// </summary>
     internal static readonly IReadOnlySet<string> JobCommandOperationIds =
         new HashSet<string>(StringComparer.Ordinal) { "completeJob", "failJob", "throwJobError" };
 
     /// <summary>
-    /// Retry policy for job commands: retry only on 429, 503, or a connection failure before
-    /// the request was sent (connect refused, DNS, TLS handshake). Never on 500/502/504,
-    /// a client timeout, or a connection reset after sending: those leave the outcome unknown.
+    /// Whether the failure proves a job command was not applied: HTTP 429/503, or a connection
+    /// failure before the request was sent (<see cref="Kernel.IsJobCommandRetryable"/>). Any 500
+    /// (including RESOURCE_EXHAUSTED) is an unknown outcome (#579).
     /// </summary>
-    public static RetryDecision ClassifyJobCommand(Exception ex)
-    {
-        if (IsNotApplied(ex))
-        {
-            var status = ex switch
-            {
-                HttpSdkException s => s.Status,
-                HttpRequestException h => (int?)h.StatusCode,
-                _ => null,
-            };
-            return new RetryDecision(true, status is { } code ? $"http-{code}" : "connect-failed");
-        }
-        return new RetryDecision(false, ex is HttpSdkException se ? $"http-{se.Status}" : ex.GetType().Name);
-    }
+    internal static bool IsNotApplied(Exception ex) =>
+        Kernel.IsJobCommandRetryable(JobStatus(ex), RequestSent(ex));
 
     /// <summary>
-    /// Whether the failure proves the command was not applied: HTTP 429/503, or a connection
-    /// failure before the request was sent. Any 500 (including RESOURCE_EXHAUSTED) is treated
-    /// as an unknown outcome and never retried for job commands (#579); it still feeds the
-    /// backpressure manager independently of retry eligibility.
+    /// Whether a failed job command has an unknown outcome (it may have been applied): a 5xx
+    /// other than 503, a client timeout, or a transport failure after the request was sent
+    /// (<see cref="Kernel.IsJobCommandOutcomeUnknown"/>).
     /// </summary>
-    internal static bool IsNotApplied(Exception ex) => ex switch
-    {
-        HttpSdkException s => s.Status is 429 or 503,
-        HttpRequestException { StatusCode: { } code } => code is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable,
-        HttpRequestException h => h.HttpRequestError is HttpRequestError.ConnectionError
-            or HttpRequestError.NameResolutionError
-            or HttpRequestError.SecureConnectionError,
-        _ => false,
-    };
-
-    /// <summary>
-    /// Whether a failed job command has an unknown outcome (it may have been applied):
-    /// a 5xx other than 503, a client timeout, or a transport failure after the request was sent.
-    /// </summary>
-    internal static bool IsOutcomeUnknown(Exception ex) => ex switch
-    {
-        HttpSdkException s => s.Status is >= 500 and not 503,
-        HttpRequestException { StatusCode: { } code } => (int)code >= 500 && code != HttpStatusCode.ServiceUnavailable,
-        HttpRequestException => !IsNotApplied(ex),
-        OperationCanceledException => true,
-        _ => false,
-    };
+    internal static bool IsOutcomeUnknown(Exception ex) =>
+        Kernel.IsJobCommandOutcomeUnknown(JobStatus(ex), RequestSent(ex));
 }
 
+/// <summary>
+/// What the kernel needs to know about a job command beyond its status: which command it is,
+/// whether it is fenced by a lease token (read per attempt, as the token is attached when the
+/// request is built), and whether a retry starting after a given delay is still before the
+/// lease cutoff.
+/// </summary>
+internal sealed class JobRetryContext
+{
+    private readonly Func<bool> _fenced;
+    private readonly Func<long, bool> _withinCutoff;
+    private readonly Action<Exception> _onDoneOnRetry;
+
+    public JobRetryContext(RetryCommand command, Func<bool> fenced, Func<long, bool> withinCutoff, Action<Exception> onDoneOnRetry)
+    {
+        Command = command;
+        _fenced = fenced;
+        _withinCutoff = withinCutoff;
+        _onDoneOnRetry = onDoneOnRetry;
+    }
+
+    public RetryCommand Command { get; }
+
+    public bool Fenced => _fenced();
+
+    public bool WithinCutoff(long delayMs) => _withinCutoff(delayMs);
+
+    public void OnDoneOnRetry(Exception ex) => _onDoneOnRetry(ex);
+}
+
+/// <summary>A retry classification: whether a failure is retryable, and why.</summary>
 public readonly record struct RetryDecision(bool Retryable, string Reason);

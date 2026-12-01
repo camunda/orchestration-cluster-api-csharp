@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "machine": "lease",
+  "cases": [
+    {
+      "name": "held-complete-settles-once",
+      "initial": {},
+      "steps": [
+        { "event": { "type": "observe" }, "output": { "maySettle": true }, "state": { "lease": "held" } },
+        { "event": { "type": "settle", "kind": "complete" }, "output": { "permitted": true }, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "settle", "kind": "complete" }, "output": { "permitted": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "settle", "kind": "fail" }, "output": { "permitted": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "settle", "kind": "throw" }, "output": { "permitted": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "expire" }, "output": {}, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } }
+      ]
+    },
+    {
+      "name": "held-fail-settles-once",
+      "initial": {},
+      "steps": [
+        { "event": { "type": "observe" }, "output": { "maySettle": true }, "state": { "lease": "held" } },
+        { "event": { "type": "settle", "kind": "fail" }, "output": { "permitted": true }, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "settle", "kind": "complete" }, "output": { "permitted": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "settle", "kind": "fail" }, "output": { "permitted": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "settle", "kind": "throw" }, "output": { "permitted": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "expire" }, "output": {}, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } }
+      ]
+    },
+    {
+      "name": "held-throw-settles-once",
+      "initial": {},
+      "steps": [
+        { "event": { "type": "observe" }, "output": { "maySettle": true }, "state": { "lease": "held" } },
+        { "event": { "type": "settle", "kind": "throw" }, "output": { "permitted": true }, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "settle", "kind": "complete" }, "output": { "permitted": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "settle", "kind": "fail" }, "output": { "permitted": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "settle", "kind": "throw" }, "output": { "permitted": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } },
+        { "event": { "type": "expire" }, "output": {}, "state": { "lease": "settled" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "settled" } }
+      ]
+    },
+    {
+      "name": "lost-lease-never-settles",
+      "initial": {},
+      "steps": [
+        { "event": { "type": "observe" }, "output": { "maySettle": true }, "state": { "lease": "held" } },
+        { "event": { "type": "expire" }, "output": {}, "state": { "lease": "lost" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "lost" } },
+        { "event": { "type": "settle", "kind": "complete" }, "output": { "permitted": false }, "state": { "lease": "lost" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "lost" } },
+        { "event": { "type": "settle", "kind": "fail" }, "output": { "permitted": false }, "state": { "lease": "lost" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "lost" } },
+        { "event": { "type": "settle", "kind": "throw" }, "output": { "permitted": false }, "state": { "lease": "lost" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "lost" } },
+        { "event": { "type": "expire" }, "output": {}, "state": { "lease": "lost" } },
+        { "event": { "type": "observe" }, "output": { "maySettle": false }, "state": { "lease": "lost" } }
+      ]
+    }
+  ]
+}
+

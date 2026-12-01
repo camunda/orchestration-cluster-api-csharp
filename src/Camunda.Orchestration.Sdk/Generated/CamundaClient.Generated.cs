@@ -6456,6 +6456,54 @@ public partial class CamundaClient
     }
 
     /// <summary>
+    /// Get variable history item
+    /// Get a variable history item by its key.
+    /// 
+    /// A variable history item records one change of a variable. Unlike the variable history
+    /// search, this endpoint returns the full value of the variable after the change and doesn&apos;t
+    /// truncate it.
+    /// </summary>
+    /// <remarks>
+    /// Operation: getVariableHistoryItem
+    /// <para><b>Example:</b></para>
+    /// <code>
+    /// public static async Task GetVariableHistoryItemExample(
+    ///     VariableHistoryItemKey variableHistoryItemKey)
+    /// {
+    ///     using var client = CamundaClient.Create();
+    /// 
+    ///     var result = await client.GetVariableHistoryItemAsync(variableHistoryItemKey);
+    ///     Console.WriteLine($&quot;{result.Timestamp}: {result.Name} = {result.Value}&quot;);
+    /// }
+    /// </code>
+    /// </remarks>
+    /// <example>
+    /// <para><b>Example:</b></para>
+    /// <code>
+    /// public static async Task GetVariableHistoryItemExample(
+    ///     VariableHistoryItemKey variableHistoryItemKey)
+    /// {
+    ///     using var client = CamundaClient.Create();
+    /// 
+    ///     var result = await client.GetVariableHistoryItemAsync(variableHistoryItemKey);
+    ///     Console.WriteLine($&quot;{result.Timestamp}: {result.Name} = {result.Value}&quot;);
+    /// }
+    /// </code>
+    /// </example>
+    public async Task<VariableHistoryItemResult> GetVariableHistoryItemAsync(VariableHistoryItemKey variableHistoryItemKey, ConsistencyOptions<VariableHistoryItemResult>? consistency = null, CancellationToken ct = default)
+    {
+        var path = $"/variables/history/{Uri.EscapeDataString(FormatParam(variableHistoryItemKey))}";
+        if (consistency != null && consistency.WaitUpToMs > 0)
+        {
+            return await EventualPoller.PollAsync("getVariableHistoryItem", true,
+                () => InvokeWithRetryAsync(() => SendAsync<VariableHistoryItemResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getVariableHistoryItem", false, ct),
+                consistency!, _logger, _timeProvider, ct);
+        }
+
+        return await InvokeWithRetryAsync(() => SendAsync<VariableHistoryItemResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getVariableHistoryItem", false, ct);
+    }
+
+    /// <summary>
     /// List history backups
     /// Returns a list of all available history backups of the physical tenant, with their state
     /// and additional info, most recent first by snapshot start time.

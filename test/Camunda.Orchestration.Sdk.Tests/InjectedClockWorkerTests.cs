@@ -26,7 +26,7 @@ public class InjectedClockWorkerTests
         {"jobs":[{
             "type":"clock-test","processDefinitionId":"p","processDefinitionVersion":1,
             "elementId":"e","customHeaders":{},"worker":"w","retries":3,
-            "deadline":1700000000000,"variables":{},"tenantId":"<default>",
+            "deadline":4102444800000,"variables":{},"tenantId":"<default>",
             "jobKey":"123456","processInstanceKey":"789012","processDefinitionKey":"345678",
             "elementInstanceKey":"901234","kind":"BPMN_ELEMENT","listenerEventType":"UNSPECIFIED"
         }]}
@@ -166,7 +166,18 @@ public class InjectedClockWorkerTests
     /// construction.
     /// </summary>
     [Fact]
-    public async Task HandlerReceivesTheLiveClockWhenNoneIsConfigured()
+    public Task HandlerReceivesTheLiveClockWhenNoneIsConfigured() => AssertHandlerClockIsLive(null);
+
+    /// <summary>
+    /// Ruling 2a of the injected-clock contract (camunda/orchestration-cluster-api-js#450):
+    /// the live clock must never decrease. A caller passing the raw system clock gets the
+    /// same non-decreasing live clock as the default, not a clock that steps back on NTP
+    /// corrections.
+    /// </summary>
+    [Fact]
+    public Task HandlerReceivesTheLiveClockWhenTheSystemClockIsConfigured() => AssertHandlerClockIsLive(TimeProvider.System);
+
+    private static async Task AssertHandlerClockIsLive(TimeProvider? configured)
     {
         var served = 0;
         var captured = new TaskCompletionSource<TimeProvider>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -184,6 +195,7 @@ public class InjectedClockWorkerTests
                 ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
             },
             HttpMessageHandler = handler,
+            TimeProvider = configured,
         });
 
         await using var worker = client.CreateJobWorker(

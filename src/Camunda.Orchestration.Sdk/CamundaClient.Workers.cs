@@ -80,6 +80,7 @@ public partial class CamundaClient : IAsyncDisposable
             }
             : body;
         using (JobCommandScope.Enter(job.Deadline, job.CommandRetrySettings ?? JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
+        using (EnterJobLedger(job))
             await CompleteJobAsync(job.JobKey, request, ct).ConfigureAwait(false);
     }
 
@@ -102,6 +103,7 @@ public partial class CamundaClient : IAsyncDisposable
             }
             : body;
         using (JobCommandScope.Enter(job.Deadline, job.CommandRetrySettings ?? JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
+        using (EnterJobLedger(job))
             await FailJobAsync(job.JobKey, request, ct).ConfigureAwait(false);
     }
 
@@ -124,8 +126,16 @@ public partial class CamundaClient : IAsyncDisposable
             }
             : body;
         using (JobCommandScope.Enter(job.Deadline, job.CommandRetrySettings ?? JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
+        using (EnterJobLedger(job))
             await ThrowJobErrorAsync(job.JobKey, request, ct).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Makes the activation's ledger ambient so lease fencing (#606) does not depend on the
+    /// caller's execution context, e.g. a command sent from a consumer outside the handler.
+    /// </summary>
+    private static IDisposable? EnterJobLedger(ActivatedJob job) =>
+        job.Ledger is { } ledger ? JobCommandLedger.Enter(ledger) : null;
 
     /// <summary>
     /// Create a job worker with a handler that doesn't return output variables.
