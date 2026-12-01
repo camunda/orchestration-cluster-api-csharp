@@ -1,3 +1,11 @@
+# [11.0.0-alpha.26](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.25...v11.0.0-alpha.26) (2026-12-01)
+
+
+### Bug Fixes
+
+* **gen:** regenerate artifacts [skip ci] ([888bfe4](https://github.com/camunda/orchestration-cluster-api-csharp/commit/888bfe48aa16c1076b96b272c43cc97002e1e101))
+* order job leases by epoch and freeze deadline after settlement ([#610](https://github.com/camunda/orchestration-cluster-api-csharp/issues/610)) ([45094f8](https://github.com/camunda/orchestration-cluster-api-csharp/commit/45094f86c0679944738004ce4639c7c2699a3f29)), closes [#609](https://github.com/camunda/orchestration-cluster-api-csharp/issues/609) [#609](https://github.com/camunda/orchestration-cluster-api-csharp/issues/609) [#609](https://github.com/camunda/orchestration-cluster-api-csharp/issues/609) [#609](https://github.com/camunda/orchestration-cluster-api-csharp/issues/609)
+
 # [11.0.0-alpha.25](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.24...v11.0.0-alpha.25) (2026-12-01)
 
 
