@@ -9007,6 +9007,12 @@ references:
   commentId: F:Camunda.Orchestration.Sdk.AuditLogEntityTypeEnum.MAPPINGRULE
   fullName: Camunda.Orchestration.Sdk.AuditLogEntityTypeEnum.MAPPINGRULE
   nameWithType: AuditLogEntityTypeEnum.MAPPINGRULE
+- uid: Camunda.Orchestration.Sdk.AuditLogEntityTypeEnum.PROBE
+  name: PROBE
+  href: api/Camunda.Orchestration.Sdk.AuditLogEntityTypeEnum.html#Camunda_Orchestration_Sdk_AuditLogEntityTypeEnum_PROBE
+  commentId: F:Camunda.Orchestration.Sdk.AuditLogEntityTypeEnum.PROBE
+  fullName: Camunda.Orchestration.Sdk.AuditLogEntityTypeEnum.PROBE
+  nameWithType: AuditLogEntityTypeEnum.PROBE
 - uid: Camunda.Orchestration.Sdk.AuditLogEntityTypeEnum.PROCESSINSTANCE
   name: PROCESSINSTANCE
   href: api/Camunda.Orchestration.Sdk.AuditLogEntityTypeEnum.html#Camunda_Orchestration_Sdk_AuditLogEntityTypeEnum_PROCESSINSTANCE

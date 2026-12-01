@@ -3862,7 +3862,7 @@
   "api/Camunda.Orchestration.Sdk.AuditLogEntityTypeEnum.html": {
     "href": "api/Camunda.Orchestration.Sdk.AuditLogEntityTypeEnum.html",
     "title": "Enum AuditLogEntityTypeEnum | Camunda C# SDK",
-    "summary": "Enum AuditLogEntityTypeEnum Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll The type of entity affected by the operation. [JsonConverter(typeof(JsonStringEnumConverter))] public enum AuditLogEntityTypeEnum Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Fields [JsonPropertyName(\"AUTHORIZATION\")] AUTHORIZATION = 0 [JsonPropertyName(\"BATCH\")] BATCH = 1 [JsonPropertyName(\"CLIENT\")] CLIENT = 14 [JsonPropertyName(\"DECISION\")] DECISION = 2 [JsonPropertyName(\"GROUP\")] GROUP = 3 [JsonPropertyName(\"INCIDENT\")] INCIDENT = 4 [JsonPropertyName(\"JOB\")] JOB = 5 [JsonPropertyName(\"MAPPING_RULE\")] MAPPINGRULE = 6 [JsonPropertyName(\"PROCESS_INSTANCE\")] PROCESSINSTANCE = 7 [JsonPropertyName(\"RESOURCE\")] RESOURCE = 8 [JsonPropertyName(\"ROLE\")] ROLE = 9 [JsonPropertyName(\"TENANT\")] TENANT = 10 [JsonPropertyName(\"USER\")] USER = 11 [JsonPropertyName(\"USER_TASK\")] USERTASK = 12 [JsonPropertyName(\"VARIABLE\")] VARIABLE = 13"
+    "summary": "Enum AuditLogEntityTypeEnum Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll The type of entity affected by the operation. [JsonConverter(typeof(JsonStringEnumConverter))] public enum AuditLogEntityTypeEnum Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Fields [JsonPropertyName(\"AUTHORIZATION\")] AUTHORIZATION = 0 [JsonPropertyName(\"BATCH\")] BATCH = 1 [JsonPropertyName(\"CLIENT\")] CLIENT = 14 [JsonPropertyName(\"DECISION\")] DECISION = 2 [JsonPropertyName(\"GROUP\")] GROUP = 3 [JsonPropertyName(\"INCIDENT\")] INCIDENT = 4 [JsonPropertyName(\"JOB\")] JOB = 5 [JsonPropertyName(\"MAPPING_RULE\")] MAPPINGRULE = 6 [JsonPropertyName(\"PROBE\")] PROBE = 15 [JsonPropertyName(\"PROCESS_INSTANCE\")] PROCESSINSTANCE = 7 [JsonPropertyName(\"RESOURCE\")] RESOURCE = 8 [JsonPropertyName(\"ROLE\")] ROLE = 9 [JsonPropertyName(\"TENANT\")] TENANT = 10 [JsonPropertyName(\"USER\")] USER = 11 [JsonPropertyName(\"USER_TASK\")] USERTASK = 12 [JsonPropertyName(\"VARIABLE\")] VARIABLE = 13"
   },
   "api/Camunda.Orchestration.Sdk.AuditLogFilter.ActorId.html": {
     "href": "api/Camunda.Orchestration.Sdk.AuditLogFilter.ActorId.html",
@@ -6892,7 +6892,7 @@
   "api/Camunda.Orchestration.Sdk.CamundaClient.SpecHash.html": {
     "href": "api/Camunda.Orchestration.Sdk.CamundaClient.SpecHash.html",
     "title": "Field SpecHash | Camunda C# SDK",
-    "summary": "Field SpecHash Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll SHA-256 digest of the OpenAPI spec this SDK was generated from. public const string SpecHash = \"sha256:f58cdcea03d867c2f88767cb3f1195f6c47c1d2eeedfcd18cf6624bdbda6960f\" Returns string SHA-256 digest of the OpenAPI spec this SDK was generated from."
+    "summary": "Field SpecHash Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll SHA-256 digest of the OpenAPI spec this SDK was generated from. public const string SpecHash = \"sha256:5438922d8d7dbda939a594eb4dff6e0b1bf14bac10072af18a3df7fd48a47106\" Returns string SHA-256 digest of the OpenAPI spec this SDK was generated from."
   },
   "api/Camunda.Orchestration.Sdk.CamundaClient.StopAllWorkersAsync.html": {
     "href": "api/Camunda.Orchestration.Sdk.CamundaClient.StopAllWorkersAsync.html",
