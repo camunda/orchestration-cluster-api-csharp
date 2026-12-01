@@ -381,6 +381,11 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             throw BuildHttpException(response.StatusCode, errorBody, path);
         }
 
+        // A successful timeout update moves the activation's deadline (#606).
+        if (method == HttpMethod.Patch && body is JobUpdateRequest { Changeset.Timeout: { } timeout }
+            && JobCommandLedger.AmbientFor(JobCommandAttempt.KeyFromPath(path)) is { } updated)
+            updated.ExtendDeadline(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), timeout);
+
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("HTTP {Method} {Path} -> {Status}", method, path, (int)response.StatusCode);
     }

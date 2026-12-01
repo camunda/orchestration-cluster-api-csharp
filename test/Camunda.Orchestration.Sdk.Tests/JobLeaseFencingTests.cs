@@ -116,6 +116,21 @@ public class JobLeaseFencingTests
             LoggerFactory = logs,
         });
 
+        // Expired cases re-activate the job through a separate client, so only A's deadline fences
+        // it; superseded cases share the client, so supersession does.
+        using var clientB = cause == "expired"
+            ? CamundaClient.Create(new CamundaOptions
+            {
+                Config = new Dictionary<string, string>
+                {
+                    ["CAMUNDA_REST_ADDRESS"] = "http://localhost:8080/v2",
+                    ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
+                },
+                HttpMessageHandler = http,
+                TimeProvider = clock,
+            })
+            : null;
+
         var aStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseA = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Exception? handlerCommandError = null;
@@ -154,7 +169,7 @@ public class JobLeaseFencingTests
 
         // The job is re-activated on another worker, which completes it with its own lease.
         Volatile.Write(ref serveB, 1);
-        await using var workerB = client.CreateJobWorker(
+        await using var workerB = (clientB ?? client).CreateJobWorker(
             new JobWorkerConfig { JobType = "fence-test", WorkerName = "worker-b", JobTimeoutMs = 10_000, PollIntervalMs = 1_000, WithLease = true },
             (_, _) => Task.FromResult<object?>(null));
 
@@ -178,6 +193,68 @@ public class JobLeaseFencingTests
         if (action != "handler-complete")
             Assert.Contains(logs.Entries, e => e.Level == Microsoft.Extensions.Logging.LogLevel.Warning
                 && e.Message.Contains("expired or was superseded", StringComparison.Ordinal));
+    }
+
+    private static JobCommandAttempt Attempt(string jobKey, bool fenced) => new() { JobKey = jobKey, Fenced = fenced };
+
+    [Fact]
+    public void Superseding_publishes_the_replacement_only_after_the_old_lease_is_lost()
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var a = JobCommandLedger.Register("1", null, registry);
+        var b = JobCommandLedger.Register("1", null, registry);
+        Assert.True(a.Lost);
+        Assert.Same(b, registry["1"]);
+        using (JobCommandLedger.Enter(a))
+            Assert.Throws<JobLeaseLostException>(() => JobCommandLedger.RecordSent("1", Attempt("1", false), Start));
+    }
+
+    [Fact]
+    public void Older_activation_entered_late_does_not_supersede_a_newer_one()
+    {
+        // The worker registers in activation order; entering an older ledger later must not
+        // invalidate the newer activation.
+        var registry = JobCommandLedger.NewRegistry();
+        var a = JobCommandLedger.Register("1", null, registry);
+        var b = JobCommandLedger.Register("1", null, registry);
+        using (JobCommandLedger.Enter(b, registry))
+        using (JobCommandLedger.Enter(a))
+        {
+        }
+        Assert.False(b.Lost);
+        using (JobCommandLedger.Enter(b))
+            JobCommandLedger.RecordSent("1", Attempt("1", true), Start);
+    }
+
+    [Theory]
+    [InlineData("expired")]
+    [InlineData("superseded")]
+    public void Unfenced_retry_is_refused_once_the_lease_is_lost(string cause)
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var a = JobCommandLedger.Register("1", StaleDeadline, registry);
+        var attempt = Attempt("1", false);
+        using var _ = JobCommandLedger.Enter(a);
+        JobCommandLedger.RecordSent("1", attempt, Start); // first attempt, e.g. answered 503
+        var now = Start;
+        if (cause == "expired")
+            now = StaleDeadline;
+        else
+            JobCommandLedger.Register("1", FreshDeadline, registry);
+        Assert.Throws<JobLeaseLostException>(() => JobCommandLedger.RecordSent("1", attempt, now));
+        // A fenced retry is left to the server's lease token check.
+        attempt.Fenced = true;
+        JobCommandLedger.RecordSent("1", attempt, now);
+    }
+
+    [Fact]
+    public void Extended_timeout_moves_the_deadline()
+    {
+        var a = JobCommandLedger.Register("1", StaleDeadline, null);
+        a.ExtendDeadline(StaleDeadline - 1, 60_000);
+        using var _ = JobCommandLedger.Enter(a);
+        JobCommandLedger.RecordSent("1", Attempt("1", false), StaleDeadline + 1);
+        Assert.False(a.Lost);
     }
 
     private sealed class LogCapture : Microsoft.Extensions.Logging.ILoggerFactory

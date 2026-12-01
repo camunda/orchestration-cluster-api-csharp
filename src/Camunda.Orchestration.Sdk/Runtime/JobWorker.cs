@@ -173,6 +173,9 @@ public sealed class ActivatedJob
     /// </summary>
     internal JobCommandRetrySettings? CommandRetrySettings { get; init; }
 
+    /// <summary>The activation's lease ledger, registered by the worker when it scheduled the job (#606).</summary>
+    internal JobCommandLedger? Ledger { get; set; }
+
     /// <summary>
     /// The clock the worker's own cadence runs on. Handlers should read time and wait
     /// through this rather than <c>DateTimeOffset.UtcNow</c> or <c>Task.Delay(ms, ct)</c>,
@@ -683,6 +686,11 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                             continue;
                         }
 
+                        // Register the activation in activation order, before its handler is
+                        // scheduled, so a delayed handler task of an older activation cannot
+                        // supersede this one (#606).
+                        job.Ledger = JobCommandLedger.Register(job.JobKey.Value, job.Deadline, _client.LiveActivations);
+
                         // Fire-and-forget: concurrency is bounded by the reserved slot
                         _ = Task.Run(() => ExecuteJobAsync(job, ct), CancellationToken.None);
                     }
@@ -741,13 +749,19 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         // Tracks whether any complete/fail/throwError for this job was sent (by the worker or the
         // handler). Once one was, its outcome is succeeded or unknown: no follow-up command,
         // including after a cancellation (#584).
-        using var ledgerScope = JobCommandLedger.Enter(job.JobKey.Value, job.Deadline, _client.LiveActivations, out var ledger);
+        var ledger = job.Ledger ??= JobCommandLedger.Register(job.JobKey.Value, job.Deadline, _client.LiveActivations);
+        using var ledgerScope = JobCommandLedger.Enter(ledger, _client.LiveActivations);
         try
         {
             var result = await _handler(job, ct).ConfigureAwait(false);
 
             // The handler already sent complete, fail or throwError for this job itself: its
             // outcome is succeeded or unknown, so never follow up with an automatic complete (#586).
+            if (ledger.IsLost(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds()))
+            {
+                LogLeaseLost(job, "completion");
+                return;
+            }
             if (ledger.CommandSent)
             {
                 if (_logger.IsEnabled(LogLevel.Debug))
@@ -859,8 +873,20 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         }
     }
 
+    private void LogLeaseLost(ActivatedJob job, string what)
+    {
+        if (_logger.IsEnabled(LogLevel.Warning))
+            _logger.LogWarning("JobWorker '{Name}': lease of job {JobKey} expired or was superseded; {What} not sent",
+                _name, job.JobKey, what);
+    }
+
     private bool CommandAlreadySent(JobCommandLedger ledger, ActivatedJob job)
     {
+        if (ledger.IsLost(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds()))
+        {
+            LogLeaseLost(job, "follow-up command");
+            return true;
+        }
         if (!ledger.CommandSent)
             return false;
         if (_logger.IsEnabled(LogLevel.Debug))
