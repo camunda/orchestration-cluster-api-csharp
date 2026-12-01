@@ -143,11 +143,12 @@ internal sealed class JobCommandLedger
     private long? _groupMinMs;
     private long? _groupBaseMs;
     private bool _groupAnyApplied;
-    // Registered behind a live activation by epoch alone, with a distinct server lease token
-    // (#611): another client may have shortened the live lease, so the local order may be wrong.
+    // Registered behind a live activation by epoch alone, with its own distinct server lease
+    // token (#611): another client may have shortened the live lease, so the local order may be
+    // wrong. A deferred activation keeps its lease (it is not superseded) but only commands and
+    // updates fenced by its own lease token may be sent for it: the server's token check decides.
+    // It is published under a token-qualified key (see DeferredKey), never replacing the live one.
     private bool _epochDeferred;
-    // The local deadline ordering of this activation was contradicted by the server (#611).
-    private bool _epochUntrusted;
 
     public required string JobKey { get; init; }
 
@@ -235,14 +236,8 @@ internal sealed class JobCommandLedger
         }
     }
 
-    private bool EpochUntrusted
-    {
-        get
-        {
-            lock (_lock)
-                return _epochUntrusted;
-        }
-    }
+    /// <summary>The registry key of a deferred activation: its job key qualified by its lease token.</summary>
+    private static string DeferredKey(string jobKey, string leaseToken) => jobKey + "\u0000" + leaseToken;
 
     /// <summary>
     /// Whether this activation was ordered behind a live one by deadline alone and may still be
@@ -336,21 +331,24 @@ internal sealed class JobCommandLedger
                 // epoch is bounded by the live lease's current deadline and by the earliest
                 // deadline any update still in flight could have set.
                 if (old.HoldsLease(nowMs)
-                    && !old.EpochUntrusted
                     && old.CurrentEpoch is { } liveEpoch
                     && created.LeaseEpoch is { } epoch && epoch < liveEpoch)
                 {
-                    created.Supersede();
                     // A timeout change by another client (#611) can shorten the live lease on
-                    // the server without this client seeing it, so a distinct lease token with
-                    // an older epoch may be a valid re-activation. Defer to the server: its
-                    // lease-token fenced commands are left to the server's token check.
-                    if (created.LeaseToken is not null && old.LeaseToken is not null
-                        && !string.Equals(created.LeaseToken, old.LeaseToken, StringComparison.Ordinal))
+                    // the server without this client seeing it, so an activation with its own
+                    // distinct lease token and an older epoch may be a valid re-activation (the
+                    // previous activation may be tokenless: workers can differ in WithLease).
+                    // Neither ordering is trusted: both stay live, and the deferred one may only
+                    // send commands fenced by its own token, which the server decides.
+                    if (created.LeaseToken is { } token
+                        && !string.Equals(token, old.LeaseToken, StringComparison.Ordinal))
                     {
                         lock (created._lock)
                             created._epochDeferred = true;
+                        registry[DeferredKey(jobKey, token)] = created;
+                        return created;
                     }
+                    created.Supersede();
                     return created;
                 }
                 old.Supersede();
@@ -510,6 +508,13 @@ internal sealed class JobCommandLedger
     {
         lock (_lock)
         {
+            // A deferred activation (#611) may only send updates fenced by its own lease token.
+            if (_epochDeferred && !fenced)
+            {
+                update.Detached = true;
+                _inFlight.Remove(update);
+                throw new JobLeaseLostException(JobKey);
+            }
             if (_superseded || _lease == LeaseState.Lost || (_deadlineMs is { } deadline && nowMs >= deadline))
             {
                 Kernel.ExpireLease(ref _lease);
@@ -574,9 +579,7 @@ internal sealed class JobCommandLedger
     {
         if (jobKey is null)
             return null;
-        var ledger = AmbientFor(jobKey);
-        if (ledger is null && registry is not null)
-            registry.TryGetValue(jobKey, out ledger);
+        var ledger = AmbientFor(jobKey) ?? Resolve(jobKey, leaseToken, registry);
         if (ledger is null)
             return null;
         if (leaseToken is not null && ledger.LeaseToken is not null
@@ -600,6 +603,8 @@ internal sealed class JobCommandLedger
             return;
         lock (ledger._lock)
         {
+            if (ledger._epochDeferred)
+                throw new JobLeaseLostException(jobKey);
             if (ledger._superseded || (ledger._deadlineMs is { } deadline && nowMs >= deadline))
             {
                 Kernel.ExpireLease(ref ledger._lease);
@@ -631,10 +636,12 @@ internal sealed class JobCommandLedger
             SettleOutOfContext(jobKey, leaseToken, registry);
             return;
         }
-        if (ledger.TryResolveDeferred(command, nowMs, leaseToken, registry))
-            return;
         lock (ledger._lock)
         {
+            // A deferred activation may only send commands fenced by its own lease token (#611).
+            if (ledger._epochDeferred && (command is not JobCommandAttempt { Fenced: true }
+                || !string.Equals(leaseToken, ledger.LeaseToken, StringComparison.Ordinal)))
+                throw new JobLeaseLostException(jobKey!);
             var stale = ledger._superseded || (ledger._deadlineMs is { } deadline && nowMs >= deadline);
             if (stale)
                 Kernel.ExpireLease(ref ledger._lease);
@@ -659,41 +666,6 @@ internal sealed class JobCommandLedger
     }
 
     /// <summary>
-    /// A fenced command for this activation's current lease token, where the activation was
-    /// ordered behind a live one only by local deadlines (#611). Local deadline ordering defers to
-    /// the server: the command is sent (the server's lease token check decides), the activation
-    /// settles, and the live activation's epoch is refreshed (no longer trusted for ordering).
-    /// </summary>
-    private bool TryResolveDeferred(object? command, long nowMs, string? leaseToken,
-        ConcurrentDictionary<string, JobCommandLedger>? registry)
-    {
-        if (leaseToken is null || command is not JobCommandAttempt { Fenced: true })
-            return false;
-        lock (_lock)
-        {
-            if (!_epochDeferred || !string.Equals(leaseToken, LeaseToken, StringComparison.Ordinal))
-                return false;
-            if (_lease == LeaseState.Settled)
-            {
-                if (ReferenceEquals(_owner, command))
-                    return true;
-                throw new InvalidOperationException(
-                    $"Job {JobKey} was already settled by an earlier complete, fail or throwError command; a job can be settled only once.");
-            }
-            if (_deadlineMs is { } deadline && nowMs >= deadline)
-                return false;
-            _lease = LeaseState.Settled;
-            _owner = command;
-        }
-        if (registry is not null && registry.TryGetValue(JobKey, out var live) && !ReferenceEquals(live, this))
-        {
-            lock (live._lock)
-                live._epochUntrusted = true;
-        }
-        return true;
-    }
-
-    /// <summary>
     /// A complete, fail or throwError sent outside the activation's ambient context (e.g. from
     /// another task). A token-bearing command targets the registered activation holding that lease
     /// token; a tokenless one targets only a tokenless live activation (the server rejects it
@@ -704,7 +676,7 @@ internal sealed class JobCommandLedger
     private static void SettleOutOfContext(string? jobKey, string? leaseToken,
         ConcurrentDictionary<string, JobCommandLedger>? registry)
     {
-        if (jobKey is null || registry is null || !registry.TryGetValue(jobKey, out var ledger))
+        if (Resolve(jobKey, leaseToken, registry) is not { } ledger)
             return;
         // The server fences a leased activation by its token: a command whose token differs
         // (including a tokenless command against a token-bearing activation) is rejected and
@@ -718,6 +690,25 @@ internal sealed class JobCommandLedger
         }
     }
 
+    /// <summary>
+    /// The registered activation of <paramref name="jobKey"/> that a command or update carrying
+    /// <paramref name="leaseToken"/> targets: the live activation, else a deferred activation
+    /// holding that token (#611).
+    /// </summary>
+    private static JobCommandLedger? Resolve(string? jobKey, string? leaseToken,
+        ConcurrentDictionary<string, JobCommandLedger>? registry)
+    {
+        if (jobKey is null || registry is null)
+            return null;
+        if (registry.TryGetValue(jobKey, out var live)
+            && (leaseToken is null || live.LeaseToken is null
+                || string.Equals(live.LeaseToken, leaseToken, StringComparison.Ordinal)))
+            return live;
+        if (leaseToken is not null && registry.TryGetValue(DeferredKey(jobKey, leaseToken), out var deferred))
+            return deferred;
+        return live;
+    }
+
     private sealed class Restore(JobCommandLedger? previous, JobCommandLedger entered,
         ConcurrentDictionary<string, JobCommandLedger>? registry) : IDisposable
     {
@@ -726,7 +717,11 @@ internal sealed class JobCommandLedger
             if (registry is not null)
             {
                 lock (registry)
+                {
                     registry.TryRemove(new KeyValuePair<string, JobCommandLedger>(entered.JobKey, entered));
+                    if (entered.LeaseToken is { } token)
+                        registry.TryRemove(new KeyValuePair<string, JobCommandLedger>(DeferredKey(entered.JobKey, token), entered));
+                }
             }
             Current.Value = previous;
         }

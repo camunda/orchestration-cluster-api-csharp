@@ -31,13 +31,17 @@ public class JobLeaseOrderingTests
         var newer = JobCommandLedger.Register("1", Start + 600_000, registry, Start, newToken);
         var older = JobCommandLedger.Register("1", Start + 300_000, registry, Start, oldToken);
 
-        Assert.True(older.Lost);
+        // With its own distinct lease token the older one is deferred to the server (#611):
+        // not lost, but only its own token-fenced commands may be sent.
+        var deferred = oldToken is not null && oldToken != newToken;
+        Assert.Equal(!deferred, older.Lost);
+        Assert.Equal(deferred, older.DeferredToServer(Start));
         Assert.False(newer.Lost);
         Assert.Same(newer, registry["1"]);
         if (newToken is not null)
             Assert.Same(newer, JobCommandLedger.ForUpdate("1", newToken, registry));
         if (oldToken is not null)
-            Assert.Null(JobCommandLedger.ForUpdate("1", oldToken, registry));
+            Assert.NotSame(newer, JobCommandLedger.ForUpdate("1", oldToken, registry));
         using (JobCommandLedger.Enter(older))
             Assert.Throws<JobLeaseLostException>(() => JobCommandLedger.RecordSent("1", Attempt("1", false), Start));
         using (JobCommandLedger.Enter(newer))
@@ -56,7 +60,7 @@ public class JobLeaseOrderingTests
         if (sent)
             update.MarkSent(Start);
         var older = JobCommandLedger.Register("1", Start + 300_000, registry, Start, "lease-old");
-        Assert.True(older.Lost);
+        Assert.True(older.DeferredToServer(Start));
         Assert.False(newer.Lost);
         Assert.Same(newer, registry["1"]);
         newer.CompleteUpdate(update, applied: true);

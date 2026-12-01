@@ -759,13 +759,12 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
 
             // The handler already sent complete, fail or throwError for this job itself: its
             // outcome is succeeded or unknown, so never follow up with an automatic complete (#586).
-            var deferred = ledger.DeferredToServer(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
-            if (!deferred && ledger.IsLost(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds()))
+            if (ledger.IsLost(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds()))
             {
                 LogLeaseLost(job, "completion");
                 return;
             }
-            if (!deferred && ledger.CommandSent)
+            if (ledger.CommandSent)
             {
                 if (_logger.IsEnabled(LogLevel.Debug))
                     _logger.LogDebug("JobWorker '{Name}': handler already sent a command for job {JobKey}; skipping automatic completion",
@@ -885,8 +884,6 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
 
     private bool CommandAlreadySent(JobCommandLedger ledger, ActivatedJob job)
     {
-        if (ledger.DeferredToServer(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds()))
-            return false;
         if (ledger.IsLost(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds()))
         {
             LogLeaseLost(job, "follow-up command");

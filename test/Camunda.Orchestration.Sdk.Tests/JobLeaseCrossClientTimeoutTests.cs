@@ -8,8 +8,9 @@ namespace Camunda.Orchestration.Sdk.Tests;
 ///
 /// <para>Class-of-defect scope: for every settling command shape, an activation ordered behind
 /// a live one by deadline alone is never refused locally when its command carries its own lease
-/// token; and once the server is sent such a command, the stale local ordering is refreshed so it
-/// no longer outranks later activations.</para>
+/// token, whatever lease mode the previous activation used; sending it never revokes the live
+/// activation (only the server knows which token is current); and a deferred activation keeps
+/// its own lease for timeout updates and out-of-context settlement.</para>
 /// </summary>
 public class JobLeaseCrossClientTimeoutTests
 {
@@ -41,10 +42,81 @@ public class JobLeaseCrossClientTimeoutTests
         }
         Assert.True(reactivation.CommandSent);
 
-        // Refresh: the stale local deadline no longer outranks a later activation.
-        var third = JobCommandLedger.Register("1", Start + 200_000, registry, Start + 150_000, "lease-3");
-        Assert.False(third.Lost);
-        Assert.Same(third, registry["1"]);
+        // The original activation is not revoked by an unconfirmed deferred command.
+        Assert.Same(original, registry["1"]);
+        Assert.False(original.IsLost(Start + 100_000));
+    }
+
+    [Fact]
+    public void Deferred_command_does_not_revoke_live_activation_for_later_delayed_activations()
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var current = JobCommandLedger.Register("1", Start + 600_000, registry, Start, "lease-a");
+        var delayedB = JobCommandLedger.Register("1", Start + 300_000, registry, Start, "lease-b");
+        using (JobCommandLedger.Enter(delayedB))
+            JobCommandLedger.RecordSent("1", Attempt("1", true), Start + 1, "lease-b", registry);
+
+        // Another delayed activation does not supersede the live one either.
+        var delayedC = JobCommandLedger.Register("1", Start + 200_000, registry, Start + 2, "lease-c");
+        Assert.True(delayedC.DeferredToServer(Start + 2));
+        Assert.Same(current, registry["1"]);
+
+        using (JobCommandLedger.Enter(current))
+            JobCommandLedger.RecordSent("1", Attempt("1", true), Start + 3, "lease-a", registry);
+        Assert.True(current.CommandSent);
+    }
+
+    [Fact]
+    public void Leased_reactivation_after_tokenless_activation_is_deferred()
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        JobCommandLedger.Register("1", Start + 600_000, registry, Start);
+        var reactivation = JobCommandLedger.Register("1", Start + 300_000, registry, Start, "lease-2");
+        Assert.True(reactivation.DeferredToServer(Start));
+        using (JobCommandLedger.Enter(reactivation))
+            JobCommandLedger.RecordSent("1", Attempt("1", true), Start + 1, "lease-2", registry);
+        Assert.True(reactivation.CommandSent);
+    }
+
+    [Fact]
+    public void Deferred_activation_tracks_its_own_fenced_timeout_updates()
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        JobCommandLedger.Register("1", Start + 600_000, registry, Start, "lease-1");
+        var reactivation = JobCommandLedger.Register("1", Start + 300_000, registry, Start, "lease-2");
+        using (JobCommandLedger.Enter(reactivation))
+        {
+            Assert.Same(reactivation, JobCommandLedger.ForUpdate("1", "lease-2", registry));
+            var update = reactivation.BeginUpdate(600_000, fenced: true);
+            update.MarkSent(Start + 200_000);
+            reactivation.CompleteUpdate(update, applied: true);
+            Assert.Equal(Start + 800_000, reactivation.DeadlineMs);
+
+            // Unfenced updates are still refused for a deferred activation.
+            var unfenced = reactivation.BeginUpdate(600_000);
+            Assert.Throws<JobLeaseLostException>(() => unfenced.MarkSent(Start + 200_000));
+
+            // Complete after the original deadline, within the extended lease.
+            JobCommandLedger.RecordSent("1", Attempt("1", true), Start + 400_000, "lease-2", registry);
+        }
+        Assert.True(reactivation.CommandSent);
+    }
+
+    [Fact]
+    public void Deferred_activation_is_settled_by_out_of_context_command_with_its_token()
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var original = JobCommandLedger.Register("1", Start + 600_000, registry, Start, "lease-1");
+        var reactivation = JobCommandLedger.Register("1", Start + 300_000, registry, Start, "lease-2");
+        // Another async consumer, outside the ambient context.
+        JobCommandLedger.RecordSent("1", Attempt("1", true), Start + 1, "lease-2", registry);
+        Assert.True(reactivation.CommandSent);
+        Assert.False(reactivation.DeferredToServer(Start + 2));
+        Assert.False(original.CommandSent);
+        using (JobCommandLedger.Enter(reactivation, registry))
+            Assert.Equal(2, registry.Count);
+        // Disposing unpublishes the deferred activation too.
+        Assert.Single(registry);
     }
 
     [Fact]
