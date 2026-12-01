@@ -690,7 +690,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                         // scheduled, so a delayed handler task of an older activation cannot
                         // supersede this one (#606).
                         job.Ledger = JobCommandLedger.Register(job.JobKey.Value, job.Deadline, _client.LiveActivations,
-                            _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), job.JobLeaseToken?.Value);
+                            _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), job.JobLeaseToken?.Value, _jobCommandRetry);
 
                         // Fire-and-forget: concurrency is bounded by the reserved slot
                         _ = Task.Run(() => ExecuteJobAsync(job, ct), CancellationToken.None);
@@ -751,7 +751,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         // handler). Once one was, its outcome is succeeded or unknown: no follow-up command,
         // including after a cancellation (#584).
         var ledger = job.Ledger ??= JobCommandLedger.Register(job.JobKey.Value, job.Deadline, _client.LiveActivations,
-            _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), job.JobLeaseToken?.Value);
+            _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), job.JobLeaseToken?.Value, _jobCommandRetry);
         using var ledgerScope = JobCommandLedger.Enter(ledger, _client.LiveActivations);
         try
         {
@@ -855,7 +855,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                 _logger.LogDebug("JobWorker '{Name}': job {JobKey} cancelled due to worker shutdown",
                     _name, job.JobKey);
         }
-        catch (Exception ex) when (JobCommandFailure.Targets(ex, job.JobKey.Value))
+        catch (Exception ex) when (JobCommandFailure.Targets(ex, _client.InstanceId, job.JobKey.Value))
         {
             // The handler issued a job command for its own job and it failed. The client already
             // logged it; a follow-up failJob would just fail the same way or race the first

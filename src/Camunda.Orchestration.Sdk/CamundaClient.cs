@@ -31,6 +31,9 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     private readonly BackpressureManager _bp;
     private readonly TimeProvider _timeProvider;
 
+    /// <summary>Identifies this client instance (one client talks to one cluster) in job-command failure tags.</summary>
+    internal string InstanceId { get; } = Guid.NewGuid().ToString("N");
+
     /// <summary>The live job activations of this client's workers, for lease supersession (#606).</summary>
     internal System.Collections.Concurrent.ConcurrentDictionary<string, JobCommandLedger> LiveActivations { get; } = JobCommandLedger.NewRegistry();
     private readonly IRandomSource _randomSource;
@@ -159,19 +162,38 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         var scope = JobCommandScope.Ambient;
         var attempt = new JobCommandAttempt();
         var attempts = 0;
+        Exception? previousError = null;
 
         async Task<T> Attempt()
         {
             attempts++;
             JobCommandAttempt.Ambient = attempt;
-            return await operation();
+            // A retry of an unfenced fail/throwError must not reach the network at or after
+            // deadline - margin; SendVoidAsync and the transport check it right before the send.
+            // The cutoff is recomputed at every send-time check (not cached here), so a deadline
+            // shortened while this retry waits (e.g. for authentication) still binds it.
+            attempt.SendCutoffProvider = attempts > 1
+                ? () => JobCommandRetryPolicy.SendCutoff(operationId, attempt.Fenced,
+                    JobCommandRetryPolicy.EffectiveScope(scope, attempt.JobKey, LiveActivations),
+                    JobCommandRetryPolicy.CurrentDeadline(attempt.JobKey, LiveActivations))
+                : null;
+            try
+            {
+                return await operation();
+            }
+            catch (Exception ex) when (ex is not JobCommandCutoffException)
+            {
+                previousError = ex;
+                throw;
+            }
         }
 
         var job = new JobRetryContext(
             JobCommandRetryPolicy.KernelCommand(operationId),
             fenced: () => attempt.Fenced,
             withinCutoff: delayMs => JobCommandRetryPolicy.WithinCutoff(
-                scope, _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), delayMs),
+                JobCommandRetryPolicy.EffectiveScope(scope, attempt.JobKey, LiveActivations), _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), delayMs,
+                JobCommandRetryPolicy.CurrentDeadline(attempt.JobKey, LiveActivations)),
             onDoneOnRetry: ex =>
             {
                 if (IsStatus(ex, 409))
@@ -198,11 +220,30 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 job: job,
                 ct: ct);
         }
+        catch (JobCommandCutoffException cutoff) when (previousError is not null)
+        {
+            // The retry was abandoned unsent: the command's outcome is still the previous
+            // attempt's, so report that (tagged, so the worker never follows up with failJob).
+            JobCommandFailure.Mark(previousError, InstanceId, attempt.JobKey);
+            _logger.LogWarning(
+                "job {JobKey}: {Command} not retried: its lease cutoff passed before the retry could be sent; the job will time out and be re-activated",
+                attempt.JobKey, command);
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug(cutoff, "job {JobKey}: {Command} retry abandoned", attempt.JobKey, command);
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(previousError).Throw();
+            throw;
+        }
+        catch (Exception ex) when (TagJobCommandFailure(ex, attempt.JobKey))
+        {
+            // Never entered: the filter tags every failure (also cancellation and pre-transport
+            // failures such as auth or DNS) with the client and job it targeted, so the worker
+            // never mistakes it for a handler error and follows up with failJob (#584).
+            throw;
+        }
         catch (Exception ex) when (!ct.IsCancellationRequested && (IsStatus(ex, 404) || IsStatus(ex, 409)))
         {
             // The job was already completed, failed, timed out or taken over: an expected race,
             // reported once and without a stack trace (#584).
-            JobCommandFailure.Mark(ex, attempt.JobKey);
             _logger.LogWarning(
                 "job {JobKey}: {Command} rejected: job not found or not in an activatable state (already completed, failed, timed out or taken over)",
                 attempt.JobKey, command);
@@ -211,7 +252,6 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         catch (Exception ex) when (!ct.IsCancellationRequested
             && (HttpRetryExecutor.IsNotApplied(ex) || HttpRetryExecutor.IsOutcomeUnknown(ex)))
         {
-            JobCommandFailure.Mark(ex, attempt.JobKey);
             // Never follow up with failJob: the engine is unreachable, so it would fail the same way.
             _logger.LogWarning(
                 "job {JobKey}: {Command} outcome unknown after {Attempts} attempts; the job will time out and be re-activated",
@@ -222,19 +262,16 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         {
             // A permanent rejection (e.g. 400): SendVoidAsync logs job-command failures only at
             // Debug, so report it here once (#584).
-            JobCommandFailure.Mark(ex, attempt.JobKey);
             _logger.LogWarning(ex, "job {JobKey}: {Command} failed after {Attempts} attempt(s)",
                 attempt.JobKey, command, attempts);
             throw;
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested && ex is not OperationCanceledException)
-        {
-            // Any other failure of a command for this job (e.g. a JsonException or
-            // NotSupportedException serializing its variables) is still a job-command failure,
-            // not a handler error: tag it so the worker never follows up with failJob (#584).
-            JobCommandFailure.Mark(ex, attempt.JobKey);
-            throw;
-        }
+    }
+
+    private bool TagJobCommandFailure(Exception ex, string? jobKey)
+    {
+        JobCommandFailure.Mark(ex, InstanceId, jobKey);
+        return false;
     }
 
     private static bool IsStatus(Exception ex, int status) => ex switch
@@ -339,16 +376,21 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         bool useRootServer = false,
         CancellationToken ct = default)
     {
+        // Attribute a job command to its client and job before anything else can fail (URI,
+        // serialization, auth, DNS, cancellation), so every failure is reported as this job's
+        // command and never turned into failJob (#584).
+        var jobCommand = IsJobCommandPath(method, path) ? JobCommandAttempt.Ambient : null;
+        if (jobCommand is not null)
+        {
+            jobCommand.JobKey = JobCommandAttempt.KeyFromPath(path);
+            jobCommand.Fenced = JobCommandAttempt.HasLeaseToken(body);
+            jobCommand.Registry = LiveActivations;
+        }
+
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("HTTP {Method} {Path}", method, path);
 
         using var request = new HttpRequestMessage(method, ResolveRequestUri(path, useRootServer));
-
-        if (IsJobCommandPath(method, path) && JobCommandAttempt.Ambient is { } jobCommand)
-        {
-            jobCommand.JobKey = JobCommandAttempt.KeyFromPath(path);
-            jobCommand.Fenced = JobCommandAttempt.HasLeaseToken(body);
-        }
 
         if (body != null)
         {
@@ -366,6 +408,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         SdkUserAgent.Apply(request, _config.UserAgent, _httpClient.DefaultRequestHeaders.UserAgent);
         // A command cancelled before it is sent must not consume the job's settlement claim.
         ct.ThrowIfCancellationRequested();
+        // Nor must a retry past its lease cutoff (#584).
+        jobCommand?.EnsureBeforeCutoff(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
         if (IsJobCommandPath(method, path))
             JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
                 _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), JobCommandAttempt.LeaseToken(body), LiveActivations);

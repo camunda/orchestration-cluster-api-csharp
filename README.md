@@ -424,7 +424,9 @@ An error from the SDK's own job command is never turned into `failJob`. `failJob
 | `JobCommandRetry:LeaseMarginMs` | `CAMUNDA_JOB_COMMAND_RETRY_LEASE_MARGIN_MS` | `2000` | milliseconds |
 
 - `off` (default): an unfenced `failJob`/`throwError` is not retried after an unknown outcome.
-- `within-lease`: it is retried, but only while this worker can still hold the job: retries stop at `deadline - margin`, with `deadline` from the activated job. Commands issued by job key carry no deadline and are not retried.
+- `within-lease`: it is retried, but only while this worker can still hold the job: retries stop at `deadline - margin`, with `deadline` from the activated job. A `failJob`/`throwError` called by job key from inside a job worker handler, for the job that handler is processing, inherits that activation's deadline and worker settings and is retried the same way. A standalone by-key call (outside a handler, or for another job) carries no deadline and is not retried.
+
+Whenever the deadline is known, every retry of an unfenced `failJob`/`throwError` (also one after a `429`/`503`) is checked against `deadline - margin` immediately before it is sent, after the backoff and any token acquisition. A retry that would leave at or after that point is dropped unsent, and the previous attempt's error is reported.
 
 The trade-off: before the job deadline no other worker can hold the job, so a retry that lands only shortens the time until the job is re-activated or the error path is taken. After the deadline another worker may have re-activated the job, and a late retry would fail or error-throw that worker's activation. That is why retries stop at the deadline and there is no `always` value. Jobs activated without `WithLease` are unfenced, so the default leaves their `failJob` behaviour unchanged.
 

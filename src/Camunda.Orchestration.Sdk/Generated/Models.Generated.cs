@@ -32920,6 +32920,8 @@ public enum VariableHistoryItemVariableOperationTypeEnum
     JOBERROR = 6,
     [JsonPropertyName("EXECUTION_LISTENER_COMPLETION")]
     EXECUTIONLISTENERCOMPLETION = 7,
+    [JsonPropertyName("TASK_LISTENER_COMPLETION")]
+    TASKLISTENERCOMPLETION = 26,
     [JsonPropertyName("MESSAGE_CORRELATION")]
     MESSAGECORRELATION = 8,
     [JsonPropertyName("SIGNAL_BROADCAST")]

@@ -264,6 +264,320 @@ public class JobCommandLeaseRetryTests
         }
     }
 
+    // ── an unfenced retry is not sent at or after deadline - margin, checked right before the send ──
+
+    public static IEnumerable<object[]> UnfencedNotAppliedRetries()
+    {
+        foreach (var command in new[] { "failure", "error" })
+        {
+            foreach (var first in new[] { 503, 429 })
+            {
+                foreach (var mode in new[] { UnfencedJobCommandRetry.Off, UnfencedJobCommandRetry.WithinLease })
+                    yield return new object[] { command, first, mode };
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(UnfencedNotAppliedRetries))]
+    public async Task Unfenced_retry_is_not_sent_once_the_cutoff_passed(string command, int first, UnfencedJobCommandRetry mode)
+    {
+        // The first attempt is not applied (429/503) and, while it is in flight, the cutoff
+        // (deadline - 5 min) passes. After the deadline another worker may hold the job, so the
+        // retry must be dropped unsent and the first attempt's error reported.
+        var clock = new ShiftableClock();
+        var deadline = clock.GetUtcNow().AddMinutes(10).ToUnixTimeMilliseconds();
+        var handler = new StubHandler(_ =>
+        {
+            clock.Shift(TimeSpan.FromMinutes(6));
+            return Status(first);
+        });
+        using var client = new CamundaClient(new CamundaOptions
+        {
+            Config = Config(c => c["CAMUNDA_SDK_HTTP_RETRY_BASE_DELAY_MS"] = "1"),
+            HttpMessageHandler = handler,
+            TimeProvider = clock,
+        });
+        var raw = JsonSerializer.Deserialize<ActivatedJobResult>(JobJson(deadline, null), JobJsonOptions)!;
+        var job = new ActivatedJob(raw, clock) { CommandRetrySettings = new JobCommandRetrySettings(mode, 5 * 60 * 1000) };
+
+        var ex = await Assert.ThrowsAsync<HttpSdkException>(() => command == "failure"
+            ? client.FailJobAsync(job, new JobFailRequest { Retries = 1 })
+            : client.ThrowJobErrorAsync(job, new JobErrorRequest { ErrorCode = "E" }));
+
+        Assert.Equal(first, ex.Status);
+        Assert.Equal(1, handler.Count($"/v2/jobs/222/{command}"));
+        Assert.True(JobCommandFailure.Targets(ex, client.InstanceId, "222"));
+    }
+
+    [Theory]
+    [MemberData(nameof(UnfencedNotAppliedRetries))]
+    public async Task Handler_command_by_key_is_bound_by_the_worker_cutoff(string command, int first, UnfencedJobCommandRetry mode)
+    {
+        // A handler sending failJob/throwError by job key has no JobCommandScope; the worker's
+        // retry settings must still reach the retry, so it is dropped once the cutoff passed.
+        var clock = new ShiftableClock();
+        var deadline = clock.GetUtcNow().AddMinutes(10).ToUnixTimeMilliseconds();
+        Exception? error = null;
+        var handler = new StubHandler(p =>
+        {
+            if (p.EndsWith($"/{command}", StringComparison.Ordinal))
+                clock.Shift(TimeSpan.FromMinutes(6));
+            return p.EndsWith($"/{command}", StringComparison.Ordinal) ? Status(first) : Status(204);
+        }, deadline);
+        using var client = new CamundaClient(new CamundaOptions
+        {
+            Config = Config(),
+            HttpMessageHandler = handler,
+            TimeProvider = clock,
+        });
+        var done = 0;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig
+            {
+                JobType = "t",
+                JobTimeoutMs = 600_000,
+                MaxConcurrentJobs = 1,
+                AutoStart = false,
+                JobCommandRetry = new JobCommandRetryOptions { UnfencedFailAndError = mode, LeaseMarginMs = 5 * 60 * 1000 },
+            },
+            async (job, ct) =>
+            {
+                try
+                {
+                    await (command == "failure"
+                        ? client.FailJobAsync(job.JobKey, new JobFailRequest { Retries = 1 }, ct: ct)
+                        : client.ThrowJobErrorAsync(job.JobKey, new JobErrorRequest { ErrorCode = "E" }, ct: ct));
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                }
+                finally
+                {
+                    Interlocked.Increment(ref done);
+                }
+                return null;
+            });
+        worker.Start();
+
+        await WaitUntilAsync(() => Volatile.Read(ref done) >= 1 && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(1, handler.Count($"/v2/jobs/222/{command}"));
+        Assert.Equal(first, Assert.IsType<HttpSdkException>(error).Status);
+    }
+
+    [Fact]
+    public async Task Auth_handler_checks_the_send_cutoff_after_authentication()
+    {
+        var config = ConfigurationHydrator.Hydrate(env: new Dictionary<string, string?>
+        {
+            ["CAMUNDA_REST_ADDRESS"] = "https://mock.local",
+            ["CAMUNDA_AUTH_STRATEGY"] = "BASIC",
+            ["CAMUNDA_BASIC_AUTH_USERNAME"] = "u",
+            ["CAMUNDA_BASIC_AUTH_PASSWORD"] = "p",
+        });
+        var inner = new StubHandler(_ => Status(204));
+        using var auth = new AuthHandler(config, inner, null, TimeProvider.System, new SeededRandomSource(1));
+        using var invoker = new HttpMessageInvoker(auth);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://mock.local/v2/jobs/1/failure");
+        var previous = JobCommandAttempt.Ambient;
+        JobCommandAttempt.Ambient = new JobCommandAttempt { JobKey = "1", SendCutoffMs = 0 };
+        try
+        {
+            await Assert.ThrowsAsync<JobCommandCutoffException>(() => invoker.SendAsync(request, CancellationToken.None));
+        }
+        finally
+        {
+            JobCommandAttempt.Ambient = previous;
+        }
+
+        Assert.True(request.Headers.Contains("Authorization"));
+        Assert.Equal(0, inner.Count("/v2/jobs/1/failure"));
+    }
+
+    [Fact]
+    public async Task Auth_handler_recomputes_the_send_cutoff_after_authentication()
+    {
+        var config = ConfigurationHydrator.Hydrate(env: new Dictionary<string, string?>
+        {
+            ["CAMUNDA_REST_ADDRESS"] = "https://mock.local",
+            ["CAMUNDA_AUTH_STRATEGY"] = "BASIC",
+            ["CAMUNDA_BASIC_AUTH_USERNAME"] = "u",
+            ["CAMUNDA_BASIC_AUTH_PASSWORD"] = "p",
+        });
+        var inner = new StubHandler(_ => Status(204));
+        using var auth = new AuthHandler(config, inner, null, TimeProvider.System, new SeededRandomSource(1));
+        using var invoker = new HttpMessageInvoker(auth);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://mock.local/v2/jobs/1/failure");
+        long? cutoff = long.MaxValue;
+        var attempt = new JobCommandAttempt { JobKey = "1", SendCutoffProvider = () => cutoff };
+        // The pre-send check passes against the original deadline...
+        attempt.EnsureBeforeCutoff(TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds());
+        // ...then the deadline shortens while the retry is pending: the post-auth check must see it.
+        cutoff = 0;
+        var previous = JobCommandAttempt.Ambient;
+        JobCommandAttempt.Ambient = attempt;
+        try
+        {
+            await Assert.ThrowsAsync<JobCommandCutoffException>(() => invoker.SendAsync(request, CancellationToken.None));
+        }
+        finally
+        {
+            JobCommandAttempt.Ambient = previous;
+        }
+
+        Assert.Equal(0, inner.Count("/v2/jobs/1/failure"));
+    }
+
+    // ── the command ledger and failure tags are keyed by client instance ──
+
+    [Theory]
+    [MemberData(nameof(AllCommands))]
+    public async Task Command_for_the_same_job_key_on_another_client_does_not_suppress_the_failure_path(string command)
+    {
+        // Worker on cluster A; the handler sends a command for key 222 on cluster B, which is
+        // another job. Its failure escapes the handler: job 222 on A must still be failed.
+        var deadline = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeMilliseconds();
+        var handlerA = new StubHandler(_ => Status(204), deadline);
+        var handlerB = new StubHandler(_ => Status(400), deadline);
+        using var clientA = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handlerA });
+        using var clientB = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handlerB });
+
+        await using var worker = clientA.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, ct) =>
+            {
+                await (command switch
+                {
+                    "completion" => clientB.CompleteJobAsync(job.JobKey, ct: ct),
+                    "failure" => clientB.FailJobAsync(job.JobKey, new JobFailRequest { Retries = 1 }, ct: ct),
+                    _ => clientB.ThrowJobErrorAsync(job.JobKey, new JobErrorRequest { ErrorCode = "E" }, ct: ct),
+                });
+                return null;
+            });
+        worker.Start();
+
+        await WaitUntilAsync(() => handlerA.Count("/v2/jobs/222/failure") >= 1);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        Assert.True(handlerB.Count($"/v2/jobs/222/{command}") >= 1);
+        Assert.Equal(0, handlerA.Count("/v2/jobs/222/completion"));
+    }
+
+    [Fact]
+    public void Ledger_is_not_settled_by_a_command_sent_through_another_client()
+    {
+        var registryA = JobCommandLedger.NewRegistry();
+        var registryB = JobCommandLedger.NewRegistry();
+        var ledger = JobCommandLedger.Register("222", null, registryA);
+        using (JobCommandLedger.Enter(ledger, registryA))
+        {
+            JobCommandLedger.RecordSent("222", new object(), 0, null, registryB);
+            Assert.False(ledger.CommandSent);
+            Assert.Null(JobCommandLedger.AmbientFor("222", registryB));
+            JobCommandLedger.RecordSent("222", new object(), 0, null, registryA);
+            Assert.True(ledger.CommandSent);
+        }
+    }
+
+    [Fact]
+    public void Failure_tag_is_keyed_by_client_and_job()
+    {
+        var ex = new InvalidOperationException("x");
+        JobCommandFailure.Mark(ex, "client-a", "222");
+
+        Assert.True(JobCommandFailure.Targets(ex, "client-a", "222"));
+        Assert.False(JobCommandFailure.Targets(ex, "client-b", "222"));
+        Assert.False(JobCommandFailure.Targets(ex, "client-a", "223"));
+    }
+
+    // ── a pre-transport failure (auth, DNS, cancellation) is attributed to the job command ──
+
+    public static IEnumerable<object[]> PreTransportFailures()
+    {
+        foreach (var command in Commands)
+        {
+            foreach (var kind in new[] { "dns", "auth", "cancelled" })
+                yield return new object[] { command, kind };
+        }
+    }
+
+    private static HttpResponseMessage PreTransportFailure(string kind, CancellationToken ct) => kind switch
+    {
+        "dns" => throw new HttpRequestException(HttpRequestError.NameResolutionError, "no such host"),
+        "auth" => throw new InvalidOperationException("token endpoint unreachable"),
+        _ => throw new OperationCanceledException(ct),
+    };
+
+    [Theory]
+    [MemberData(nameof(PreTransportFailures))]
+    public async Task Pre_transport_failure_is_attributed_to_the_job_command(string command, string kind)
+    {
+        using var cts = new CancellationTokenSource();
+        var handler = new StubHandler(_ => PreTransportFailure(kind, cts.Token));
+        using var client = new CamundaClient(new CamundaOptions
+        {
+            Config = Config(c => c["CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS"] = "1"),
+            HttpMessageHandler = handler,
+        });
+        if (kind == "cancelled")
+            cts.Cancel();
+
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => command switch
+        {
+            "completion" => client.CompleteJobAsync(JobKey.AssumeExists("1"), ct: cts.Token),
+            "failure" => client.FailJobAsync(JobKey.AssumeExists("1"), new JobFailRequest { Retries = 1 }, ct: cts.Token),
+            _ => client.ThrowJobErrorAsync(JobKey.AssumeExists("1"), new JobErrorRequest { ErrorCode = "E" }, ct: cts.Token),
+        });
+
+        Assert.True(JobCommandFailure.Targets(ex, client.InstanceId, "1"));
+    }
+
+    [Theory]
+    [MemberData(nameof(PreTransportFailures))]
+    public async Task Pre_transport_failure_of_a_handler_command_never_triggers_failJob(string command, string kind)
+    {
+        using var cts = new CancellationTokenSource();
+        var deadline = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeMilliseconds();
+        var handler = new StubHandler(p => p.EndsWith($"/{command}", StringComparison.Ordinal)
+            ? PreTransportFailure(kind, cts.Token)
+            : Status(204), deadline);
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+        var done = 0;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false },
+            async (job, _) =>
+            {
+                try
+                {
+                    if (kind == "cancelled")
+                        cts.Cancel();
+                    await (command switch
+                    {
+                        "completion" => client.CompleteJobAsync(job.JobKey, ct: cts.Token),
+                        "failure" => client.FailJobAsync(job.JobKey, new JobFailRequest { Retries = 1 }, ct: cts.Token),
+                        _ => client.ThrowJobErrorAsync(job.JobKey, new JobErrorRequest { ErrorCode = "E" }, ct: cts.Token),
+                    });
+                    return null;
+                }
+                finally
+                {
+                    Interlocked.Increment(ref done);
+                }
+            });
+        worker.Start();
+
+        await WaitUntilAsync(() => Volatile.Read(ref done) >= 1 && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        foreach (var other in Commands.Where(c => c != command))
+            Assert.Equal(0, handler.Count($"/v2/jobs/222/{other}"));
+    }
+
     private sealed class ShiftableClock : TimeProvider
     {
         private long _offsetTicks;
@@ -290,6 +604,36 @@ public class JobCommandLeaseRetryTests
                 Assert.Equal(RetryAction.Retry, Step(notApplied, cmd, false, true, JobCommandRetryPolicy.WithinCutoff(scope, 7_000, 0)));
             }
         }
+    }
+
+    [Fact]
+    public void Cutoff_follows_the_current_ledger_deadline_after_a_timeout_change()
+    {
+        // The scope carries the activation deadline; a successful timeout update moves only the
+        // ledger's deadline. Both cutoffs (retry planning and send time) must use the ledger's.
+        var registry = JobCommandLedger.NewRegistry();
+        var settings = new JobCommandRetrySettings(UnfencedJobCommandRetry.WithinLease, 2000);
+        using var _ = JobCommandScope.Enter(10_000, settings);
+        var scope = JobCommandScope.Ambient;
+        using var entered = JobCommandLedger.Enter("7", 10_000, registry, out var ledger);
+
+        ledger.ExtendDeadline(5_000, 20_000); // extended: deadline 25_000
+        var extended = JobCommandRetryPolicy.CurrentDeadline("7", registry);
+        Assert.Equal(25_000, extended);
+        Assert.True(JobCommandRetryPolicy.WithinCutoff(scope, 20_000, 0, extended));
+        Assert.False(JobCommandRetryPolicy.WithinCutoff(scope, 20_000, 0));
+        foreach (var cmd in new[] { "failJob", "throwJobError" })
+            Assert.Equal(23_000, JobCommandRetryPolicy.SendCutoff(cmd, false, scope, extended));
+
+        ledger.ExtendDeadline(6_000, 1_000); // shortened: deadline 7_000
+        var shortened = JobCommandRetryPolicy.CurrentDeadline("7", registry);
+        Assert.Equal(7_000, shortened);
+        Assert.False(JobCommandRetryPolicy.WithinCutoff(scope, 5_500, 0, shortened));
+        Assert.Equal(5_000, JobCommandRetryPolicy.SendCutoff("failJob", false, scope, shortened));
+
+        // Another client's registry or another job key: no ledger, the scope's deadline applies.
+        Assert.Null(JobCommandRetryPolicy.CurrentDeadline("7", JobCommandLedger.NewRegistry()));
+        Assert.Null(JobCommandRetryPolicy.CurrentDeadline("8", registry));
     }
 
     [Fact]

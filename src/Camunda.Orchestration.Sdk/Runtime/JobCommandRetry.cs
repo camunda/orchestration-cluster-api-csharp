@@ -156,12 +156,26 @@ internal sealed class JobCommandLedger
     public string? LeaseToken { get; init; }
 
     /// <summary>
+    /// The registry (one per client instance, hence one per cluster) this activation was
+    /// registered in, or <c>null</c> for an unregistered ledger. A command for the same job key
+    /// sent through another client is another job and never settles or fences this activation.
+    /// </summary>
+    public ConcurrentDictionary<string, JobCommandLedger>? Owner { get; init; }
+
+    /// <summary>
     /// The activation's lease epoch: the deadline the server issued at activation (epoch ms), or
     /// <c>null</c> if unknown. The server re-activates a job only after the previous lease ended,
     /// so a newer activation of a job always carries a later activation deadline. Activations
     /// are ordered by this, never by when their responses arrived (#609).
     /// </summary>
     public long? LeaseEpoch { get; init; }
+
+    /// <summary>
+    /// The activating worker's effective job-command retry settings, or <c>null</c> if unknown.
+    /// A handler that sends a job command by key (without a <see cref="JobCommandScope"/>) gets
+    /// its retry rule and send cutoff from these.
+    /// </summary>
+    public JobCommandRetrySettings? RetrySettings { get; init; }
 
     /// <summary>The activation's deadline (epoch ms), or <c>null</c> if unknown (never expires by time).</summary>
     public long? DeadlineMs
@@ -303,14 +317,17 @@ internal sealed class JobCommandLedger
     /// live activation is always superseded, since epochs depend on each worker's timeout. Equal or unknown epochs fall back to registration order.</para>
     /// </summary>
     public static JobCommandLedger Register(string jobKey, long? deadlineMs,
-        ConcurrentDictionary<string, JobCommandLedger>? registry, long nowMs = long.MinValue, string? leaseToken = null)
+        ConcurrentDictionary<string, JobCommandLedger>? registry, long nowMs = long.MinValue, string? leaseToken = null,
+        JobCommandRetrySettings? retrySettings = null)
     {
         var created = new JobCommandLedger
         {
+            RetrySettings = retrySettings,
             JobKey = jobKey,
             DeadlineMs = deadlineMs,
             LeaseToken = leaseToken,
             LeaseEpoch = deadlineMs,
+            Owner = registry,
         };
         if (deadlineMs is { } deadline && nowMs >= deadline)
         {
@@ -594,7 +611,7 @@ internal sealed class JobCommandLedger
     {
         if (jobKey is null)
             return null;
-        var ledger = AmbientFor(jobKey) ?? Resolve(jobKey, leaseToken, registry);
+        var ledger = AmbientFor(jobKey, registry) ?? Resolve(jobKey, leaseToken, registry);
         if (ledger is null)
             return null;
         // A token-bearing update targets exactly the activation holding that token. An update
@@ -617,8 +634,11 @@ internal sealed class JobCommandLedger
     public static void EnsureHeldAtTransport(long nowMs)
     {
         TimeoutUpdate.Ambient?.MarkSent(nowMs);
-        if (JobCommandAttempt.Ambient is not { Fenced: false, JobKey: { } jobKey }
-            || AmbientFor(jobKey) is not { } ledger)
+        // A retry of an unfenced fail/throwError bound by deadline - margin must not reach the
+        // network past it, also when authentication (a token fetch) delayed it (#584).
+        JobCommandAttempt.Ambient?.EnsureBeforeCutoff(nowMs);
+        if (JobCommandAttempt.Ambient is not { Fenced: false, JobKey: { } jobKey } attempt
+            || AmbientFor(jobKey, attempt.Registry) is not { } ledger)
             return;
         lock (ledger._lock)
         {
@@ -632,9 +652,19 @@ internal sealed class JobCommandLedger
         }
     }
 
-    /// <summary>The ambient ledger if it tracks <paramref name="jobKey"/>.</summary>
-    public static JobCommandLedger? AmbientFor(string? jobKey) =>
-        jobKey is not null && Current.Value is { } ledger && ledger.JobKey == jobKey ? ledger : null;
+    /// <summary>
+    /// The ambient ledger if it tracks <paramref name="jobKey"/> for the client owning
+    /// <paramref name="registry"/>: the same job key sent through another client (another
+    /// cluster) is another job. The client sends every command with its registry; a
+    /// <c>null</c> on either side (an unregistered ledger, or a caller that names no client)
+    /// does not distinguish clients.
+    /// </summary>
+    public static JobCommandLedger? AmbientFor(string? jobKey,
+        ConcurrentDictionary<string, JobCommandLedger>? registry = null) =>
+        jobKey is not null && Current.Value is { } ledger && ledger.JobKey == jobKey
+            && (ledger.Owner is null || registry is null || ReferenceEquals(ledger.Owner, registry))
+            ? ledger
+            : null;
 
     /// <summary>
     /// Called just before each attempt of a job command is sent. Settles the ambient lease if it
@@ -650,7 +680,7 @@ internal sealed class JobCommandLedger
     public static void RecordSent(string? jobKey, object? command, long nowMs = long.MinValue,
         string? leaseToken = null, ConcurrentDictionary<string, JobCommandLedger>? registry = null)
     {
-        if (AmbientFor(jobKey) is not { } ledger)
+        if (AmbientFor(jobKey, registry) is not { } ledger)
         {
             SettleOutOfContext(jobKey, leaseToken, registry);
             return;
@@ -779,6 +809,32 @@ internal sealed class JobCommandAttempt
     /// <summary>Whether the request carried a job lease token.</summary>
     public bool Fenced { get; set; }
 
+    /// <summary>The live-activation registry of the client sending the command.</summary>
+    public ConcurrentDictionary<string, JobCommandLedger>? Registry { get; set; }
+
+    /// <summary>
+    /// When set, this attempt must not be sent at or after this time (epoch ms): a retry of an
+    /// unfenced fail/throwError is bound by <c>deadline - margin</c>, since after the deadline
+    /// another worker may hold the job. Checked immediately before the request is sent and again
+    /// after authentication.
+    /// </summary>
+    public long? SendCutoffMs { get; set; }
+
+    /// <summary>
+    /// Recomputes the send cutoff at each check, so a deadline that changes while the attempt
+    /// is pending (e.g. a timeout update that shortens it during authentication) is honoured.
+    /// Takes precedence over <see cref="SendCutoffMs"/>.
+    /// </summary>
+    public Func<long?>? SendCutoffProvider { get; set; }
+
+    /// <exception cref="JobCommandCutoffException">The send cutoff has passed.</exception>
+    public void EnsureBeforeCutoff(long nowMs)
+    {
+        var current = SendCutoffProvider is { } provider ? provider() : SendCutoffMs;
+        if (current is { } cutoff && nowMs >= cutoff)
+            throw new JobCommandCutoffException();
+    }
+
     public static bool HasLeaseToken(object? body) => body switch
     {
         JobCompletionRequest c => c.JobLeaseToken is not null,
@@ -837,30 +893,71 @@ internal static class JobCommandRetryPolicy
     /// <see cref="UnfencedJobCommandRetry.WithinLease"/> with a known deadline; the default
     /// <see cref="UnfencedJobCommandRetry.Off"/> never retries an unfenced unknown outcome.
     /// </summary>
-    public static bool WithinCutoff(JobCommandScope? scope, long nowMs, long delayMs)
+    public static bool WithinCutoff(JobCommandScope? scope, long nowMs, long delayMs, long? deadlineMs = null)
     {
         if (scope is not { Settings.Unfenced: UnfencedJobCommandRetry.WithinLease })
             return false;
-        var cutoff = scope.DeadlineMs - scope.Settings.LeaseMarginMs;
+        var cutoff = (deadlineMs ?? scope.DeadlineMs) - scope.Settings.LeaseMarginMs;
         return nowMs + delayMs < cutoff;
     }
+
+    /// <summary>
+    /// The time (epoch ms) at or after which a retry of this command must not be sent, or
+    /// <c>null</c> when no lease cutoff applies (complete, fenced commands, or no known deadline).
+    /// Unlike <see cref="WithinCutoff"/> it binds every retry, also one after a not-applied
+    /// response (429/503): an unfenced command sent after the deadline could hit another
+    /// worker's activation. <paramref name="deadlineMs"/>, when known, is the job's current
+    /// deadline (see <see cref="CurrentDeadline"/>) and replaces the activation deadline.
+    /// </summary>
+    public static long? SendCutoff(string operationId, bool fenced, JobCommandScope? scope, long? deadlineMs = null) =>
+        operationId == "completeJob" || fenced || scope is null
+            ? null
+            : (deadlineMs ?? scope.DeadlineMs) - scope.Settings.LeaseMarginMs;
+
+    /// <summary>
+    /// The scope to apply to a job command: the given scope, else one built from the client's
+    /// activation ledger for the job (its retry settings and current deadline), else <c>null</c>.
+    /// </summary>
+    public static JobCommandScope? EffectiveScope(JobCommandScope? scope, string? jobKey,
+        ConcurrentDictionary<string, JobCommandLedger>? registry) =>
+        scope ?? (JobCommandLedger.AmbientFor(jobKey, registry) is { RetrySettings: { } settings, DeadlineMs: { } deadline }
+            ? new JobCommandScope { DeadlineMs = deadline, Settings = settings }
+            : null);
+
+    /// <summary>
+    /// The job's current deadline: the client's live activation ledger for the job, which a
+    /// successful timeout extension (or shortening) updates, else the scope's activation deadline.
+    /// </summary>
+    public static long? CurrentDeadline(string? jobKey, ConcurrentDictionary<string, JobCommandLedger>? registry) =>
+        JobCommandLedger.AmbientFor(jobKey, registry)?.DeadlineMs;
 }
 
 /// <summary>
-/// Tags an exception thrown by a job command with the job key it targeted, so the worker can tell
-/// a failed job command for the current job (never turned into failJob, #584) from a handler error.
+/// Thrown before the send when a retry of an unfenced job command reaches the network only at or
+/// after its lease cutoff; the client abandons the retry unsent and reports the previous error.
+/// </summary>
+internal sealed class JobCommandCutoffException()
+    : Exception("job command retry reached its lease cutoff before it was sent");
+
+/// <summary>
+/// Tags an exception thrown by a job command with the client instance and job key it targeted, so
+/// the worker can tell a failed job command for the current job (never turned into failJob, #584)
+/// from a handler error. The client is part of the tag: the same job key on another cluster is
+/// another job.
 /// </summary>
 internal static class JobCommandFailure
 {
     private const string DataKey = "Camunda.JobCommandFailure.JobKey";
 
-    public static void Mark(Exception ex, string? jobKey)
+    private static string Tag(string clientId, string jobKey) => clientId + "/" + jobKey;
+
+    public static void Mark(Exception ex, string clientId, string? jobKey)
     {
         if (jobKey is null)
             return;
         try
         {
-            ex.Data[DataKey] = jobKey;
+            ex.Data[DataKey] = Tag(clientId, jobKey);
         }
         catch (ArgumentException)
         {
@@ -871,18 +968,19 @@ internal static class JobCommandFailure
         }
     }
 
-    /// <summary>Whether <paramref name="ex"/> (or any inner exception) is a failed job command for <paramref name="jobKey"/>.</summary>
-    public static bool Targets(Exception? ex, string jobKey)
+    /// <summary>Whether <paramref name="ex"/> (or any inner exception) is a failed job command for <paramref name="jobKey"/> sent through the client <paramref name="clientId"/>.</summary>
+    public static bool Targets(Exception? ex, string clientId, string jobKey)
     {
+        var tag = Tag(clientId, jobKey);
         for (var depth = 0; ex is not null && depth < 16; depth++)
         {
-            if (ex.Data[DataKey] is string key && key == jobKey)
+            if (ex.Data[DataKey] is string key && key == tag)
                 return true;
             if (ex is AggregateException agg)
             {
                 foreach (var inner in agg.InnerExceptions)
                 {
-                    if (Targets(inner, jobKey))
+                    if (Targets(inner, clientId, jobKey))
                         return true;
                 }
                 return false;
