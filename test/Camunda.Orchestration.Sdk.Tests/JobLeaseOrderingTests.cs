@@ -44,6 +44,58 @@ public class JobLeaseOrderingTests
             JobCommandLedger.RecordSent("1", Attempt("1", true), Start);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Timeout_update_in_flight_that_extends_keeps_stale_activation_protection(bool sent)
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var newer = JobCommandLedger.Register("1", Start + 600_000, registry, Start, "lease-new");
+        // A heartbeat extending the newer lease is in flight (sent or not yet sent).
+        var update = newer.BeginUpdate(900_000);
+        if (sent)
+            update.MarkSent(Start);
+        var older = JobCommandLedger.Register("1", Start + 300_000, registry, Start, "lease-old");
+        Assert.True(older.Lost);
+        Assert.False(newer.Lost);
+        Assert.Same(newer, registry["1"]);
+        newer.CompleteUpdate(update, applied: true);
+    }
+
+    [Fact]
+    public void Out_of_context_fenced_settlement_releases_the_activation_for_reactivation()
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var a = JobCommandLedger.Register("1", Start + 600_000, registry, Start, "lease-a");
+        // Sent from outside A's ambient context, carrying A's lease token.
+        JobCommandLedger.RecordSent("1", Attempt("1", true), Start, "lease-a", registry);
+        Assert.True(a.CommandSent);
+        var now = Start + 20_000;
+        var b = JobCommandLedger.Register("1", now + 30_000, registry, now, "lease-b");
+        Assert.False(b.Lost);
+        Assert.Same(b, registry["1"]);
+    }
+
+    [Fact]
+    public void Lease_token_is_read_from_every_settling_command()
+    {
+        var token = JobLeaseToken.AssumeExists("lease-a");
+        Assert.Equal("lease-a", JobCommandAttempt.LeaseToken(new JobCompletionRequest { JobLeaseToken = token }));
+        Assert.Equal("lease-a", JobCommandAttempt.LeaseToken(new JobFailRequest { JobLeaseToken = token }));
+        Assert.Equal("lease-a", JobCommandAttempt.LeaseToken(new JobErrorRequest { ErrorCode = "e", JobLeaseToken = token }));
+        Assert.Null(JobCommandAttempt.LeaseToken(new JobCompletionRequest()));
+    }
+
+    [Fact]
+    public void Out_of_context_settlement_with_another_token_does_not_touch_the_activation()
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var a = JobCommandLedger.Register("1", Start + 600_000, registry, Start, "lease-a");
+        JobCommandLedger.RecordSent("1", Attempt("1", true), Start, "lease-other", registry);
+        JobCommandLedger.RecordSent("1", Attempt("1", false), Start, null, registry);
+        Assert.False(a.CommandSent);
+    }
+
     [Fact]
     public void Newer_epoch_activation_supersedes_the_older_one()
     {

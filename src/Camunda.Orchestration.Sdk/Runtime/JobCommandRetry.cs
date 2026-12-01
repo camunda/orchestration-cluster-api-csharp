@@ -202,21 +202,31 @@ internal sealed class JobCommandLedger
         }
     }
 
-    private bool HasUpdateInFlight
-    {
-        get
-        {
-            lock (_lock)
-                return _inFlight.Count > 0;
-        }
-    }
-
+    /// <summary>
+    /// A conservative lower bound of the deadline the server may currently hold for this
+    /// activation: the activation epoch, bounded by the local deadline and by the earliest
+    /// deadline any timeout update in flight could have set (its send time plus its timeout;
+    /// the server applies it no earlier than it was sent). An extending update never lowers
+    /// the bound; a shortening one does. An update not yet sent cannot have been applied.
+    /// </summary>
     private long? CurrentEpoch
     {
         get
         {
             lock (_lock)
-                return LeaseEpoch is { } e && _deadlineMs is { } d ? Math.Min(e, d) : LeaseEpoch;
+            {
+                var bound = LeaseEpoch;
+                if (bound is null)
+                    return null;
+                if (_deadlineMs is { } d)
+                    bound = Math.Min(bound.Value, d);
+                foreach (var update in _inFlight)
+                {
+                    if (update.StartMs is { } start && !update.Detached)
+                        bound = Math.Min(bound.Value, start + update.TimeoutMs);
+                }
+                return bound;
+            }
         }
     }
 
@@ -284,9 +294,9 @@ internal sealed class JobCommandLedger
                 // each worker's timeout and so is not monotonic across activations. A settled or
                 // lost old activation no longer holds the job, so the new activation wins.
                 // A timeout update recomputes the server deadline as now + timeout, so the
-                // epoch only orders activations while the live one has no update in flight, and
-                // it is bounded by the live lease's current (possibly shortened) deadline.
-                if (old.HoldsLease(nowMs) && !old.HasUpdateInFlight
+                // epoch is bounded by the live lease's current deadline and by the earliest
+                // deadline any update still in flight could have set.
+                if (old.HoldsLease(nowMs)
                     && old.CurrentEpoch is { } liveEpoch
                     && created.LeaseEpoch is { } epoch && epoch < liveEpoch)
                 {
@@ -563,10 +573,14 @@ internal sealed class JobCommandLedger
     /// lease token is refused once the lease has expired or been superseded.
     /// </summary>
     /// <exception cref="InvalidOperationException">The lease was settled by another command, or lost.</exception>
-    public static void RecordSent(string? jobKey, object? command, long nowMs = long.MinValue)
+    public static void RecordSent(string? jobKey, object? command, long nowMs = long.MinValue,
+        string? leaseToken = null, ConcurrentDictionary<string, JobCommandLedger>? registry = null)
     {
         if (AmbientFor(jobKey) is not { } ledger)
+        {
+            SettleOutOfContext(jobKey, leaseToken, registry);
             return;
+        }
         lock (ledger._lock)
         {
             var stale = ledger._superseded || (ledger._deadlineMs is { } deadline && nowMs >= deadline);
@@ -590,6 +604,26 @@ internal sealed class JobCommandLedger
         }
         throw new InvalidOperationException(
             $"Job {jobKey} was already settled by an earlier complete, fail or throwError command; a job can be settled only once.");
+    }
+
+    /// <summary>
+    /// A token-bearing complete, fail or throwError sent outside the activation's ambient
+    /// context (e.g. from another task). It targets the registered activation holding that lease
+    /// token, which then no longer holds the job: the server may make the job activatable again
+    /// (a failure with retries left), so the activation must not outrank a re-activation (#609).
+    /// </summary>
+    private static void SettleOutOfContext(string? jobKey, string? leaseToken,
+        ConcurrentDictionary<string, JobCommandLedger>? registry)
+    {
+        if (jobKey is null || leaseToken is null || registry is null
+            || !registry.TryGetValue(jobKey, out var ledger)
+            || !string.Equals(ledger.LeaseToken, leaseToken, StringComparison.Ordinal))
+            return;
+        lock (ledger._lock)
+        {
+            if (Kernel.Settle(ref ledger._lease))
+                ledger._owner = null;
+        }
     }
 
     private sealed class Restore(JobCommandLedger? previous, JobCommandLedger entered,
@@ -640,6 +674,15 @@ internal sealed class JobCommandAttempt
         JobFailRequest f => f.JobLeaseToken is not null,
         JobErrorRequest e => e.JobLeaseToken is not null,
         _ => false,
+    };
+
+    /// <summary>The job lease token a job command carries, if any.</summary>
+    public static string? LeaseToken(object? body) => body switch
+    {
+        JobCompletionRequest c => c.JobLeaseToken?.Value,
+        JobFailRequest f => f.JobLeaseToken?.Value,
+        JobErrorRequest e => e.JobLeaseToken?.Value,
+        _ => null,
     };
 
     /// <summary>Extracts the job key from <c>/jobs/{key}/...</c>.</summary>
