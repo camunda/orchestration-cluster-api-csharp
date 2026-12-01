@@ -12169,7 +12169,10 @@ public sealed class CreateProcessInstanceResult
     public TenantId TenantId { get; set; }
 
     /// <summary>
-    /// All the variables visible in the root scope.
+    /// The result variables of the process instance. Only filled when the request sets
+    /// `awaitCompletion` to `true`; otherwise this is an empty object. Use `fetchVariables`
+    /// to limit which variables are returned.
+    /// 
     /// </summary>
     [JsonPropertyName("variables")]
     public object Variables { get; set; } = null!;
