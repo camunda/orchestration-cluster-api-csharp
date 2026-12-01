@@ -202,6 +202,24 @@ internal sealed class JobCommandLedger
         }
     }
 
+    private bool HasUpdateInFlight
+    {
+        get
+        {
+            lock (_lock)
+                return _inFlight.Count > 0;
+        }
+    }
+
+    private long? CurrentEpoch
+    {
+        get
+        {
+            lock (_lock)
+                return LeaseEpoch is { } e && _deadlineMs is { } d ? Math.Min(e, d) : LeaseEpoch;
+        }
+    }
+
     private bool HoldsLease(long nowMs) => !IsLost(nowMs) && !IsSettled();
 
     private bool IsSettled()
@@ -265,7 +283,11 @@ internal sealed class JobCommandLedger
                 // outrank the new one: the epoch is the activation deadline, which depends on
                 // each worker's timeout and so is not monotonic across activations. A settled or
                 // lost old activation no longer holds the job, so the new activation wins.
-                if (old.HoldsLease(nowMs) && old.LeaseEpoch is { } liveEpoch
+                // A timeout update recomputes the server deadline as now + timeout, so the
+                // epoch only orders activations while the live one has no update in flight, and
+                // it is bounded by the live lease's current (possibly shortened) deadline.
+                if (old.HoldsLease(nowMs) && !old.HasUpdateInFlight
+                    && old.CurrentEpoch is { } liveEpoch
                     && created.LeaseEpoch is { } epoch && epoch < liveEpoch)
                 {
                     created.Supersede();

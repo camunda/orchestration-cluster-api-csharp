@@ -55,6 +55,29 @@ public class JobLeaseOrderingTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Shorter_timeout_reactivation_supersedes_a_live_activation_whose_timeout_was_shortened(bool responsePending)
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var a = JobCommandLedger.Register("1", Start + 600_000, registry, Start, "lease-a");
+        // A shortens its timeout to 10s; the server recomputes the deadline as now + timeout.
+        var update = a.BeginUpdate(10_000);
+        update.MarkSent(Start);
+        if (!responsePending)
+            a.CompleteUpdate(update, applied: true);
+        var now = Start + 20_000;
+        var b = JobCommandLedger.Register("1", now + 30_000, registry, now, "lease-b");
+        Assert.False(b.Lost);
+        Assert.True(a.Lost);
+        Assert.Same(b, registry["1"]);
+        if (responsePending)
+            a.CompleteUpdate(update, applied: true);
+        using (JobCommandLedger.Enter(b))
+            JobCommandLedger.RecordSent("1", Attempt("1", true), now);
+    }
+
+    [Theory]
     [InlineData("settled")]
     [InlineData("expired")]
     [InlineData("superseded")]
