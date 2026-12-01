@@ -7119,6 +7119,8 @@ public enum AuditLogEntityTypeEnum
     VARIABLE = 13,
     [JsonPropertyName("CLIENT")]
     CLIENT = 14,
+    [JsonPropertyName("PROBE")]
+    PROBE = 15,
 }
 
 /// <summary>

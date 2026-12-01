@@ -84,6 +84,7 @@
     "INCIDENT": 4,
     "JOB": 5,
     "MAPPING_RULE": 6,
+    "PROBE": 15,
     "PROCESS_INSTANCE": 7,
     "RESOURCE": 8,
     "ROLE": 9,

@@ -1148,6 +1148,7 @@ TYPE Camunda.Orchestration.Sdk.AuditLogEntityTypeEnum : enum interfaces=[System.
   MEMBER USERTASK = 12 json="USER_TASK"
   MEMBER VARIABLE = 13 json="VARIABLE"
   MEMBER CLIENT = 14 json="CLIENT"
+  MEMBER PROBE = 15 json="PROBE"
 
 TYPE Camunda.Orchestration.Sdk.AuditLogFilter : sealed class
   CTOR ()
