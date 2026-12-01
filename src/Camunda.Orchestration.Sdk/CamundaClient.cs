@@ -382,6 +382,10 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         JobCommandLedger.TimeoutUpdate.Ambient = updated;
         try
         {
+            // A caller-supplied HttpClient has no AuthHandler, so revalidate and anchor here
+            // instead: otherwise updates are never anchored and lease loss is not caught.
+            if (!_ownsHttpClient)
+                JobCommandLedger.EnsureHeldAtTransport(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
             response = await _httpClient.SendAsync(request, ct);
             applied = response.IsSuccessStatusCode;
         }

@@ -398,6 +398,49 @@ public class JobLeaseFencingTests
         Assert.Equal(Start + 60_000, ledger.DeadlineMs); // not latency-extended
     }
 
+    [Theory]
+    [InlineData(false)] // supplied HttpMessageHandler (AuthHandler in the pipeline)
+    [InlineData(true)]  // supplied HttpClient (no AuthHandler)
+    public async Task Timeout_update_is_anchored_whatever_the_http_pipeline(bool suppliedClient)
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(Start));
+        var http = new StubHandler((_, _) => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var config = new Dictionary<string, string>
+        {
+            ["CAMUNDA_REST_ADDRESS"] = "http://localhost:8080/v2",
+            ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
+        };
+        using var httpClient = new HttpClient(http) { BaseAddress = new Uri("http://localhost:8080/v2/") };
+        using var client = CamundaClient.Create(suppliedClient
+            ? new CamundaOptions { Config = config, HttpClient = httpClient, TimeProvider = clock }
+            : new CamundaOptions { Config = config, HttpMessageHandler = http, TimeProvider = clock });
+        var ledger = JobCommandLedger.Register("1", Start + 10_000, client.LiveActivations, Start, "lease-a");
+        await client.UpdateJobAsync(JobKey.AssumeExists("1"), new JobUpdateRequest
+        {
+            Changeset = new JobChangeset { Timeout = 60_000 },
+            JobLeaseToken = JobLeaseToken.AssumeExists("lease-a"),
+        });
+        Assert.Equal(Start + 60_000, ledger.DeadlineMs);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Overlapping_failed_timeout_updates_never_extend_the_deadline(bool longerFirst)
+    {
+        var a = JobCommandLedger.Register("1", Start + 10_000, null);
+        var u60 = a.BeginUpdate(60_000);
+        var u90 = a.BeginUpdate(90_000);
+        u60.StartMs = Start;
+        u90.StartMs = Start;
+        var (first, second) = longerFirst ? (u90, u60) : (u60, u90);
+        a.CompleteUpdate(first, applied: false);
+        a.CompleteUpdate(second, applied: false);
+        Assert.Equal(Start + 10_000, a.DeadlineMs);
+        using var _ = JobCommandLedger.Enter(a);
+        Assert.Throws<JobLeaseLostException>(() => JobCommandLedger.RecordSent("1", Attempt("1", false), Start + 20_000));
+    }
+
     [Fact]
     public void Heartbeat_from_a_previous_activation_does_not_move_the_current_lease()
     {

@@ -141,6 +141,8 @@ internal sealed class JobCommandLedger
     private readonly List<TimeoutUpdate> _inFlight = [];
     private bool _ambiguous;
     private long? _groupMinMs;
+    private long? _groupBaseMs;
+    private bool _groupAnyApplied;
 
     public required string JobKey { get; init; }
 
@@ -292,6 +294,13 @@ internal sealed class JobCommandLedger
         var update = new TimeoutUpdate(this, timeoutMs) { Fenced = fenced };
         lock (_lock)
         {
+            if (_inFlight.Count == 0)
+            {
+                // The deadline before this group of updates: if none of them is known to have
+                // been applied, the server may still hold it (#606).
+                _groupBaseMs = _deadlineMs;
+                _groupAnyApplied = false;
+            }
             if (_inFlight.Count > 0)
             {
                 _ambiguous = true;
@@ -332,6 +341,8 @@ internal sealed class JobCommandLedger
             else
             {
                 var candidate = start + update.TimeoutMs;
+                if (applied)
+                    _groupAnyApplied = true;
                 if (update.Ambiguous || !applied)
                 {
                     _groupMinMs = _groupMinMs is { } m ? Math.Min(m, candidate) : candidate;
@@ -346,9 +357,17 @@ internal sealed class JobCommandLedger
             if (_inFlight.Count == 0)
             {
                 if (_ambiguous && _groupMinMs is { } groupMin && _lease != LeaseState.Lost)
-                    _deadlineMs = groupMin;
+                {
+                    // With no update of the group known to be applied, the server may have
+                    // applied none of them: the pre-group deadline still bounds the lease.
+                    _deadlineMs = !_groupAnyApplied && _groupBaseMs is { } groupBase
+                        ? Math.Min(groupMin, groupBase)
+                        : groupMin;
+                }
                 _ambiguous = false;
                 _groupMinMs = null;
+                _groupBaseMs = null;
+                _groupAnyApplied = false;
             }
         }
     }
