@@ -7644,6 +7644,7 @@ TYPE Camunda.Orchestration.Sdk.VariableHistoryItemVariableOperationTypeEnum : en
   MEMBER ADHOCSUBPROCESSOUTPUTELEMENT = 23 json="AD_HOC_SUB_PROCESS_OUTPUT_ELEMENT"
   MEMBER ADHOCSUBPROCESSOUTPUTCOLLECTION = 24 json="AD_HOC_SUB_PROCESS_OUTPUT_COLLECTION"
   MEMBER UNKNOWN = 25 json="UNKNOWN"
+  MEMBER TASKLISTENERCOMPLETION = 26 json="TASK_LISTENER_COMPLETION"
 
 TYPE Camunda.Orchestration.Sdk.VariableHistoryItemVariableOperationTypeExactMatch : struct interfaces=[Camunda.Orchestration.Sdk.ICamundaKey,System.IEquatable<Camunda.Orchestration.Sdk.VariableHistoryItemVariableOperationTypeExactMatch>]
   PROP System.String Value { get; }
