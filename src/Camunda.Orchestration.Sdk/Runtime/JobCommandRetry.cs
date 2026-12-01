@@ -717,10 +717,16 @@ internal sealed class JobCommandLedger
             return null;
         // A token naming a deferred activation targets it exactly, even when the live
         // activation has no token: a tokenless live ledger must not absorb its commands.
-        if (leaseToken is not null && registry.TryGetValue(DeferredKey(jobKey, leaseToken), out var deferred))
-            return deferred;
-        registry.TryGetValue(jobKey, out var live);
-        return live;
+        // Read both keys under the registry lock that Register and Restore take, so a lookup
+        // cannot straddle Register moving the live activation to its deferred key (and then
+        // see the replacement for a token that names the moved activation).
+        lock (registry)
+        {
+            if (leaseToken is not null && registry.TryGetValue(DeferredKey(jobKey, leaseToken), out var deferred))
+                return deferred;
+            registry.TryGetValue(jobKey, out var live);
+            return live;
+        }
     }
 
     private sealed class Restore(JobCommandLedger? previous, JobCommandLedger entered,
