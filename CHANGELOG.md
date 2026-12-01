@@ -1,3 +1,10 @@
+# [11.0.0-alpha.27](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.26...v11.0.0-alpha.27) (2026-12-01)
+
+
+### Bug Fixes
+
+* defer local lease ordering to the server on cross-client timeout changes ([#612](https://github.com/camunda/orchestration-cluster-api-csharp/issues/612)) ([7461037](https://github.com/camunda/orchestration-cluster-api-csharp/commit/7461037254e5a7dfdaef39195c9dc4459608ede0)), closes [#611](https://github.com/camunda/orchestration-cluster-api-csharp/issues/611) [#611](https://github.com/camunda/orchestration-cluster-api-csharp/issues/611) [#611](https://github.com/camunda/orchestration-cluster-api-csharp/issues/611)
+
 # [11.0.0-alpha.26](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.25...v11.0.0-alpha.26) (2026-12-01)
 
 
