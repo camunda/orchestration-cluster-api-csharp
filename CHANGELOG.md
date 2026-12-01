@@ -1,3 +1,10 @@
+# [11.0.0-alpha.29](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.28...v11.0.0-alpha.29) (2026-12-01)
+
+
+### Bug Fixes
+
+* **worker:** keep activation limit useful under routine C8 backpressure ([#614](https://github.com/camunda/orchestration-cluster-api-csharp/issues/614)) ([087cd02](https://github.com/camunda/orchestration-cluster-api-csharp/commit/087cd02a85e3900bc63c515814ad68e5506084b2)), closes [#613](https://github.com/camunda/orchestration-cluster-api-csharp/issues/613)
+
 # [11.0.0-alpha.28](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.27...v11.0.0-alpha.28) (2026-12-01)
 
 
