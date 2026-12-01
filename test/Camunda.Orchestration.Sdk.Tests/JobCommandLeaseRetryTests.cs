@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Camunda.Orchestration.Sdk.Contract;
 using Microsoft.Extensions.Logging;
 
 namespace Camunda.Orchestration.Sdk.Tests;
@@ -71,6 +72,23 @@ public class JobCommandLeaseRetryTests
         await Assert.ThrowsAnyAsync<Exception>(() => Invoke(client, "completion", leased));
 
         Assert.Equal(3, handler.Count("/v2/jobs/1/completion"));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllCommands))]
+    public async Task Job_commands_never_feed_or_wait_on_the_backpressure_gate(string command)
+    {
+        // Contract kernel: job commands free capacity, so they bypass the HTTP gate. A 429
+        // on one must not shrink the gate, and a closed gate must not hold one back.
+        var handler = new StubHandler(_ => Status(429));
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+
+        await Assert.ThrowsAnyAsync<Exception>(() => Invoke(client, command, leased: true));
+
+        Assert.Equal(3, handler.Count($"/v2/jobs/1/{command}"));
+        var state = client.GetBackpressureState();
+        Assert.Equal(0, state.Consecutive);
+        Assert.Null(state.PermitsMax);
     }
 
     [Theory]
@@ -253,6 +271,10 @@ public class JobCommandLeaseRetryTests
         public override DateTimeOffset GetUtcNow() => base.GetUtcNow().AddTicks(Interlocked.Read(ref _offsetTicks));
     }
 
+    private static RetryAction Step(Exception ex, string cmd, bool fenced, bool earlierUnknown, bool withinCutoff) =>
+        Kernel.Step(CallClass.Job, 1, HttpRetryExecutor.JobStatus(ex), HttpRetryExecutor.RequestSent(ex),
+            3, 100, 1000, JobCommandRetryPolicy.KernelCommand(cmd), fenced, earlierUnknown, withinCutoff).Action;
+
     [Fact]
     public void Not_applied_after_unknown_stays_bound_by_cutoff()
     {
@@ -263,9 +285,9 @@ public class JobCommandLeaseRetryTests
         {
             foreach (var cmd in new[] { "failJob", "throwJobError" })
             {
-                Assert.True(JobCommandRetryPolicy.AllowRetryAfter(notApplied, cmd, false, scope, 20_000, TimeSpan.Zero));
-                Assert.False(JobCommandRetryPolicy.AllowRetryAfter(notApplied, cmd, false, scope, 20_000, TimeSpan.Zero, earlierUnknown: true));
-                Assert.True(JobCommandRetryPolicy.AllowRetryAfter(notApplied, cmd, false, scope, 7_000, TimeSpan.Zero, earlierUnknown: true));
+                Assert.Equal(RetryAction.Retry, Step(notApplied, cmd, false, false, JobCommandRetryPolicy.WithinCutoff(scope, 20_000, 0)));
+                Assert.Equal(RetryAction.GiveUp, Step(notApplied, cmd, false, true, JobCommandRetryPolicy.WithinCutoff(scope, 20_000, 0)));
+                Assert.Equal(RetryAction.Retry, Step(notApplied, cmd, false, true, JobCommandRetryPolicy.WithinCutoff(scope, 7_000, 0)));
             }
         }
     }
@@ -278,14 +300,18 @@ public class JobCommandLeaseRetryTests
         var scope = JobCommandScope.Ambient;
         var unknown = new HttpSdkException("x", 504);
 
-        Assert.True(JobCommandRetryPolicy.Classify(unknown, "failJob", fenced: false, scope).Retryable);
         // Next attempt starts at now + delay; it must start strictly before 10_000 - 2_000.
-        Assert.True(JobCommandRetryPolicy.AllowRetryAfter(unknown, "failJob", false, scope, 7_000, TimeSpan.FromMilliseconds(999)));
-        Assert.False(JobCommandRetryPolicy.AllowRetryAfter(unknown, "failJob", false, scope, 7_000, TimeSpan.FromMilliseconds(1000)));
-        Assert.False(JobCommandRetryPolicy.AllowRetryAfter(unknown, "throwJobError", false, scope, 8_500, TimeSpan.Zero));
+        Assert.True(JobCommandRetryPolicy.WithinCutoff(scope, 7_000, 999));
+        Assert.False(JobCommandRetryPolicy.WithinCutoff(scope, 7_000, 1000));
+        Assert.False(JobCommandRetryPolicy.WithinCutoff(scope, 8_500, 0));
+        Assert.Equal(RetryAction.Retry, Step(unknown, "failJob", false, false, true));
+        Assert.Equal(RetryAction.GiveUp, Step(unknown, "throwJobError", false, false, false));
         // Fenced commands and completeJob are not bound by the cutoff.
-        Assert.True(JobCommandRetryPolicy.AllowRetryAfter(unknown, "failJob", true, scope, 20_000, TimeSpan.Zero));
-        Assert.True(JobCommandRetryPolicy.AllowRetryAfter(unknown, "completeJob", false, scope, 20_000, TimeSpan.Zero));
+        Assert.Equal(RetryAction.Retry, Step(unknown, "failJob", true, false, false));
+        Assert.Equal(RetryAction.Retry, Step(unknown, "completeJob", false, false, false));
+        // Off (the default) never retries an unfenced unknown outcome.
+        using var off = JobCommandScope.Enter(10_000, new JobCommandRetrySettings(UnfencedJobCommandRetry.Off, 2000));
+        Assert.False(JobCommandRetryPolicy.WithinCutoff(JobCommandScope.Ambient, 0, 0));
     }
 
     [Theory]
@@ -531,21 +557,25 @@ public class JobCommandLeaseRetryTests
         // The pre-delay check approves the retry; the cutoff passes while sleeping, so the
         // next attempt must not start.
         var attempts = 0;
-        var checks = new List<TimeSpan>();
+        var checks = new List<long>();
         var config = new HttpRetryConfig { MaxAttempts = 3, BaseDelayMs = 1, MaxDelayMs = 2 };
 
+        var job = new JobRetryContext(
+            RetryCommand.Fail,
+            fenced: () => false,
+            withinCutoff: delayMs => { checks.Add(delayMs); return delayMs > 0; },
+            onDoneOnRetry: _ => { });
         await Assert.ThrowsAsync<HttpSdkException>(() => HttpRetryExecutor.ExecuteWithRetryAsync<int>(
             () => { attempts++; throw new HttpSdkException("x", 504); },
             config,
             Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
             TimeProvider.System,
             new SeededRandomSource(1),
-            _ => new RetryDecision(true, "test"),
-            (_, delay) => { checks.Add(delay); return delay > TimeSpan.Zero; }));
+            job: job));
 
         Assert.Equal(1, attempts);
         Assert.Equal(2, checks.Count);
-        Assert.Equal(TimeSpan.Zero, checks[1]);
+        Assert.Equal(0, checks[1]);
     }
 
     [Theory]

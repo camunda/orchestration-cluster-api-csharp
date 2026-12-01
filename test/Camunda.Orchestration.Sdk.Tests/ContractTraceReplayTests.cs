@@ -1,0 +1,387 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Camunda.Orchestration.Sdk.Contract;
+
+namespace Camunda.Orchestration.Sdk.Tests;
+
+/// <summary>
+/// Replays the Camunda_Contract golden traces (vendored under <c>ContractTraces/</c>, see its
+/// README) against the C# contract kernel. Each case builds the state from <c>initial</c>, then
+/// for every step applies <c>event</c> and asserts the exact <c>output</c> and resulting
+/// <c>state</c>. Every argument comes from the event: there is no side stack, and no argument is
+/// inferred from an earlier step.
+/// </summary>
+public class ContractTraceReplayTests
+{
+    public static IEnumerable<object[]> Cases(string file)
+    {
+        var root = Load(file);
+        foreach (var c in root["cases"]!.AsArray())
+            yield return new object[] { c!["name"]!.GetValue<string>() };
+    }
+
+    public static IEnumerable<object[]> SlotCases() => Cases("slots");
+    public static IEnumerable<object[]> BackpressureCases() => Cases("backpressure");
+    public static IEnumerable<object[]> LeaseCases() => Cases("lease");
+    public static IEnumerable<object[]> RpcGateCases() => Cases("rpc_gate");
+    public static IEnumerable<object[]> RetryCases() => Cases("retry");
+    public static IEnumerable<object[]> HttpGateCases() => Cases("http_gate");
+
+    [Fact]
+    public void EveryTraceFileHasCasesAndNamesTheExpectedMachine()
+    {
+        var machines = new Dictionary<string, string>
+        {
+            ["slots"] = "slots",
+            ["backpressure"] = "backpressure",
+            ["lease"] = "lease",
+            ["rpc_gate"] = "rpcGate",
+            ["retry"] = "retry",
+            ["http_gate"] = "httpGate",
+        };
+        foreach (var (file, machine) in machines)
+        {
+            var root = Load(file);
+            Assert.Equal(machine, root["machine"]!.GetValue<string>());
+            Assert.NotEmpty(root["cases"]!.AsArray());
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(SlotCases))]
+    public void Slots(string name)
+    {
+        var c = Case("slots", name);
+        var s = WorkerSlotState.Make(Long(c["initial"]!, "capacity"));
+        Replay(c, ev =>
+        {
+            var output = new JsonObject();
+            switch (Type(ev))
+            {
+                case "observe":
+                    output["freeSlots"] = s.FreeSlots;
+                    output["isDrained"] = s.IsDrained;
+                    break;
+                case "requestedBatchSize":
+                    output["requestedBatchSize"] = s.RequestedBatchSize(Long(ev, "permitted"));
+                    break;
+                case "reserve":
+                    output["taken"] = s.ReserveSlots(Long(ev, "count"));
+                    break;
+                case "release":
+                    output["wakePoller"] = s.ReleaseSlots(Long(ev, "count"));
+                    break;
+                case "markStopped":
+                    s.MarkStopped();
+                    break;
+                default:
+                    throw Unknown(ev);
+            }
+            return (output, new JsonObject
+            {
+                ["capacity"] = s.Capacity,
+                ["inFlight"] = s.InFlight,
+                ["stopped"] = s.Stopped,
+            });
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(BackpressureCases))]
+    public void Backpressure(string name) => ReplayAimd("backpressure", name);
+
+    [Theory]
+    [MemberData(nameof(RpcGateCases))]
+    public void RpcGate(string name) => ReplayAimd("rpc_gate", name);
+
+    private static void ReplayAimd(string file, string name)
+    {
+        var c = Case(file, name);
+        var init = c["initial"]!;
+        var b = AimdState.Make(Long(init, "minLimit"), Long(init, "maxLimit"), Long(init, "recoveryWindow"));
+        Replay(c, ev =>
+        {
+            var output = new JsonObject();
+            switch (Type(ev))
+            {
+                case "observe":
+                    break;
+                case "backpressure":
+                    b.OnBackpressure();
+                    break;
+                case "healthy":
+                    b.OnHealthy();
+                    break;
+                case "admits":
+                    var rpc = ParseRpc(Str(ev, "rpc"));
+                    output["usesBackpressureGate"] = Kernel.UsesBackpressureGate(rpc);
+                    output["admitted"] = Kernel.AdmitsRpc(b, rpc, Long(ev, "outstanding"));
+                    break;
+                default:
+                    throw Unknown(ev);
+            }
+            return (output, new JsonObject
+            {
+                ["minLimit"] = b.MinLimit,
+                ["maxLimit"] = b.MaxLimit,
+                ["currentLimit"] = b.CurrentLimit,
+                ["healthyStreak"] = b.HealthyStreak,
+                ["recoveryWindow"] = b.RecoveryWindow,
+            });
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(LeaseCases))]
+    public void Lease(string name)
+    {
+        var c = Case("lease", name);
+        var lease = LeaseState.Held;
+        Replay(c, ev =>
+        {
+            var output = new JsonObject();
+            switch (Type(ev))
+            {
+                case "observe":
+                    output["maySettle"] = Kernel.MaySettle(lease);
+                    break;
+                case "settle":
+                    ParseRpc(Str(ev, "kind")); // complete / fail / throw: any of them settles
+                    output["permitted"] = Kernel.Settle(ref lease);
+                    break;
+                case "expire":
+                    Kernel.ExpireLease(ref lease);
+                    break;
+                default:
+                    throw Unknown(ev);
+            }
+            return (output, new JsonObject { ["lease"] = LeaseName(lease) });
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(RetryCases))]
+    public void Retry(string name)
+    {
+        var c = Case("retry", name);
+        var init = c["initial"]!;
+        Replay(c, ev =>
+        {
+            var output = new JsonObject();
+            switch (Type(ev))
+            {
+                case "classifyStatus":
+                    output["isRetryable"] = Kernel.IsRetryableStatus(Long(ev, "status"));
+                    output["isBackpressure"] = Kernel.IsBackpressureStatus(Long(ev, "status"));
+                    break;
+                case "classifyJobCommand":
+                    output["retryable"] = Kernel.IsJobCommandRetryable(Long(ev, "status"), Bool(ev, "requestSent"));
+                    output["outcomeUnknown"] = Kernel.IsJobCommandOutcomeUnknown(Long(ev, "status"), Bool(ev, "requestSent"));
+                    break;
+                case "retryDelay":
+                    output["delayMs"] = Kernel.RetryDelayMs(Long(ev, "attempt"), Long(init, "baseMs"), Long(init, "maxDelayMs"));
+                    break;
+                case "step":
+                    var d = Kernel.Step(
+                        Str(init, "class") switch
+                        {
+                            "ordinary" => CallClass.Ordinary,
+                            "jobCommand" => CallClass.Job,
+                            var other => throw new InvalidOperationException($"unknown class {other}"),
+                        },
+                        Long(ev, "attempt"),
+                        Long(ev, "status"),
+                        Bool(ev, "requestSent"),
+                        Long(init, "maxAttempts"),
+                        Long(init, "baseMs"),
+                        Long(init, "maxDelayMs"),
+                        Str(ev, "command") switch
+                        {
+                            "complete" => RetryCommand.Complete,
+                            "fail" => RetryCommand.Fail,
+                            "throw" => RetryCommand.ThrowError,
+                            var other => throw new InvalidOperationException($"unknown command {other}"),
+                        },
+                        Bool(ev, "fenced"),
+                        Bool(ev, "sawUnknown"),
+                        Bool(ev, "withinCutoff"));
+                    output["action"] = d.Action switch
+                    {
+                        RetryAction.Done => "done",
+                        RetryAction.Retry => "retry",
+                        _ => "giveUp",
+                    };
+                    output["reason"] = d.Reason switch
+                    {
+                        GiveUpReason.None => "none",
+                        GiveUpReason.Exhausted => "exhausted",
+                        GiveUpReason.OutcomeUnknown => "outcomeUnknown",
+                        GiveUpReason.NotFound => "notFound",
+                        _ => "terminal",
+                    };
+                    output["delayMs"] = d.DelayMs;
+                    output["nextAttempt"] = d.NextAttempt;
+                    break;
+                default:
+                    throw Unknown(ev);
+            }
+            return (output, new JsonObject());
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(HttpGateCases))]
+    public void HttpGate(string name)
+    {
+        var c = Case("http_gate", name);
+        var g = HttpGateState.Make(Bool(c["initial"]!, "observeOnly"));
+        Replay(c, ev =>
+        {
+            var output = new JsonObject();
+            switch (Type(ev))
+            {
+                case "observe":
+                    output["unlimited"] = g.Unlimited;
+                    output["permitsMax"] = g.ReportedPermitsMax;
+                    output["inFlight"] = g.InFlight;
+                    output["severity"] = Severity(g.Severity);
+                    output["consecutive"] = g.Consecutive;
+                    break;
+                case "acquire":
+                    var a = g.AcquirePermit();
+                    output["acquired"] = a.Acquired;
+                    output["token"] = TokenJson(a.Token);
+                    break;
+                case "release":
+                    // The token exactly as the event gives it; never rebuilt from earlier steps.
+                    var token = new PermitToken(Bool(ev, "counted"), (int)Long(ev, "generation"));
+                    g.ReleasePermit(ref token);
+                    output["token"] = TokenJson(token);
+                    break;
+                case "backpressure":
+                    g.OnHttpBackpressure(Long(ev, "nowMs"));
+                    break;
+                case "healthy":
+                    g.OnHttpHealthy(Long(ev, "nowMs"));
+                    break;
+                default:
+                    throw Unknown(ev);
+            }
+            return (output, new JsonObject
+            {
+                ["observeOnly"] = g.ObserveOnly,
+                ["unlimited"] = g.Unlimited,
+                ["permitsMax"] = g.PermitsMax,
+                ["inFlight"] = g.InFlight,
+                ["carried"] = g.Carried,
+                ["floor"] = g.Floor,
+                ["bootstrap"] = g.Bootstrap,
+                ["severity"] = Severity(g.Severity),
+                ["consecutive"] = g.Consecutive,
+                ["lastEventMs"] = g.LastEventMs,
+                ["lastRecoverMs"] = g.LastRecoverMs,
+                ["healthySinceMs"] = g.HealthySinceMs,
+                ["hasHealthySince"] = g.HasHealthySince,
+                ["generation"] = g.Generation,
+            });
+        });
+    }
+
+    // ---- replay plumbing ----
+
+    private static void Replay(JsonNode c, Func<JsonNode, (JsonObject Output, JsonObject State)> apply)
+    {
+        var name = c["name"]!.GetValue<string>();
+        var i = 0;
+        foreach (var step in c["steps"]!.AsArray())
+        {
+            var ev = step!["event"]!;
+            var (output, state) = apply(ev);
+            AssertJsonEqual(step["output"]!, output, $"{name} step {i} ({ev.ToJsonString()}) output");
+            AssertJsonEqual(step["state"]!, state, $"{name} step {i} ({ev.ToJsonString()}) state");
+            i++;
+        }
+        Assert.True(i > 0, $"{name} has no steps");
+    }
+
+    private static void AssertJsonEqual(JsonNode expected, JsonNode actual, string where)
+    {
+        // Compare as canonical JSON: same keys, same values, nothing extra on either side.
+        var e = Canonical(expected);
+        var a = Canonical(actual);
+        Assert.True(e == a, $"{where}\n  expected: {e}\n  actual:   {a}");
+    }
+
+    private static string Canonical(JsonNode node)
+    {
+        if (node is JsonObject o)
+            return "{" + string.Join(",", o.OrderBy(p => p.Key, StringComparer.Ordinal)
+                .Select(p => JsonSerializer.Serialize(p.Key) + ":" + Canonical(p.Value!))) + "}";
+        if (node is JsonArray arr)
+            return "[" + string.Join(",", arr.Select(n => Canonical(n!))) + "]";
+        var v = node.AsValue();
+        return v.GetValueKind() == JsonValueKind.Number
+            ? decimal.Parse(v.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture).ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : v.ToJsonString();
+    }
+
+    private static readonly Dictionary<string, JsonNode> Files = new();
+
+    private static JsonNode Load(string file)
+    {
+        lock (Files)
+        {
+            if (!Files.TryGetValue(file, out var root))
+            {
+                var path = Path.Combine(AppContext.BaseDirectory, "ContractTraces", file + ".json");
+                root = JsonNode.Parse(File.ReadAllText(path))!;
+                Files[file] = root;
+            }
+            return root;
+        }
+    }
+
+    private static JsonNode Case(string file, string name) =>
+        Load(file)["cases"]!.AsArray().Single(c => c!["name"]!.GetValue<string>() == name)!;
+
+    private static string Type(JsonNode ev) => Str(ev, "type");
+    private static string Str(JsonNode n, string key) => n[key]?.GetValue<string>() ?? throw Missing(n, key);
+    private static bool Bool(JsonNode n, string key) => n[key]?.GetValue<bool>() ?? throw Missing(n, key);
+    private static long Long(JsonNode n, string key) => n[key]?.GetValue<long>() ?? throw Missing(n, key);
+
+    private static InvalidOperationException Missing(JsonNode n, string key) =>
+        new($"trace node {n.ToJsonString()} has no '{key}'");
+
+    private static InvalidOperationException Unknown(JsonNode ev) =>
+        new($"unknown event {ev.ToJsonString()}");
+
+    private static RpcKind ParseRpc(string s) => s switch
+    {
+        "activate" => RpcKind.Activate,
+        "complete" => RpcKind.Complete,
+        "fail" => RpcKind.Fail,
+        "throw" => RpcKind.ThrowError,
+        _ => throw new InvalidOperationException($"unknown rpc {s}"),
+    };
+
+    private static string LeaseName(LeaseState l) => l switch
+    {
+        LeaseState.None => "none",
+        LeaseState.Held => "held",
+        LeaseState.Lost => "lost",
+        _ => "settled",
+    };
+
+    private static string Severity(GateSeverity s) => s switch
+    {
+        GateSeverity.Healthy => "healthy",
+        GateSeverity.Soft => "soft",
+        _ => "severe",
+    };
+
+    private static JsonObject TokenJson(PermitToken t) => new()
+    {
+        ["counted"] = t.Counted,
+        ["generation"] = t.Generation,
+    };
+}

@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Camunda.Orchestration.Sdk.Contract;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -108,22 +109,12 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         bool exempt = false,
         CancellationToken ct = default)
     {
-        if (!exempt)
-            await _bp.AcquireAsync(ct);
-
+        // Job commands free capacity: they never wait for a permit and never feed the gate
+        // (contract kernel: only initiating RPCs go through the backpressure gate).
         if (HttpRetryExecutor.JobCommandOperationIds.Contains(operationId))
-        {
-            try
-            {
-                return await InvokeJobCommandWithRetryAsync(operation, operationId, ct);
-            }
-            finally
-            {
-                if (!exempt)
-                    _bp.Release();
-            }
-        }
+            return await InvokeJobCommandWithRetryAsync(operation, operationId, ct);
 
+        var permit = exempt ? default : await _bp.AcquireAsync(ct);
         try
         {
             var result = await HttpRetryExecutor.ExecuteWithRetryAsync(
@@ -132,18 +123,12 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 _logger,
                 _timeProvider,
                 _randomSource,
-                ex =>
+                // Record every backpressure response exactly once: the executor reports every
+                // failed attempt here, including the final one, before it decides to rethrow.
+                onFailure: ex =>
                 {
-                    var decision = HttpRetryExecutor.DefaultClassify(ex);
-                    // Record every backpressure response exactly once, here in the
-                    // classifier. The executor invokes this callback for every failed
-                    // attempt — including the final one, before it checks the attempt
-                    // budget and rethrows — so recording here (and nowhere else) feeds
-                    // the manager exactly one signal per HTTP response, even when
-                    // MaxAttempts = 1.
                     if (IsBackpressureSignal(ex))
                         _bp.RecordBackpressure();
-                    return decision;
                 },
                 ct: ct);
 
@@ -152,18 +137,17 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
         finally
         {
-            if (!exempt)
-                _bp.Release();
+            _bp.Release(ref permit);
         }
     }
 
     /// <summary>
-    /// Runs a job command (complete, fail, throwError) under the job-command retry rule (#584):
-    /// retry depends on whether the command carries a job lease token, see
-    /// <see cref="JobCommandRetryPolicy"/>. A 404 on a retry, or a 409 on a retry of a leased
-    /// command, means the first attempt landed or the job moved on: it counts as done. When the
-    /// command still fails with a not-applied or unknown outcome, one warning is logged and the
-    /// error is rethrown; the job then times out and is re-activated.
+    /// Runs a job command (complete, fail, throwError) under the contract kernel's job-command
+    /// retry rule (#584, <see cref="Kernel.Step"/>): retry depends on whether the command carries
+    /// a job lease token. A 404 on a retry, or a 409 on a retry of a leased command, means the
+    /// first attempt landed or the job moved on: it counts as done. When the command still fails
+    /// with a not-applied or unknown outcome, one warning is logged and the error is rethrown;
+    /// the job then times out and is re-activated.
     /// </summary>
     private async Task<T> InvokeJobCommandWithRetryAsync<T>(
         Func<Task<T>> operation, string operationId, CancellationToken ct)
@@ -172,59 +156,44 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         var scope = JobCommandScope.Ambient;
         var attempt = new JobCommandAttempt();
         var attempts = 0;
-        var sawUnknown = false;
 
         async Task<T> Attempt()
         {
             attempts++;
             JobCommandAttempt.Ambient = attempt;
-            try
+            return await operation();
+        }
+
+        var job = new JobRetryContext(
+            JobCommandRetryPolicy.KernelCommand(operationId),
+            fenced: () => attempt.Fenced,
+            withinCutoff: delayMs => JobCommandRetryPolicy.WithinCutoff(
+                scope, _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), delayMs),
+            onDoneOnRetry: ex =>
             {
-                return await operation();
-            }
-            catch (Exception ex) when (attempts > 1 && IsStatus(ex, 404))
-            {
-                if (_logger.IsEnabled(LogLevel.Debug))
+                if (IsStatus(ex, 409))
+                {
+                    if (_logger.IsEnabled(LogLevel.Information))
+                        _logger.LogInformation("job {JobKey}: {Command} retry got 409; the job was re-activated (stale lease token), treating as superseded",
+                            attempt.JobKey, command);
+                }
+                else if (_logger.IsEnabled(LogLevel.Debug))
+                {
                     _logger.LogDebug("job {JobKey}: {Command} retry got 404; the first attempt landed or the job is gone, treating as done",
                         attempt.JobKey, command);
-                return default!;
-            }
-            catch (Exception ex) when (attempts > 1 && attempt.Fenced && IsStatus(ex, 409))
-            {
-                if (_logger.IsEnabled(LogLevel.Information))
-                    _logger.LogInformation("job {JobKey}: {Command} retry got 409; the job was re-activated (stale lease token), treating as superseded",
-                        attempt.JobKey, command);
-                return default!;
-            }
-        }
+                }
+            });
 
         try
         {
-            var result = await HttpRetryExecutor.ExecuteWithRetryAsync(
+            return await HttpRetryExecutor.ExecuteWithRetryAsync(
                 Attempt,
                 _config.HttpRetry,
                 _logger,
                 _timeProvider,
                 _randomSource,
-                ex =>
-                {
-                    if (IsBackpressureSignal(ex))
-                        _bp.RecordBackpressure();
-                    return JobCommandRetryPolicy.Classify(ex, operationId, attempt.Fenced, scope);
-                },
-                (ex, delay) =>
-                {
-                    // Sticky: once any attempt's outcome is unknown, every later retry of an
-                    // unfenced fail/throwError stays bound by the lease cutoff.
-                    sawUnknown |= HttpRetryExecutor.IsOutcomeUnknown(ex);
-                    return JobCommandRetryPolicy.AllowRetryAfter(
-                        ex, operationId, attempt.Fenced, scope,
-                        _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), delay, sawUnknown);
-                },
-                ct);
-
-            _bp.RecordHealthy();
-            return result;
+                job: job,
+                ct: ct);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && (IsStatus(ex, 404) || IsStatus(ex, 409)))
         {
@@ -392,8 +361,10 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
 
         SdkUserAgent.Apply(request, _config.UserAgent, _httpClient.DefaultRequestHeaders.UserAgent);
+        // A command cancelled before it is sent must not consume the job's settlement claim.
+        ct.ThrowIfCancellationRequested();
         if (IsJobCommandPath(method, path))
-            JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path));
+            JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient);
         var response = await _httpClient.SendAsync(request, ct);
 
         if (!response.IsSuccessStatusCode)

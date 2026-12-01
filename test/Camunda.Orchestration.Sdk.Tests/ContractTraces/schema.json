@@ -1,0 +1,1580 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/camunda/orchestration-cluster-api-ada/spec/schema.json",
+  "title": "Camunda_Contract golden trace file",
+  "description": "Deterministic (state, event) -> state' traces generated from the SPARK-proved Camunda_Contract package. Replay each case: build the initial state, apply each step's event in order, and assert output and state equal the recorded values exactly. Case, event, output and state shapes are machine- and event-specific: every field needed to replay is required.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "machine",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "machine": {
+      "enum": [
+        "slots",
+        "backpressure",
+        "retry",
+        "lease",
+        "rpcGate",
+        "httpGate"
+      ]
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "machine": {
+            "const": "slots"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "initial",
+                "name",
+                "steps"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "initial": {
+                  "type": "object",
+                  "required": [
+                    "capacity"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "capacity": {
+                      "$ref": "#/$defs/positiveSlots"
+                    }
+                  }
+                },
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "observe"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "freeSlots",
+                              "isDrained"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "freeSlots": {
+                                "$ref": "#/$defs/slotCount"
+                              },
+                              "isDrained": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/slotsState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "permitted",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "requestedBatchSize"
+                              },
+                              "permitted": {
+                                "$ref": "#/$defs/positiveSlots"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "requestedBatchSize"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "requestedBatchSize": {
+                                "$ref": "#/$defs/slotCount"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/slotsState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "count",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "reserve"
+                              },
+                              "count": {
+                                "$ref": "#/$defs/slotCount"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "taken"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "taken": {
+                                "$ref": "#/$defs/slotCount"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/slotsState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "count",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "release"
+                              },
+                              "count": {
+                                "$ref": "#/$defs/slotCount"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "wakePoller"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "wakePoller": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/slotsState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "markStopped"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "maxProperties": 0
+                          },
+                          "state": {
+                            "$ref": "#/$defs/slotsState"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "machine": {
+            "const": "backpressure"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "initial",
+                "name",
+                "steps"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "initial": {
+                  "type": "object",
+                  "required": [
+                    "maxLimit",
+                    "minLimit",
+                    "recoveryWindow"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "minLimit": {
+                      "$ref": "#/$defs/positiveSlots"
+                    },
+                    "maxLimit": {
+                      "$ref": "#/$defs/positiveSlots"
+                    },
+                    "recoveryWindow": {
+                      "$ref": "#/$defs/window"
+                    }
+                  }
+                },
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "observe"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "maxProperties": 0
+                          },
+                          "state": {
+                            "$ref": "#/$defs/backpressureState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "status",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "backpressure"
+                              },
+                              "status": {
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "maxProperties": 0
+                          },
+                          "state": {
+                            "$ref": "#/$defs/backpressureState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "healthy"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "maxProperties": 0
+                          },
+                          "state": {
+                            "$ref": "#/$defs/backpressureState"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "machine": {
+            "const": "retry"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "initial",
+                    "name",
+                    "steps"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "initial": {
+                      "description": "Status classification: no constructor arguments.",
+                      "type": "object",
+                      "maxProperties": 0
+                    },
+                    "steps": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "event",
+                              "output",
+                              "state"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "event": {
+                                "type": "object",
+                                "required": [
+                                  "status",
+                                  "type"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "type": {
+                                    "const": "classifyStatus"
+                                  },
+                                  "status": {
+                                    "type": "integer"
+                                  }
+                                }
+                              },
+                              "output": {
+                                "type": "object",
+                                "required": [
+                                  "isBackpressure",
+                                  "isRetryable"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "isRetryable": {
+                                    "type": "boolean"
+                                  },
+                                  "isBackpressure": {
+                                    "type": "boolean"
+                                  }
+                                }
+                              },
+                              "state": {
+                                "$ref": "#/$defs/retryState"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "initial",
+                    "name",
+                    "steps"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "initial": {
+                      "description": "Status classification: no constructor arguments.",
+                      "type": "object",
+                      "maxProperties": 0
+                    },
+                    "steps": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "event",
+                              "output",
+                              "state"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "event": {
+                                "type": "object",
+                                "required": [
+                                  "requestSent",
+                                  "status",
+                                  "type"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "type": {
+                                    "const": "classifyJobCommand"
+                                  },
+                                  "status": {
+                                    "type": "integer"
+                                  },
+                                  "requestSent": {
+                                    "type": "boolean"
+                                  }
+                                }
+                              },
+                              "output": {
+                                "type": "object",
+                                "required": [
+                                  "outcomeUnknown",
+                                  "retryable"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "retryable": {
+                                    "type": "boolean"
+                                  },
+                                  "outcomeUnknown": {
+                                    "type": "boolean"
+                                  }
+                                }
+                              },
+                              "state": {
+                                "$ref": "#/$defs/retryState"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "initial",
+                    "name",
+                    "steps"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "initial": {
+                      "type": "object",
+                      "required": [
+                        "baseMs",
+                        "maxDelayMs"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "baseMs": {
+                          "$ref": "#/$defs/positiveMs"
+                        },
+                        "maxDelayMs": {
+                          "$ref": "#/$defs/positiveMs"
+                        }
+                      }
+                    },
+                    "steps": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "event",
+                              "output",
+                              "state"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "event": {
+                                "type": "object",
+                                "required": [
+                                  "attempt",
+                                  "type"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "type": {
+                                    "const": "retryDelay"
+                                  },
+                                  "attempt": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100
+                                  }
+                                }
+                              },
+                              "output": {
+                                "type": "object",
+                                "required": [
+                                  "delayMs"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "delayMs": {
+                                    "$ref": "#/$defs/positiveMs"
+                                  }
+                                }
+                              },
+                              "state": {
+                                "$ref": "#/$defs/retryState"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": ["initial", "name", "steps"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {"type": "string", "minLength": 1},
+                    "initial": {
+                      "description": "Per-call retry Step: class and budget. The attempt is an input of each step, not stored state.",
+                      "type": "object",
+                      "required": ["class", "maxAttempts", "baseMs", "maxDelayMs"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "class": {"enum": ["ordinary", "jobCommand"]},
+                        "maxAttempts": {"type": "integer", "minimum": 1, "maximum": 100},
+                        "baseMs": {"$ref": "#/$defs/positiveMs"},
+                        "maxDelayMs": {"$ref": "#/$defs/positiveMs"}
+                      }
+                    },
+                    "steps": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "required": ["event", "output", "state"],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": ["type", "attempt", "status", "requestSent", "command", "fenced", "sawUnknown", "withinCutoff"],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {"const": "step"},
+                              "attempt": {"type": "integer", "minimum": 1, "maximum": 100},
+                              "status": {"type": "integer"},
+                              "requestSent": {"type": "boolean"},
+                              "command": {"enum": ["complete", "fail", "throw"]},
+                              "fenced": {"type": "boolean"},
+                              "sawUnknown": {"type": "boolean"},
+                              "withinCutoff": {"type": "boolean"}
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": ["action", "reason", "delayMs", "nextAttempt"],
+                            "additionalProperties": false,
+                            "properties": {
+                              "action": {"enum": ["done", "retry", "giveUp"]},
+                              "reason": {"enum": ["none", "exhausted", "outcomeUnknown", "notFound", "terminal"]},
+                              "delayMs": {"type": "integer", "minimum": 0, "maximum": 600000},
+                              "nextAttempt": {"type": "integer", "minimum": 1, "maximum": 100}
+                            }
+                          },
+                          "state": {"$ref": "#/$defs/retryState"}
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "machine": {
+            "const": "lease"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "initial",
+                "name",
+                "steps"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "initial": {
+                  "type": "object",
+                  "maxProperties": 0
+                },
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "observe"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "maySettle"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "maySettle": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/leaseState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "kind",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "settle"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "complete",
+                                  "fail",
+                                  "throw"
+                                ]
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "permitted"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "permitted": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/leaseState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "expire"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "maxProperties": 0
+                          },
+                          "state": {
+                            "$ref": "#/$defs/leaseState"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "machine": {
+            "const": "rpcGate"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "initial",
+                "name",
+                "steps"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "initial": {
+                  "type": "object",
+                  "required": [
+                    "maxLimit",
+                    "minLimit",
+                    "recoveryWindow"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "minLimit": {
+                      "$ref": "#/$defs/positiveSlots"
+                    },
+                    "maxLimit": {
+                      "$ref": "#/$defs/positiveSlots"
+                    },
+                    "recoveryWindow": {
+                      "$ref": "#/$defs/window"
+                    }
+                  }
+                },
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "observe"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "maxProperties": 0
+                          },
+                          "state": {
+                            "$ref": "#/$defs/backpressureState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "status",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "backpressure"
+                              },
+                              "status": {
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "maxProperties": 0
+                          },
+                          "state": {
+                            "$ref": "#/$defs/backpressureState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "healthy"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "maxProperties": 0
+                          },
+                          "state": {
+                            "$ref": "#/$defs/backpressureState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "outstanding",
+                              "rpc",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "admits"
+                              },
+                              "rpc": {
+                                "enum": [
+                                  "activate",
+                                  "complete",
+                                  "fail",
+                                  "throw"
+                                ]
+                              },
+                              "outstanding": {
+                                "$ref": "#/$defs/slotCount"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "admitted",
+                              "usesBackpressureGate"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "usesBackpressureGate": {
+                                "type": "boolean"
+                              },
+                              "admitted": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/backpressureState"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "machine": {
+            "const": "httpGate"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "initial",
+                "name",
+                "steps"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "initial": {
+                  "type": "object",
+                  "required": [
+                    "observeOnly"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "observeOnly": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "observe"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "consecutive",
+                              "inFlight",
+                              "permitsMax",
+                              "severity",
+                              "unlimited"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "unlimited": {
+                                "type": "boolean"
+                              },
+                              "permitsMax": {
+                                "$ref": "#/$defs/slotCount"
+                              },
+                              "inFlight": {
+                                "$ref": "#/$defs/slotCount"
+                              },
+                              "severity": {
+                                "$ref": "#/$defs/gateSeverity"
+                              },
+                              "consecutive": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/httpGateState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "acquire"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "acquired",
+                              "token"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "acquired": {
+                                "type": "boolean"
+                              },
+                              "token": {
+                                "type": "object",
+                                "required": [
+                                  "counted",
+                                  "generation"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "counted": {
+                                    "type": "boolean"
+                                  },
+                                  "generation": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 1000000000
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/httpGateState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "counted",
+                              "generation",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "release"
+                              },
+                              "counted": {
+                                "type": "boolean"
+                              },
+                              "generation": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000000000
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "token"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "token": {
+                                "type": "object",
+                                "required": [
+                                  "counted",
+                                  "generation"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "counted": {
+                                    "const": false
+                                  },
+                                  "generation": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 1000000000
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/httpGateState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "nowMs",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "backpressure"
+                              },
+                              "nowMs": {
+                                "$ref": "#/$defs/gateMs"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "maxProperties": 0
+                          },
+                          "state": {
+                            "$ref": "#/$defs/httpGateState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "nowMs",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "healthy"
+                              },
+                              "nowMs": {
+                                "$ref": "#/$defs/gateMs"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "maxProperties": 0
+                          },
+                          "state": {
+                            "$ref": "#/$defs/httpGateState"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "slotCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "positiveSlots": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "positiveMs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 600000
+    },
+    "window": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "slotsState": {
+      "type": "object",
+      "required": [
+        "capacity",
+        "inFlight",
+        "stopped"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "capacity": {
+          "$ref": "#/$defs/positiveSlots"
+        },
+        "inFlight": {
+          "$ref": "#/$defs/slotCount"
+        },
+        "stopped": {
+          "type": "boolean"
+        }
+      }
+    },
+    "backpressureState": {
+      "type": "object",
+      "required": [
+        "currentLimit",
+        "healthyStreak",
+        "maxLimit",
+        "minLimit",
+        "recoveryWindow"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "minLimit": {
+          "$ref": "#/$defs/positiveSlots"
+        },
+        "maxLimit": {
+          "$ref": "#/$defs/positiveSlots"
+        },
+        "currentLimit": {
+          "$ref": "#/$defs/positiveSlots"
+        },
+        "healthyStreak": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "recoveryWindow": {
+          "$ref": "#/$defs/window"
+        }
+      }
+    },
+    "retryState": {
+      "description": "The retry machine is stateless.",
+      "type": "object",
+      "maxProperties": 0
+    },
+    "leaseState": {
+      "type": "object",
+      "required": [
+        "lease"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "lease": {
+          "enum": [
+            "held",
+            "lost",
+            "settled"
+          ]
+        }
+      }
+    },
+    "gateMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "gateSeverity": {
+      "enum": [
+        "healthy",
+        "soft",
+        "severe"
+      ]
+    },
+    "httpGateState": {
+      "type": "object",
+      "required": [
+        "bootstrap",
+        "carried",
+        "consecutive",
+        "floor",
+        "hasHealthySince",
+        "healthySinceMs",
+        "inFlight",
+        "lastEventMs",
+        "lastRecoverMs",
+        "observeOnly",
+        "permitsMax",
+        "severity",
+        "unlimited"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "observeOnly": {
+          "type": "boolean"
+        },
+        "unlimited": {
+          "type": "boolean"
+        },
+        "permitsMax": {
+          "$ref": "#/$defs/positiveSlots"
+        },
+        "inFlight": {
+          "$ref": "#/$defs/slotCount"
+        },
+        "carried": {
+          "$ref": "#/$defs/slotCount"
+        },
+        "floor": {
+          "$ref": "#/$defs/positiveSlots"
+        },
+        "bootstrap": {
+          "$ref": "#/$defs/positiveSlots"
+        },
+        "severity": {
+          "$ref": "#/$defs/gateSeverity"
+        },
+        "consecutive": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastEventMs": {
+          "$ref": "#/$defs/gateMs"
+        },
+        "lastRecoverMs": {
+          "$ref": "#/$defs/gateMs"
+        },
+        "healthySinceMs": {
+          "$ref": "#/$defs/gateMs"
+        },
+        "hasHealthySince": {
+          "type": "boolean"
+        },
+        "generation": {
+          "description": "Gate epoch. Optional in fixtures; absent means 0 (the epoch of a fresh gate).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000,
+          "default": 0
+        }
+      }
+    }
+  }
+}

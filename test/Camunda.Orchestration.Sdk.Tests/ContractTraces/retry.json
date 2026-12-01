@@ -1,0 +1,297 @@
+{
+  "schemaVersion": 1,
+  "machine": "retry",
+  "cases": [
+    {
+      "name": "status-classification",
+      "initial": {},
+      "steps": [
+        { "event": { "type": "classifyStatus", "status": -1 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 0 }, "output": { "isRetryable": true, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 1 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 200 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 201 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 204 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 400 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 401 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 403 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 404 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 408 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 409 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 429 }, "output": { "isRetryable": true, "isBackpressure": true }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 500 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 501 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 502 }, "output": { "isRetryable": true, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 503 }, "output": { "isRetryable": true, "isBackpressure": true }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 504 }, "output": { "isRetryable": true, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 505 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 599 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} }
+      ]
+    },
+    {
+      "name": "job-command-classification",
+      "initial": {},
+      "steps": [
+        { "event": { "type": "classifyJobCommand", "status": 0, "requestSent": false }, "output": { "retryable": true, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 200, "requestSent": false }, "output": { "retryable": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 204, "requestSent": false }, "output": { "retryable": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 400, "requestSent": false }, "output": { "retryable": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 404, "requestSent": false }, "output": { "retryable": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 409, "requestSent": false }, "output": { "retryable": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 429, "requestSent": false }, "output": { "retryable": true, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 500, "requestSent": false }, "output": { "retryable": false, "outcomeUnknown": true }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 502, "requestSent": false }, "output": { "retryable": false, "outcomeUnknown": true }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 503, "requestSent": false }, "output": { "retryable": true, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 504, "requestSent": false }, "output": { "retryable": false, "outcomeUnknown": true }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 0, "requestSent": true }, "output": { "retryable": false, "outcomeUnknown": true }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 200, "requestSent": true }, "output": { "retryable": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 204, "requestSent": true }, "output": { "retryable": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 400, "requestSent": true }, "output": { "retryable": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 404, "requestSent": true }, "output": { "retryable": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 409, "requestSent": true }, "output": { "retryable": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 429, "requestSent": true }, "output": { "retryable": true, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 500, "requestSent": true }, "output": { "retryable": false, "outcomeUnknown": true }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 502, "requestSent": true }, "output": { "retryable": false, "outcomeUnknown": true }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 503, "requestSent": true }, "output": { "retryable": true, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyJobCommand", "status": 504, "requestSent": true }, "output": { "retryable": false, "outcomeUnknown": true }, "state": {} }
+      ]
+    },
+    {
+      "name": "backoff-base-100-max-10000",
+      "initial": { "baseMs": 100, "maxDelayMs": 10000 },
+      "steps": [
+        { "event": { "type": "retryDelay", "attempt": 1 }, "output": { "delayMs": 100 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 2 }, "output": { "delayMs": 200 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 3 }, "output": { "delayMs": 400 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 4 }, "output": { "delayMs": 800 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 5 }, "output": { "delayMs": 1600 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 6 }, "output": { "delayMs": 3200 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 7 }, "output": { "delayMs": 6400 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 8 }, "output": { "delayMs": 10000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 10 }, "output": { "delayMs": 10000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 16 }, "output": { "delayMs": 10000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 20 }, "output": { "delayMs": 10000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 21 }, "output": { "delayMs": 10000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 30 }, "output": { "delayMs": 10000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 31 }, "output": { "delayMs": 10000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 32 }, "output": { "delayMs": 10000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 33 }, "output": { "delayMs": 10000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 50 }, "output": { "delayMs": 10000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 63 }, "output": { "delayMs": 10000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 64 }, "output": { "delayMs": 10000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 99 }, "output": { "delayMs": 10000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 100 }, "output": { "delayMs": 10000 }, "state": {} }
+      ]
+    },
+    {
+      "name": "backoff-base-1-max-600000",
+      "initial": { "baseMs": 1, "maxDelayMs": 600000 },
+      "steps": [
+        { "event": { "type": "retryDelay", "attempt": 1 }, "output": { "delayMs": 1 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 2 }, "output": { "delayMs": 2 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 3 }, "output": { "delayMs": 4 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 4 }, "output": { "delayMs": 8 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 5 }, "output": { "delayMs": 16 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 6 }, "output": { "delayMs": 32 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 7 }, "output": { "delayMs": 64 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 8 }, "output": { "delayMs": 128 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 10 }, "output": { "delayMs": 512 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 16 }, "output": { "delayMs": 32768 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 20 }, "output": { "delayMs": 524288 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 21 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 30 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 31 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 32 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 33 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 50 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 63 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 64 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 99 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 100 }, "output": { "delayMs": 600000 }, "state": {} }
+      ]
+    },
+    {
+      "name": "backoff-base-250-max-250",
+      "initial": { "baseMs": 250, "maxDelayMs": 250 },
+      "steps": [
+        { "event": { "type": "retryDelay", "attempt": 1 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 2 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 3 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 4 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 5 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 6 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 7 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 8 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 10 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 16 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 20 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 21 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 30 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 31 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 32 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 33 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 50 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 63 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 64 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 99 }, "output": { "delayMs": 250 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 100 }, "output": { "delayMs": 250 }, "state": {} }
+      ]
+    },
+    {
+      "name": "backoff-base-1000-max-30000",
+      "initial": { "baseMs": 1000, "maxDelayMs": 30000 },
+      "steps": [
+        { "event": { "type": "retryDelay", "attempt": 1 }, "output": { "delayMs": 1000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 2 }, "output": { "delayMs": 2000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 3 }, "output": { "delayMs": 4000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 4 }, "output": { "delayMs": 8000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 5 }, "output": { "delayMs": 16000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 6 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 7 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 8 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 10 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 16 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 20 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 21 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 30 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 31 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 32 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 33 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 50 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 63 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 64 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 99 }, "output": { "delayMs": 30000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 100 }, "output": { "delayMs": 30000 }, "state": {} }
+      ]
+    },
+    {
+      "name": "backoff-base-600000-max-600000",
+      "initial": { "baseMs": 600000, "maxDelayMs": 600000 },
+      "steps": [
+        { "event": { "type": "retryDelay", "attempt": 1 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 2 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 3 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 4 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 5 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 6 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 7 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 8 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 10 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 16 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 20 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 21 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 30 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 31 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 32 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 33 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 50 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 63 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 64 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 99 }, "output": { "delayMs": 600000 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 100 }, "output": { "delayMs": 600000 }, "state": {} }
+      ]
+    },
+    {
+      "name": "backoff-base-3-max-7",
+      "initial": { "baseMs": 3, "maxDelayMs": 7 },
+      "steps": [
+        { "event": { "type": "retryDelay", "attempt": 1 }, "output": { "delayMs": 3 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 2 }, "output": { "delayMs": 6 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 3 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 4 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 5 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 6 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 7 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 8 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 10 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 16 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 20 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 21 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 30 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 31 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 32 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 33 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 50 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 63 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 64 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 99 }, "output": { "delayMs": 7 }, "state": {} },
+        { "event": { "type": "retryDelay", "attempt": 100 }, "output": { "delayMs": 7 }, "state": {} }
+      ]
+    },
+    {
+      "name": "ordinary-429-then-success",
+      "initial": { "class": "ordinary", "maxAttempts": 4, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": {} },
+        { "event": { "type": "step", "attempt": 3, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 400, "nextAttempt": 4 }, "state": {} },
+        { "event": { "type": "step", "attempt": 4, "status": 200, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 4 }, "state": {} }
+      ]
+    },
+    {
+      "name": "ordinary-504-then-exhausted",
+      "initial": { "class": "ordinary", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": {} },
+        { "event": { "type": "step", "attempt": 3, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "giveUp", "reason": "exhausted", "delayMs": 0, "nextAttempt": 3 }, "state": {} }
+      ]
+    },
+    {
+      "name": "ordinary-400-terminal",
+      "initial": { "class": "ordinary", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 400, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "giveUp", "reason": "terminal", "delayMs": 0, "nextAttempt": 1 }, "state": {} }
+      ]
+    },
+    {
+      "name": "job-504-outcome-unknown-unfenced-fail",
+      "initial": { "class": "jobCommand", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "command": "fail", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "giveUp", "reason": "outcomeUnknown", "delayMs": 0, "nextAttempt": 1 }, "state": {} }
+      ]
+    },
+    {
+      "name": "job-504-complete-retries",
+      "initial": { "class": "jobCommand", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": true, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": {} },
+        { "event": { "type": "step", "attempt": 3, "status": 200, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": true, "withinCutoff": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 3 }, "state": {} }
+      ]
+    },
+    {
+      "name": "job-429-then-exhausted",
+      "initial": { "class": "jobCommand", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": {} },
+        { "event": { "type": "step", "attempt": 3, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "giveUp", "reason": "exhausted", "delayMs": 0, "nextAttempt": 3 }, "state": {} }
+      ]
+    },
+    {
+      "name": "job-404-first-attempt-not-found",
+      "initial": { "class": "jobCommand", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 404, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "giveUp", "reason": "notFound", "delayMs": 0, "nextAttempt": 1 }, "state": {} }
+      ]
+    },
+    {
+      "name": "job-429-then-404-done-on-retry",
+      "initial": { "class": "jobCommand", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 404, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 2 }, "state": {} }
+      ]
+    },
+    {
+      "name": "job-429-then-409-fenced-superseded",
+      "initial": { "class": "jobCommand", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 429, "requestSent": true, "command": "complete", "fenced": true, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 409, "requestSent": true, "command": "complete", "fenced": true, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 2 }, "state": {} }
+      ]
+    }
+  ]
+}
+

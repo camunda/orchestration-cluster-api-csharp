@@ -127,7 +127,7 @@ internal static class ReadmeExamples
         var state = client.GetBackpressureState();
         // state.Severity: "healthy", "soft", or "severe"
         // state.Consecutive: consecutive backpressure signals observed
-        // state.PermitsMax: current concurrency cap (null when LEGACY / not engaged)
+        // state.PermitsMax: current concurrency cap (null while unlimited, or when LEGACY)
         // </BackpressureState>
     }
 
