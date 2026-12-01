@@ -365,7 +365,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     // release that takes the worker from full to not full (the kernel's wake bit) ends the sleep.
     private readonly object _slotLock = new();
     private WorkerSlotState _slots;
-    private AimdState _activationLimit;
+    private ActivationLimiter _activationLimit;
     private TaskCompletionSource _wake = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     internal JobWorker(
@@ -420,7 +420,9 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         _jobTimeoutMs = config.JobTimeoutMs.Value;
         _maxConcurrentJobs = config.MaxConcurrentJobs.Value;
         _slots = WorkerSlotState.Make(_maxConcurrentJobs);
-        _activationLimit = AimdState.Make(1, _maxConcurrentJobs, 16);
+        _activationLimit = ActivationLimiter.Make(
+            _slots.Capacity,
+            client.Config.Backpressure.ObserveOnly || !client.Config.Backpressure.Enabled);
         _name = config.WorkerName ?? $"worker-{config.JobType}-{Interlocked.Increment(ref _counter)}";
         _logger = loggerFactory.CreateLogger($"Camunda.Orchestration.Sdk.JobWorker.{_name}");
 
@@ -451,9 +453,9 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         {
             // Wake the poller when the release frees the worker's capacity (the kernel's wake
             // bit), or when it reopens activation under a reduced AIMD limit.
-            var wasBlocked = !Kernel.AdmitsRpc(_activationLimit, RpcKind.Activate, _slots.InFlight);
+            var wasBlocked = !_activationLimit.Admits(_slots.InFlight);
             wake = _slots.ReleaseSlots(1);
-            wake |= wasBlocked && Kernel.AdmitsRpc(_activationLimit, RpcKind.Activate, _slots.InFlight);
+            wake |= wasBlocked && _activationLimit.Admits(_slots.InFlight);
         }
         if (wake)
             Interlocked.Exchange(ref _wake, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
@@ -605,8 +607,8 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                 {
                     // Only activation is gated by the AIMD limit; the batch is the free slots,
                     // capped by the limit's headroom over the jobs already in flight.
-                    batch = Kernel.AdmitsRpc(_activationLimit, RpcKind.Activate, _slots.InFlight)
-                        ? _slots.RequestedBatchSize(_activationLimit.CurrentLimit - _slots.InFlight)
+                    batch = _activationLimit.Admits(_slots.InFlight)
+                        ? _slots.RequestedBatchSize(_activationLimit.EffectiveLimit - _slots.InFlight)
                         : 0;
                 }
                 if (batch <= 0)

@@ -47,13 +47,21 @@ public class JobWorkerKernelTests
         }
     }
 
-    private static CamundaClient Client(HttpMessageHandler handler) => new(new CamundaOptions
+    private static HttpResponseMessage ServiceUnavailable() => new(HttpStatusCode.ServiceUnavailable)
+    {
+        Content = new StringContent(
+            """{"type":"about:blank","title":"RESOURCE_EXHAUSTED","status":503,"detail":"x"}""",
+            Encoding.UTF8, "application/problem+json"),
+    };
+
+    private static CamundaClient Client(HttpMessageHandler handler, string profile = "BALANCED") => new(new CamundaOptions
     {
         Config = new Dictionary<string, string>
         {
             ["CAMUNDA_REST_ADDRESS"] = "https://mock.local",
             ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
             ["CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS"] = "1",
+            ["CAMUNDA_SDK_BACKPRESSURE_PROFILE"] = profile,
         },
         HttpMessageHandler = handler,
     });
@@ -74,7 +82,7 @@ public class JobWorkerKernelTests
     public async Task Batch_after_backpressure_is_capped_by_headroom_over_jobs_in_flight()
     {
         // Capacity 8: the first poll gets a partial batch of 2 (both stay running), the second
-        // is rejected (limit 8 -> 4). With 2 in flight the next poll may ask for at most 2.
+        // is rejected (limit 8 -> 7). With 2 in flight the next poll may ask for at most 5.
         var handler = new ActivationHandler(call => call switch
         {
             1 => Json($$"""{"jobs":[{{Job(1)}},{{Job(2)}}]}"""),
@@ -102,6 +110,62 @@ public class JobWorkerKernelTests
         Assert.Equal(6, requested[1]);
         // Only the immediate post-backpressure batch is pinned: later empty polls may let the
         // limit recover, so subsequent requests can legitimately ask for more.
-        Assert.InRange(requested[2], 1, 2);
+        Assert.InRange(requested[2], 1, 5);
+    }
+
+    [Fact]
+    public async Task Legacy_profile_does_not_gate_activation_on_the_limit()
+    {
+        // Under LEGACY the activation limit is observe-only: after backpressure the worker still
+        // requests every free slot (capacity - in flight), as the D SDK does.
+        var handler = new ActivationHandler(call => call switch
+        {
+            1 => Json($$"""{"jobs":[{{Job(1)}},{{Job(2)}}]}"""),
+            <= 6 => TooManyRequests(),
+            _ => Json("""{"jobs":[]}"""),
+        });
+        using var client = Client(handler, "LEGACY");
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 8, PollIntervalMs = 10, AutoStart = false },
+            async (_, _) =>
+            {
+                await release.Task;
+                return null;
+            });
+        worker.Start();
+
+        await WaitUntilAsync(() => handler.Requested.Count >= 8);
+        release.SetResult();
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        var requested = handler.Requested.ToArray();
+        Assert.Equal(8, requested[0]);
+        // Every poll while 2 jobs are held asks for all 6 free slots, despite 5 rejections.
+        Assert.All(requested[1..8], r => Assert.Equal(6, r));
+    }
+
+    [Fact]
+    public async Task Routine_backpressure_keeps_activation_batches_within_10_percent_of_capacity()
+    {
+        // A gateway that rejects 1 in 10 activations with 503 (C8's routine flow signal). No jobs
+        // are held, so without an activation limit every poll asks for full capacity; the
+        // limit must not collapse and cost more than 10% of that.
+        const int capacity = 32;
+        var handler = new ActivationHandler(call => call % 10 == 0 ? ServiceUnavailable() : Json("""{"jobs":[]}"""));
+        using var client = Client(handler);
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = capacity, PollIntervalMs = 1, AutoStart = false },
+            (_, _) => Task.FromResult<object?>(null));
+        worker.Start();
+
+        await WaitUntilAsync(() => handler.Requested.Count >= 200);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        var requested = handler.Requested.ToArray()[..200];
+        Assert.True(requested.Average() >= 0.9 * capacity,
+            $"average batch {requested.Average():F1} fell below 90% of capacity {capacity}");
     }
 }
