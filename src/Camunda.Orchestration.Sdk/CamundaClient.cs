@@ -369,12 +369,30 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         if (IsJobCommandPath(method, path))
             JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
                 _timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
-        // The activation a timeout update was issued for is fixed before it is sent (#606).
-        var updated = method == HttpMethod.Patch && body is JobUpdateRequest { Changeset.Timeout: not null } update
-            ? JobCommandLedger.ForUpdate(JobCommandAttempt.KeyFromPath(path), update.JobLeaseToken?.Value, LiveActivations)
+        // The activation a timeout update was issued for is fixed before it is sent; the
+        // transport anchors and revalidates it after authentication (#606).
+        var updated = method == HttpMethod.Patch && body is JobUpdateRequest { Changeset.Timeout: { } timeout } update
+            ? JobCommandLedger.ForUpdate(JobCommandAttempt.KeyFromPath(path), update.JobLeaseToken?.Value, LiveActivations) is { } target
+                ? target.BeginUpdate(timeout, fenced: update.JobLeaseToken is not null)
+                : null
             : null;
-        var requestStartMs = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
-        var response = await _httpClient.SendAsync(request, ct);
+        var applied = false;
+        HttpResponseMessage response;
+        var previousUpdate = JobCommandLedger.TimeoutUpdate.Ambient;
+        JobCommandLedger.TimeoutUpdate.Ambient = updated;
+        try
+        {
+            response = await _httpClient.SendAsync(request, ct);
+            applied = response.IsSuccessStatusCode;
+        }
+        finally
+        {
+            JobCommandLedger.TimeoutUpdate.Ambient = previousUpdate;
+            // A successful update moves the deadline; a failed one may have been applied
+            // (unknown outcome), so it may only shorten it.
+            if (updated is not null)
+                updated.Ledger.CompleteUpdate(updated, applied);
+        }
 
         if (!response.IsSuccessStatusCode)
         {
@@ -385,10 +403,6 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 _logger.Log(level, "HTTP {Method} {Path} failed with {Status}", method, path, (int)response.StatusCode);
             throw BuildHttpException(response.StatusCode, errorBody, path);
         }
-
-        // A successful timeout update moves the activation's deadline (#606).
-        if (updated is not null && body is JobUpdateRequest { Changeset.Timeout: { } timeout })
-            updated.ExtendDeadline(requestStartMs, timeout);
 
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("HTTP {Method} {Path} -> {Status}", method, path, (int)response.StatusCode);

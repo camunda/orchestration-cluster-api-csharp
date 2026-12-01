@@ -23,6 +23,16 @@ public class JobLeaseFencingTests
     private const long StaleDeadline = Start + 10_000;
     private const long FreshDeadline = Start + 600_000;
 
+    /// <summary>Advances the clock while the request is on the wire (response latency).</summary>
+    private sealed class AdvanceClock(FakeTimeProvider clock, long ms, HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            clock.Advance(TimeSpan.FromMilliseconds(ms));
+            return base.SendAsync(request, ct);
+        }
+    }
+
     private sealed class StubHandler(Func<HttpRequestMessage, string, HttpResponseMessage> respond) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -285,16 +295,107 @@ public class JobLeaseFencingTests
         Assert.Equal(Start + 60_000, a.DeadlineMs);
     }
 
+    [Theory]
+    [InlineData(false, false)] // long update answered first, short one late
+    [InlineData(true, false)]  // short update answered first, long one late
+    [InlineData(false, true)]  // equal send timestamps
+    [InlineData(true, true)]
+    public void Overlapping_timeout_updates_keep_the_shortest_candidate(bool shortFirst, bool sameStart)
+    {
+        // The server may apply overlapping updates in any order: only the shortest is safe.
+        var a = JobCommandLedger.Register("1", StaleDeadline, null);
+        var longer = a.BeginUpdate(60_000);
+        var shorter = a.BeginUpdate(5_000);
+        longer.StartMs = Start + 1_000;
+        shorter.StartMs = sameStart ? Start + 1_000 : Start + 2_000;
+        var (first, second) = shortFirst ? (shorter, longer) : (longer, shorter);
+        a.CompleteUpdate(first, applied: true);
+        Assert.True(a.DeadlineMs <= shorter.StartMs + 5_000 || a.DeadlineMs <= StaleDeadline);
+        a.CompleteUpdate(second, applied: true);
+        Assert.Equal(shorter.StartMs + 5_000, a.DeadlineMs);
+        using var _ = JobCommandLedger.Enter(a);
+        Assert.Throws<JobLeaseLostException>(() => JobCommandLedger.RecordSent("1", Attempt("1", false), Start + 30_000));
+    }
+
     [Fact]
-    public void Late_timeout_response_does_not_rewind_a_newer_lease()
+    public void Sequential_timeout_updates_apply_in_order()
     {
         var a = JobCommandLedger.Register("1", StaleDeadline, null);
-        a.ExtendDeadline(Start + 2_000, 60_000); // newer update, answered first
-        a.ExtendDeadline(Start + 1_000, 5_000);  // older update, answered late
+        a.ExtendDeadline(Start, 60_000);
+        a.ExtendDeadline(Start + 1_000, 5_000);
+        Assert.Equal(Start + 6_000, a.DeadlineMs);
+        a.ExtendDeadline(Start + 2_000, 60_000);
         Assert.Equal(Start + 62_000, a.DeadlineMs);
-        using var _ = JobCommandLedger.Enter(a);
-        JobCommandLedger.RecordSent("1", Attempt("1", false), Start + 30_000);
-        Assert.False(a.Lost);
+    }
+
+    [Fact]
+    public void Failed_timeout_update_may_only_shorten_the_deadline()
+    {
+        var a = JobCommandLedger.Register("1", Start + 10_000, null);
+        var longer = a.BeginUpdate(60_000);
+        longer.StartMs = Start;
+        a.CompleteUpdate(longer, applied: false);
+        Assert.Equal(Start + 10_000, a.DeadlineMs);
+        var shorter = a.BeginUpdate(1_000);
+        shorter.StartMs = Start;
+        a.CompleteUpdate(shorter, applied: false); // unknown outcome: may have been applied
+        Assert.Equal(Start + 1_000, a.DeadlineMs);
+    }
+
+    [Theory]
+    [InlineData("expired", false)]
+    [InlineData("expired", true)]
+    [InlineData("superseded", false)]
+    [InlineData("superseded", true)]
+    public void Timeout_update_whose_lease_lapsed_during_auth_is_detached(string cause, bool fenced)
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var a = JobCommandLedger.Register("1", StaleDeadline, registry, Start);
+        var update = a.BeginUpdate(600_000, fenced); // issued before expiry, waiting for a token
+        var now = Start;
+        if (cause == "expired")
+            now = StaleDeadline;
+        else
+            JobCommandLedger.Register("1", FreshDeadline, registry, Start);
+        JobCommandLedger.TimeoutUpdate.Ambient = update;
+        try
+        {
+            if (fenced)
+                JobCommandLedger.EnsureHeldAtTransport(now); // the server's lease token fences it
+            else
+                Assert.Throws<JobLeaseLostException>(() => JobCommandLedger.EnsureHeldAtTransport(now));
+        }
+        finally
+        {
+            JobCommandLedger.TimeoutUpdate.Ambient = null;
+        }
+        a.CompleteUpdate(update, applied: true);
+        Assert.True(a.Lost);
+        Assert.Equal(StaleDeadline, a.DeadlineMs);
+    }
+
+    [Fact]
+    public async Task Timeout_update_deadline_is_anchored_at_transport_not_response()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(Start));
+        var http = new StubHandler((_, _) => new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var client = CamundaClient.Create(new CamundaOptions
+        {
+            Config = new Dictionary<string, string>
+            {
+                ["CAMUNDA_REST_ADDRESS"] = "http://localhost:8080/v2",
+                ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
+            },
+            HttpMessageHandler = new AdvanceClock(clock, 3_000, http),
+            TimeProvider = clock,
+        });
+        var ledger = JobCommandLedger.Register("1", Start + 600_000, client.LiveActivations, Start, "lease-a");
+        await client.UpdateJobAsync(JobKey.AssumeExists("1"), new JobUpdateRequest
+        {
+            Changeset = new JobChangeset { Timeout = 60_000 },
+            JobLeaseToken = JobLeaseToken.AssumeExists("lease-a"),
+        });
+        Assert.Equal(Start + 60_000, ledger.DeadlineMs); // not latency-extended
     }
 
     [Fact]

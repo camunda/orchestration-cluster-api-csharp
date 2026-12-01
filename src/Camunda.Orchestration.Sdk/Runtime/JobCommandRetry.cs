@@ -138,7 +138,9 @@ internal sealed class JobCommandLedger
     private object? _owner;
     private bool _superseded;
     private long? _deadlineMs;
-    private long _lastUpdateStartMs = long.MinValue;
+    private readonly List<TimeoutUpdate> _inFlight = [];
+    private bool _ambiguous;
+    private long? _groupMinMs;
 
     public required string JobKey { get; init; }
 
@@ -268,29 +270,137 @@ internal sealed class JobCommandLedger
     }
 
     /// <summary>
-    /// A successful job update set a new timeout: the activation's deadline moves to
-    /// <paramref name="requestStartMs"/> + <paramref name="timeoutMs"/>. The deadline is anchored
-    /// to when the update was sent, not when its response arrived, so response latency never
-    /// lengthens the local lease. An update sent after the lease was lost (superseded, or at or
-    /// past its deadline) does not restore it. Updates are ordered by when they were sent: a late
-    /// response to an update sent before the last applied one is ignored, so it never rewinds a
-    /// newer deadline.
+    /// A successful job update set a new timeout, sent (after authentication) at
+    /// <paramref name="requestStartMs"/>. Equivalent to <see cref="BeginUpdate"/>,
+    /// <see cref="TimeoutUpdate.MarkSent"/> and <see cref="CompleteUpdate"/> with no overlap.
     /// </summary>
     public void ExtendDeadline(long requestStartMs, long timeoutMs)
     {
+        var update = BeginUpdate(timeoutMs);
+        update.StartMs = requestStartMs;
+        CompleteUpdate(update, applied: true);
+    }
+
+    /// <summary>
+    /// Registers a timeout update for this activation before it is sent. Updates that are in
+    /// flight at the same time are <em>ambiguous</em>: request start order does not establish the
+    /// order in which the server applies them, so the local deadline only takes the shortest of
+    /// their candidate deadlines (#606).
+    /// </summary>
+    public TimeoutUpdate BeginUpdate(long timeoutMs, bool fenced = false)
+    {
+        var update = new TimeoutUpdate(this, timeoutMs) { Fenced = fenced };
         lock (_lock)
         {
-            if (_lease == LeaseState.Lost || _superseded
-                || (_deadlineMs is { } deadline && requestStartMs >= deadline))
+            if (_inFlight.Count > 0)
+            {
+                _ambiguous = true;
+                foreach (var other in _inFlight)
+                    other.Ambiguous = true;
+                update.Ambiguous = true;
+            }
+            _inFlight.Add(update);
+        }
+        return update;
+    }
+
+    /// <summary>
+    /// A timeout update finished. Its candidate deadline is anchored to when it was handed to the
+    /// network (<see cref="TimeoutUpdate.StartMs"/>), so neither authentication delay nor response
+    /// latency lengthens the local lease. An update sent after the lease was lost (superseded, or
+    /// at or past its deadline) does not restore it. A non-overlapping applied update sets the
+    /// deadline; an ambiguous one (overlapping another update), or one whose outcome is unknown
+    /// (<paramref name="applied"/> <c>false</c>), may only shorten it, and once the last of an
+    /// overlapping group finishes the deadline is the shortest candidate of the group.
+    /// </summary>
+    public void CompleteUpdate(TimeoutUpdate update, bool applied)
+    {
+        lock (_lock)
+        {
+            if (!_inFlight.Remove(update))
+                return;
+            // Never handed to the network (failed before the transport): it changed nothing.
+            if (update.StartMs is not { } start)
+            {
+            }
+            else if (_lease == LeaseState.Lost || _superseded || update.Detached
+                || (_deadlineMs is { } deadline && start >= deadline))
+            {
+                if (!update.Detached)
+                    Kernel.ExpireLease(ref _lease);
+            }
+            else
+            {
+                var candidate = start + update.TimeoutMs;
+                if (update.Ambiguous || !applied)
+                {
+                    _groupMinMs = _groupMinMs is { } m ? Math.Min(m, candidate) : candidate;
+                    if (_deadlineMs is null || candidate < _deadlineMs)
+                        _deadlineMs = candidate;
+                }
+                else
+                {
+                    _deadlineMs = candidate;
+                }
+            }
+            if (_inFlight.Count == 0)
+            {
+                if (_ambiguous && _groupMinMs is { } groupMin && _lease != LeaseState.Lost)
+                    _deadlineMs = groupMin;
+                _ambiguous = false;
+                _groupMinMs = null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Called by the transport, after authentication, just before a timeout update is handed to
+    /// the network. If the activation's lease was lost while the update waited, it is detached
+    /// (it never moves the deadline) and, when it carries no lease token, refused: it could
+    /// otherwise change the timeout of another worker's re-activation.
+    /// </summary>
+    private void MarkUpdateSent(TimeoutUpdate update, long nowMs, bool fenced)
+    {
+        lock (_lock)
+        {
+            if (_superseded || _lease == LeaseState.Lost || (_deadlineMs is { } deadline && nowMs >= deadline))
             {
                 Kernel.ExpireLease(ref _lease);
+                update.Detached = true;
+                if (!fenced)
+                {
+                    _inFlight.Remove(update);
+                    throw new JobLeaseLostException(JobKey);
+                }
                 return;
             }
-            if (requestStartMs < _lastUpdateStartMs)
-                return;
-            _lastUpdateStartMs = requestStartMs;
-            _deadlineMs = requestStartMs + timeoutMs;
+            update.StartMs = nowMs;
         }
+    }
+
+    /// <summary>One timeout update of an activation, from before it is sent until its response.</summary>
+    internal sealed class TimeoutUpdate(JobCommandLedger ledger, long timeoutMs)
+    {
+        private static readonly AsyncLocal<TimeoutUpdate?> CurrentUpdate = new();
+
+        public JobCommandLedger Ledger { get; } = ledger;
+        public long TimeoutMs { get; } = timeoutMs;
+        public long? StartMs { get; set; }
+        public bool Ambiguous { get; set; }
+        public bool Detached { get; set; }
+
+        /// <summary>Whether the update carries a lease token (the server then fences it).</summary>
+        public bool Fenced { get; init; }
+
+        /// <summary>The timeout update being sent in this async context, if any.</summary>
+        public static TimeoutUpdate? Ambient
+        {
+            get => CurrentUpdate.Value;
+            set => CurrentUpdate.Value = value;
+        }
+
+        /// <summary>See <see cref="MarkUpdateSent"/>.</summary>
+        public void MarkSent(long nowMs) => Ledger.MarkUpdateSent(this, nowMs, Fenced);
     }
 
     /// <summary>
@@ -325,6 +435,7 @@ internal sealed class JobCommandLedger
     /// <exception cref="JobLeaseLostException">The ambient unfenced command's lease was lost.</exception>
     public static void EnsureHeldAtTransport(long nowMs)
     {
+        TimeoutUpdate.Ambient?.MarkSent(nowMs);
         if (JobCommandAttempt.Ambient is not { Fenced: false, JobKey: { } jobKey }
             || AmbientFor(jobKey) is not { } ledger)
             return;
