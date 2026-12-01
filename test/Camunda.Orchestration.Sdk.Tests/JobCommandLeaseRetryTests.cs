@@ -310,6 +310,65 @@ public class JobCommandLeaseRetryTests
         Assert.True(JobCommandFailure.Targets(ex, client.InstanceId, "222"));
     }
 
+    [Theory]
+    [MemberData(nameof(UnfencedNotAppliedRetries))]
+    public async Task Handler_command_by_key_is_bound_by_the_worker_cutoff(string command, int first, UnfencedJobCommandRetry mode)
+    {
+        // A handler sending failJob/throwError by job key has no JobCommandScope; the worker's
+        // retry settings must still reach the retry, so it is dropped once the cutoff passed.
+        var clock = new ShiftableClock();
+        var deadline = clock.GetUtcNow().AddMinutes(10).ToUnixTimeMilliseconds();
+        Exception? error = null;
+        var handler = new StubHandler(p =>
+        {
+            if (p.EndsWith($"/{command}", StringComparison.Ordinal))
+                clock.Shift(TimeSpan.FromMinutes(6));
+            return p.EndsWith($"/{command}", StringComparison.Ordinal) ? Status(first) : Status(204);
+        }, deadline);
+        using var client = new CamundaClient(new CamundaOptions
+        {
+            Config = Config(),
+            HttpMessageHandler = handler,
+            TimeProvider = clock,
+        });
+        var done = 0;
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig
+            {
+                JobType = "t",
+                JobTimeoutMs = 600_000,
+                MaxConcurrentJobs = 1,
+                AutoStart = false,
+                JobCommandRetry = new JobCommandRetryOptions { UnfencedFailAndError = mode, LeaseMarginMs = 5 * 60 * 1000 },
+            },
+            async (job, ct) =>
+            {
+                try
+                {
+                    await (command == "failure"
+                        ? client.FailJobAsync(job.JobKey, new JobFailRequest { Retries = 1 }, ct: ct)
+                        : client.ThrowJobErrorAsync(job.JobKey, new JobErrorRequest { ErrorCode = "E" }, ct: ct));
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                }
+                finally
+                {
+                    Interlocked.Increment(ref done);
+                }
+                return null;
+            });
+        worker.Start();
+
+        await WaitUntilAsync(() => Volatile.Read(ref done) >= 1 && worker.ActiveJobs == 0);
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(1, handler.Count($"/v2/jobs/222/{command}"));
+        Assert.Equal(first, Assert.IsType<HttpSdkException>(error).Status);
+    }
+
     [Fact]
     public async Task Auth_handler_checks_the_send_cutoff_after_authentication()
     {

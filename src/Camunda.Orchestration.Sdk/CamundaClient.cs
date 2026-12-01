@@ -173,7 +173,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             // The cutoff is recomputed at every send-time check (not cached here), so a deadline
             // shortened while this retry waits (e.g. for authentication) still binds it.
             attempt.SendCutoffProvider = attempts > 1
-                ? () => JobCommandRetryPolicy.SendCutoff(operationId, attempt.Fenced, scope,
+                ? () => JobCommandRetryPolicy.SendCutoff(operationId, attempt.Fenced,
+                    JobCommandRetryPolicy.EffectiveScope(scope, attempt.JobKey, LiveActivations),
                     JobCommandRetryPolicy.CurrentDeadline(attempt.JobKey, LiveActivations))
                 : null;
             try
@@ -191,7 +192,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             JobCommandRetryPolicy.KernelCommand(operationId),
             fenced: () => attempt.Fenced,
             withinCutoff: delayMs => JobCommandRetryPolicy.WithinCutoff(
-                scope, _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), delayMs,
+                JobCommandRetryPolicy.EffectiveScope(scope, attempt.JobKey, LiveActivations), _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), delayMs,
                 JobCommandRetryPolicy.CurrentDeadline(attempt.JobKey, LiveActivations)),
             onDoneOnRetry: ex =>
             {

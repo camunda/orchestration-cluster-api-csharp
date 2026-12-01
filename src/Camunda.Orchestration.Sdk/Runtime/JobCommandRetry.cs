@@ -170,6 +170,13 @@ internal sealed class JobCommandLedger
     /// </summary>
     public long? LeaseEpoch { get; init; }
 
+    /// <summary>
+    /// The activating worker's effective job-command retry settings, or <c>null</c> if unknown.
+    /// A handler that sends a job command by key (without a <see cref="JobCommandScope"/>) gets
+    /// its retry rule and send cutoff from these.
+    /// </summary>
+    public JobCommandRetrySettings? RetrySettings { get; init; }
+
     /// <summary>The activation's deadline (epoch ms), or <c>null</c> if unknown (never expires by time).</summary>
     public long? DeadlineMs
     {
@@ -310,10 +317,12 @@ internal sealed class JobCommandLedger
     /// live activation is always superseded, since epochs depend on each worker's timeout. Equal or unknown epochs fall back to registration order.</para>
     /// </summary>
     public static JobCommandLedger Register(string jobKey, long? deadlineMs,
-        ConcurrentDictionary<string, JobCommandLedger>? registry, long nowMs = long.MinValue, string? leaseToken = null)
+        ConcurrentDictionary<string, JobCommandLedger>? registry, long nowMs = long.MinValue, string? leaseToken = null,
+        JobCommandRetrySettings? retrySettings = null)
     {
         var created = new JobCommandLedger
         {
+            RetrySettings = retrySettings,
             JobKey = jobKey,
             DeadlineMs = deadlineMs,
             LeaseToken = leaseToken,
@@ -909,6 +918,12 @@ internal static class JobCommandRetryPolicy
     /// The job's current deadline: the client's live activation ledger for the job, which a
     /// successful timeout extension (or shortening) updates, else the scope's activation deadline.
     /// </summary>
+    public static JobCommandScope? EffectiveScope(JobCommandScope? scope, string? jobKey,
+        ConcurrentDictionary<string, JobCommandLedger>? registry) =>
+        scope ?? (JobCommandLedger.AmbientFor(jobKey, registry) is { RetrySettings: { } settings, DeadlineMs: { } deadline }
+            ? new JobCommandScope { DeadlineMs = deadline, Settings = settings }
+            : null);
+
     public static long? CurrentDeadline(string? jobKey, ConcurrentDictionary<string, JobCommandLedger>? registry) =>
         JobCommandLedger.AmbientFor(jobKey, registry)?.DeadlineMs;
 }
