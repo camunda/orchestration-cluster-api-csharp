@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "machine": "rpcGate",
+  "cases": [
+    {
+      "name": "activate-gated-settles-never",
+      "initial": { "minLimit": 1, "maxLimit": 4, "recoveryWindow": 2 },
+      "steps": [
+        { "event": { "type": "observe" }, "output": {}, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "activate", "outstanding": 0 }, "output": { "usesBackpressureGate": true, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "complete", "outstanding": 0 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "fail", "outstanding": 0 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "throw", "outstanding": 0 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "activate", "outstanding": 3 }, "output": { "usesBackpressureGate": true, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "complete", "outstanding": 3 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "fail", "outstanding": 3 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "throw", "outstanding": 3 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "activate", "outstanding": 4 }, "output": { "usesBackpressureGate": true, "admitted": false }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "complete", "outstanding": 4 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "fail", "outstanding": 4 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "throw", "outstanding": 4 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "activate", "outstanding": 10000 }, "output": { "usesBackpressureGate": true, "admitted": false }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "complete", "outstanding": 10000 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "fail", "outstanding": 10000 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } },
+        { "event": { "type": "admits", "rpc": "throw", "outstanding": 10000 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 4, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 2 } }
+      ]
+    },
+    {
+      "name": "saturated-at-min-limit-settles-still-admitted",
+      "initial": { "minLimit": 1, "maxLimit": 8, "recoveryWindow": 4 },
+      "steps": [
+        { "event": { "type": "observe" }, "output": {}, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 8, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "backpressure", "status": 429 }, "output": {}, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 4, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "backpressure", "status": 503 }, "output": {}, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 2, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "backpressure", "status": 429 }, "output": {}, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 1, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "backpressure", "status": 503 }, "output": {}, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 1, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "activate", "outstanding": 0 }, "output": { "usesBackpressureGate": true, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 1, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "complete", "outstanding": 0 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 1, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "fail", "outstanding": 0 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 1, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "throw", "outstanding": 0 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 1, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "activate", "outstanding": 1 }, "output": { "usesBackpressureGate": true, "admitted": false }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 1, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "complete", "outstanding": 1 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 1, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "fail", "outstanding": 1 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 1, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "throw", "outstanding": 1 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 1, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "healthy" }, "output": {}, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 1, "healthyStreak": 1, "recoveryWindow": 4 } },
+        { "event": { "type": "healthy" }, "output": {}, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 1, "healthyStreak": 2, "recoveryWindow": 4 } },
+        { "event": { "type": "healthy" }, "output": {}, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 1, "healthyStreak": 3, "recoveryWindow": 4 } },
+        { "event": { "type": "healthy" }, "output": {}, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 2, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "activate", "outstanding": 1 }, "output": { "usesBackpressureGate": true, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 2, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "complete", "outstanding": 1 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 2, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "fail", "outstanding": 1 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 2, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "throw", "outstanding": 1 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 2, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "activate", "outstanding": 2 }, "output": { "usesBackpressureGate": true, "admitted": false }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 2, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "complete", "outstanding": 2 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 2, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "fail", "outstanding": 2 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 2, "healthyStreak": 0, "recoveryWindow": 4 } },
+        { "event": { "type": "admits", "rpc": "throw", "outstanding": 2 }, "output": { "usesBackpressureGate": false, "admitted": true }, "state": { "minLimit": 1, "maxLimit": 8, "currentLimit": 2, "healthyStreak": 0, "recoveryWindow": 4 } }
+      ]
+    }
+  ]
+}
+
