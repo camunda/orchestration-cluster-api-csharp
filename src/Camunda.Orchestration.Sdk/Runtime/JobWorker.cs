@@ -689,7 +689,8 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                         // Register the activation in activation order, before its handler is
                         // scheduled, so a delayed handler task of an older activation cannot
                         // supersede this one (#606).
-                        job.Ledger = JobCommandLedger.Register(job.JobKey.Value, job.Deadline, _client.LiveActivations);
+                        job.Ledger = JobCommandLedger.Register(job.JobKey.Value, job.Deadline, _client.LiveActivations,
+                            _timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
 
                         // Fire-and-forget: concurrency is bounded by the reserved slot
                         _ = Task.Run(() => ExecuteJobAsync(job, ct), CancellationToken.None);
@@ -749,7 +750,8 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         // Tracks whether any complete/fail/throwError for this job was sent (by the worker or the
         // handler). Once one was, its outcome is succeeded or unknown: no follow-up command,
         // including after a cancellation (#584).
-        var ledger = job.Ledger ??= JobCommandLedger.Register(job.JobKey.Value, job.Deadline, _client.LiveActivations);
+        var ledger = job.Ledger ??= JobCommandLedger.Register(job.JobKey.Value, job.Deadline, _client.LiveActivations,
+            _timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
         using var ledgerScope = JobCommandLedger.Enter(ledger, _client.LiveActivations);
         try
         {

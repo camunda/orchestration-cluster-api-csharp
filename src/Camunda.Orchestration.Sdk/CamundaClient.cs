@@ -369,6 +369,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         if (IsJobCommandPath(method, path))
             JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
                 _timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
+        var requestStartMs = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
         var response = await _httpClient.SendAsync(request, ct);
 
         if (!response.IsSuccessStatusCode)
@@ -384,7 +385,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         // A successful timeout update moves the activation's deadline (#606).
         if (method == HttpMethod.Patch && body is JobUpdateRequest { Changeset.Timeout: { } timeout }
             && JobCommandLedger.AmbientFor(JobCommandAttempt.KeyFromPath(path)) is { } updated)
-            updated.ExtendDeadline(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), timeout);
+            updated.ExtendDeadline(requestStartMs, timeout);
 
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("HTTP {Method} {Path} -> {Status}", method, path, (int)response.StatusCode);

@@ -257,6 +257,54 @@ public class JobLeaseFencingTests
         Assert.False(a.Lost);
     }
 
+    [Fact]
+    public void Expired_activation_arriving_late_does_not_supersede_a_fresh_one()
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var fresh = JobCommandLedger.Register("1", FreshDeadline, registry, Start);
+        var late = JobCommandLedger.Register("1", StaleDeadline, registry, StaleDeadline);
+        Assert.True(late.Lost);
+        Assert.False(fresh.Lost);
+        Assert.Same(fresh, registry["1"]);
+    }
+
+    [Fact]
+    public void Timeout_update_started_after_expiry_does_not_restore_settlement()
+    {
+        var a = JobCommandLedger.Register("1", StaleDeadline, null);
+        a.ExtendDeadline(StaleDeadline, 60_000); // update dispatched at the deadline
+        using var _ = JobCommandLedger.Enter(a);
+        Assert.Throws<JobLeaseLostException>(() => JobCommandLedger.RecordSent("1", Attempt("1", false), StaleDeadline + 1));
+    }
+
+    [Fact]
+    public void Timeout_update_deadline_is_anchored_to_request_start()
+    {
+        var a = JobCommandLedger.Register("1", StaleDeadline, null);
+        a.ExtendDeadline(Start, 60_000); // request started at Start; response may arrive later
+        Assert.Equal(Start + 60_000, a.DeadlineMs);
+    }
+
+    [Fact]
+    public void Unfenced_command_is_refused_at_transport_when_lease_lapsed_during_auth()
+    {
+        var a = JobCommandLedger.Register("1", StaleDeadline, null);
+        var attempt = Attempt("1", false);
+        using var _ = JobCommandLedger.Enter(a);
+        JobCommandAttempt.Ambient = attempt;
+        try
+        {
+            JobCommandLedger.RecordSent("1", attempt, Start); // admitted before expiry
+            Assert.Throws<JobLeaseLostException>(() => JobCommandLedger.EnsureHeldAtTransport(StaleDeadline));
+            attempt.Fenced = true; // the server's lease token fences it
+            JobCommandLedger.EnsureHeldAtTransport(StaleDeadline);
+        }
+        finally
+        {
+            JobCommandAttempt.Ambient = null;
+        }
+    }
+
     private sealed class LogCapture : Microsoft.Extensions.Logging.ILoggerFactory
     {
         private readonly ConcurrentQueue<(Microsoft.Extensions.Logging.LogLevel Level, Exception? Exception, string Message)> _entries = new();

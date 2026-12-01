@@ -207,11 +207,19 @@ internal sealed class JobCommandLedger
     /// registry, so a stale activation can never claim its lease after its replacement is visible.
     /// The worker calls this in activation order, before scheduling the handler, so a delayed
     /// handler task of an older activation cannot supersede a newer one.
+    /// <para>An activation whose deadline is already at or before <paramref name="nowMs"/> (a
+    /// delayed activation response) is registered lost and is neither published nor allowed to
+    /// supersede the live activation: it can no longer hold the job.</para>
     /// </summary>
     public static JobCommandLedger Register(string jobKey, long? deadlineMs,
-        ConcurrentDictionary<string, JobCommandLedger>? registry)
+        ConcurrentDictionary<string, JobCommandLedger>? registry, long nowMs = long.MinValue)
     {
         var created = new JobCommandLedger { JobKey = jobKey, DeadlineMs = deadlineMs };
+        if (deadlineMs is { } deadline && nowMs >= deadline)
+        {
+            created.Expire();
+            return created;
+        }
         if (registry is null)
             return created;
         lock (registry)
@@ -257,14 +265,44 @@ internal sealed class JobCommandLedger
 
     /// <summary>
     /// A successful job update set a new timeout: the activation's deadline moves to
-    /// <paramref name="nowMs"/> + <paramref name="timeoutMs"/>, unless the lease is already lost.
+    /// <paramref name="requestStartMs"/> + <paramref name="timeoutMs"/>. The deadline is anchored
+    /// to when the update was sent, not when its response arrived, so response latency never
+    /// lengthens the local lease. An update sent after the lease was lost (superseded, or at or
+    /// past its deadline) does not restore it.
     /// </summary>
-    public void ExtendDeadline(long nowMs, long timeoutMs)
+    public void ExtendDeadline(long requestStartMs, long timeoutMs)
     {
         lock (_lock)
         {
-            if (_lease != LeaseState.Lost && !_superseded)
-                _deadlineMs = nowMs + timeoutMs;
+            if (_lease == LeaseState.Lost || _superseded
+                || (_deadlineMs is { } deadline && requestStartMs >= deadline))
+            {
+                Kernel.ExpireLease(ref _lease);
+                return;
+            }
+            _deadlineMs = requestStartMs + timeoutMs;
+        }
+    }
+
+    /// <summary>
+    /// Called by the transport pipeline just before a request is handed to the network, after
+    /// any authentication delay (e.g. an OAuth token fetch). An unfenced job command whose lease
+    /// was lost while it waited is refused here, so it cannot reach another worker's
+    /// re-activation. A fenced command is left to the server's lease token check.
+    /// </summary>
+    /// <exception cref="JobLeaseLostException">The ambient unfenced command's lease was lost.</exception>
+    public static void EnsureHeldAtTransport(long nowMs)
+    {
+        if (JobCommandAttempt.Ambient is not { Fenced: false, JobKey: { } jobKey }
+            || AmbientFor(jobKey) is not { } ledger)
+            return;
+        lock (ledger._lock)
+        {
+            if (ledger._superseded || (ledger._deadlineMs is { } deadline && nowMs >= deadline))
+            {
+                Kernel.ExpireLease(ref ledger._lease);
+                throw new JobLeaseLostException(jobKey);
+            }
         }
     }
 
