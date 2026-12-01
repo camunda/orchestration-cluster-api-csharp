@@ -66,6 +66,18 @@ public class JobLeaseCrossClientTimeoutTests
         Assert.True(current.CommandSent);
     }
 
+    [Theory]
+    [InlineData("lease-1")]
+    [InlineData(null)]
+    public void Out_of_context_update_with_deferred_token_targets_deferred_activation(string? liveToken)
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        var live = JobCommandLedger.Register("1", Start + 600_000, registry, Start, liveToken);
+        var reactivation = JobCommandLedger.Register("1", Start + 300_000, registry, Start, "lease-2");
+        Assert.Same(reactivation, JobCommandLedger.ForUpdate("1", "lease-2", registry));
+        Assert.Same(live, JobCommandLedger.ForUpdate("1", liveToken, registry));
+    }
+
     [Fact]
     public void Leased_reactivation_after_tokenless_activation_is_deferred()
     {
@@ -102,11 +114,13 @@ public class JobLeaseCrossClientTimeoutTests
         Assert.True(reactivation.CommandSent);
     }
 
-    [Fact]
-    public void Deferred_activation_is_settled_by_out_of_context_command_with_its_token()
+    [Theory]
+    [InlineData("lease-1")]
+    [InlineData(null)]
+    public void Deferred_activation_is_settled_by_out_of_context_command_with_its_token(string? liveToken)
     {
         var registry = JobCommandLedger.NewRegistry();
-        var original = JobCommandLedger.Register("1", Start + 600_000, registry, Start, "lease-1");
+        var original = JobCommandLedger.Register("1", Start + 600_000, registry, Start, liveToken);
         var reactivation = JobCommandLedger.Register("1", Start + 300_000, registry, Start, "lease-2");
         // Another async consumer, outside the ambient context.
         JobCommandLedger.RecordSent("1", Attempt("1", true), Start + 1, "lease-2", registry);

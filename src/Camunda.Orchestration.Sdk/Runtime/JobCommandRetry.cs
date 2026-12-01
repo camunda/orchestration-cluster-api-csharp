@@ -700,12 +700,11 @@ internal sealed class JobCommandLedger
     {
         if (jobKey is null || registry is null)
             return null;
-        if (registry.TryGetValue(jobKey, out var live)
-            && (leaseToken is null || live.LeaseToken is null
-                || string.Equals(live.LeaseToken, leaseToken, StringComparison.Ordinal)))
-            return live;
+        // A token naming a deferred activation targets it exactly, even when the live
+        // activation has no token: a tokenless live ledger must not absorb its commands.
         if (leaseToken is not null && registry.TryGetValue(DeferredKey(jobKey, leaseToken), out var deferred))
             return deferred;
+        registry.TryGetValue(jobKey, out var live);
         return live;
     }
 
