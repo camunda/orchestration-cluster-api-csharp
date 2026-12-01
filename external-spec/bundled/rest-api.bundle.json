@@ -44562,7 +44562,7 @@
           },
           "variables": {
             "additionalProperties": true,
-            "description": "All the variables visible in the root scope.",
+            "description": "The result variables of the process instance. Only filled when the request sets\n`awaitCompletion` to `true`; otherwise this is an empty object. Use `fetchVariables`\nto limit which variables are returned.\n",
             "type": "object"
           },
           "processDefinitionKey": {
