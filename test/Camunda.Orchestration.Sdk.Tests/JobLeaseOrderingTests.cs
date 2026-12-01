@@ -95,8 +95,20 @@ public class JobLeaseOrderingTests
         Assert.False(a.CommandSent);
     }
 
+    [Fact]
+    public void Out_of_context_tokenless_command_does_not_settle_a_token_bearing_activation()
+    {
+        // The server rejects a tokenless command against a leased activation.
+        var registry = JobCommandLedger.NewRegistry();
+        var a = JobCommandLedger.Register("1", Start + 600_000, registry, Start, "lease-a");
+        JobCommandLedger.RecordSent("1", Attempt("1", false), Start, null, registry);
+        Assert.False(a.CommandSent);
+        using (JobCommandLedger.Enter(a))
+            JobCommandLedger.RecordSent("1", Attempt("1", true), Start, "lease-a", registry);
+        Assert.True(a.CommandSent);
+    }
+
     [Theory]
-    [InlineData(false, "lease-a")]
     [InlineData(false, null)]
     [InlineData(true, "lease-a")]
     [InlineData(true, null)]

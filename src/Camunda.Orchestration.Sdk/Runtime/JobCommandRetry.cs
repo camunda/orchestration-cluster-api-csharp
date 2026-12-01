@@ -609,8 +609,8 @@ internal sealed class JobCommandLedger
     /// <summary>
     /// A complete, fail or throwError sent outside the activation's ambient context (e.g. from
     /// another task). A token-bearing command targets the registered activation holding that lease
-    /// token; a tokenless one is not fenced by the server, so it settles whatever activation of
-    /// the job is current and targets the client's live activation of the job. That activation
+    /// token; a tokenless one targets only a tokenless live activation (the server rejects it
+    /// for an activation that carries a lease token). The targeted activation
     /// then no longer holds the job: the server may make the job activatable again (a failure
     /// with retries left), so it must not keep local ownership and outrank a re-activation (#609).
     /// </summary>
@@ -619,7 +619,10 @@ internal sealed class JobCommandLedger
     {
         if (jobKey is null || registry is null || !registry.TryGetValue(jobKey, out var ledger))
             return;
-        if (leaseToken is not null && !string.Equals(ledger.LeaseToken, leaseToken, StringComparison.Ordinal))
+        // The server fences a leased activation by its token: a command whose token differs
+        // (including a tokenless command against a token-bearing activation) is rejected and
+        // must not settle it. Tokenless activations match only tokenless commands.
+        if (!string.Equals(ledger.LeaseToken, leaseToken, StringComparison.Ordinal))
             return;
         lock (ledger._lock)
         {
