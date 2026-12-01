@@ -149,6 +149,14 @@ internal sealed class JobCommandLedger
     /// <summary>The activation's lease token, or <c>null</c> if it was activated without a lease.</summary>
     public string? LeaseToken { get; init; }
 
+    /// <summary>
+    /// The activation's lease epoch: the deadline the server issued at activation (epoch ms), or
+    /// <c>null</c> if unknown. The server re-activates a job only after the previous lease ended,
+    /// so a newer activation of a job always carries a later activation deadline. Activations
+    /// are ordered by this, never by when their responses arrived (#609).
+    /// </summary>
+    public long? LeaseEpoch { get; init; }
+
     /// <summary>The activation's deadline (epoch ms), or <c>null</c> if unknown (never expires by time).</summary>
     public long? DeadlineMs
     {
@@ -218,11 +226,21 @@ internal sealed class JobCommandLedger
     /// <para>An activation whose deadline is already at or before <paramref name="nowMs"/> (a
     /// delayed activation response) is registered lost and is neither published nor allowed to
     /// supersede the live activation: it can no longer hold the job.</para>
+    /// <para>Activations are ordered by <see cref="LeaseEpoch"/> (#609): an activation whose
+    /// epoch is older than the live one's (a delayed response processed after a newer
+    /// activation, e.g. by another worker of the same client) is registered lost and does not
+    /// supersede it. Equal or unknown epochs fall back to registration order.</para>
     /// </summary>
     public static JobCommandLedger Register(string jobKey, long? deadlineMs,
         ConcurrentDictionary<string, JobCommandLedger>? registry, long nowMs = long.MinValue, string? leaseToken = null)
     {
-        var created = new JobCommandLedger { JobKey = jobKey, DeadlineMs = deadlineMs, LeaseToken = leaseToken };
+        var created = new JobCommandLedger
+        {
+            JobKey = jobKey,
+            DeadlineMs = deadlineMs,
+            LeaseToken = leaseToken,
+            LeaseEpoch = deadlineMs,
+        };
         if (deadlineMs is { } deadline && nowMs >= deadline)
         {
             created.Expire();
@@ -233,7 +251,14 @@ internal sealed class JobCommandLedger
         lock (registry)
         {
             if (registry.TryGetValue(jobKey, out var old))
+            {
+                if (old.LeaseEpoch is { } liveEpoch && created.LeaseEpoch is { } epoch && epoch < liveEpoch)
+                {
+                    created.Supersede();
+                    return created;
+                }
                 old.Supersede();
+            }
             registry[jobKey] = created;
         }
         return created;
@@ -320,7 +345,9 @@ internal sealed class JobCommandLedger
     /// at or past its deadline) does not restore it. A non-overlapping applied update sets the
     /// deadline; an ambiguous one (overlapping another update), or one whose outcome is unknown
     /// (<paramref name="applied"/> <c>false</c>), may only shorten it, and once the last of an
-    /// overlapping group finishes the deadline is the shortest candidate of the group.
+    /// overlapping group finishes the deadline is the shortest candidate of the group. Once the
+    /// lease is settled, no update extends the deadline any more: its order relative to the
+    /// settlement on the server is unknown (#609).
     /// </summary>
     public void CompleteUpdate(TimeoutUpdate update, bool applied)
     {
@@ -343,7 +370,9 @@ internal sealed class JobCommandLedger
                 var candidate = start + update.TimeoutMs;
                 if (applied)
                     _groupAnyApplied = true;
-                if (update.Ambiguous || !applied)
+                // A response that arrives after the lease was settled may only shorten the
+                // deadline: the server may have applied the settlement first (#609).
+                if (update.Ambiguous || !applied || _lease == LeaseState.Settled)
                 {
                     _groupMinMs = _groupMinMs is { } m ? Math.Min(m, candidate) : candidate;
                     if (_deadlineMs is null || candidate < _deadlineMs)
@@ -358,6 +387,9 @@ internal sealed class JobCommandLedger
             {
                 if (_ambiguous && _groupMinMs is { } groupMin && _lease != LeaseState.Lost)
                 {
+                    groupMin = _lease == LeaseState.Settled && _deadlineMs is { } current
+                        ? Math.Min(groupMin, current)
+                        : groupMin;
                     // With no update of the group known to be applied, the server may have
                     // applied none of them: the pre-group deadline still bounds the lease.
                     _deadlineMs = !_groupAnyApplied && _groupBaseMs is { } groupBase
@@ -385,6 +417,18 @@ internal sealed class JobCommandLedger
             if (_superseded || _lease == LeaseState.Lost || (_deadlineMs is { } deadline && nowMs >= deadline))
             {
                 Kernel.ExpireLease(ref _lease);
+                update.Detached = true;
+                if (!fenced)
+                {
+                    _inFlight.Remove(update);
+                    throw new JobLeaseLostException(JobKey);
+                }
+                return;
+            }
+            if (_lease == LeaseState.Settled)
+            {
+                // Sent after the settlement: the activation is over. An unfenced update could
+                // change the timeout of a re-activation by another worker (#609).
                 update.Detached = true;
                 if (!fenced)
                 {
