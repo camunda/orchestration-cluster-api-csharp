@@ -7,37 +7,47 @@ namespace Camunda.Orchestration.Sdk.Tests;
 /// </summary>
 public class BackpressureTests
 {
-    [Fact]
-    public void InitialStateIsHealthy()
-    {
-        var bp = new BackpressureManager(new BackpressureConfig(), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, TimeProvider.System);
-        var state = bp.GetState();
+    private static BackpressureManager Manager(BackpressureConfig config, TimeProvider? clock = null) =>
+        new(config, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, clock ?? TimeProvider.System);
 
-        Assert.Equal("healthy", state.Severity);
-        Assert.Equal(0, state.Consecutive);
-        Assert.Equal(16, state.PermitsMax); // BALANCED default
+    /// <summary>A manager capped at one permit: the gate starts unlimited, and the first signal caps it at InitialMax.</summary>
+    private static BackpressureManager CappedAtOne()
+    {
+        var bp = Manager(new BackpressureConfig { InitialMax = 1 });
+        bp.RecordBackpressure();
+        Assert.Equal(1, bp.GetState().PermitsMax);
+        return bp;
     }
 
     [Fact]
-    public void RecordBackpressureIncrementsConsecutive()
+    public void InitialStateIsHealthyAndUnlimited()
     {
-        var bp = new BackpressureManager(new BackpressureConfig(), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, TimeProvider.System);
+        var state = Manager(new BackpressureConfig()).GetState();
+
+        Assert.Equal("healthy", state.Severity);
+        Assert.Equal(0, state.Consecutive);
+        Assert.Null(state.PermitsMax); // unlimited until the first backpressure signal
+    }
+
+    [Fact]
+    public void FirstSignalCapsAtInitialMaxThenScalesDown()
+    {
+        var bp = Manager(new BackpressureConfig()); // InitialMax 16, SoftFactor 0.7
 
         bp.RecordBackpressure();
+        Assert.Equal(12, bp.GetState().PermitsMax); // ceil(16 * 0.7)
         Assert.Equal(1, bp.GetState().Consecutive);
         Assert.Equal("soft", bp.GetState().Severity);
 
         bp.RecordBackpressure();
         Assert.Equal(2, bp.GetState().Consecutive);
+        Assert.Equal(9, bp.GetState().PermitsMax); // ceil(12 * 0.7)
     }
 
     [Fact]
     public void SevereThresholdTriggersWhenExceeded()
     {
-        var bp = new BackpressureManager(
-            new BackpressureConfig { SevereThreshold = 2 },
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
-            TimeProvider.System);
+        var bp = Manager(new BackpressureConfig { SevereThreshold = 2 });
 
         bp.RecordBackpressure();
         bp.RecordBackpressure();
@@ -47,27 +57,60 @@ public class BackpressureTests
     [Fact]
     public void LegacyProfileIsObserveOnly()
     {
-        var bp = new BackpressureManager(
-            new BackpressureConfig { ObserveOnly = true, Enabled = false },
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
-            TimeProvider.System);
+        var bp = Manager(new BackpressureConfig { ObserveOnly = true, Enabled = false });
 
         bp.RecordBackpressure();
         Assert.Null(bp.GetState().PermitsMax);
+        Assert.Equal(1, bp.GetState().Consecutive); // still observed
     }
 
     [Fact]
-    public async Task AcquireAndReleaseWorkWithSemaphore()
+    public async Task ObserveOnlyNeverQueues()
     {
-        var bp = new BackpressureManager(
-            new BackpressureConfig { InitialMax = 2 },
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
-            TimeProvider.System);
+        var bp = Manager(new BackpressureConfig { ObserveOnly = true, InitialMax = 1 });
+        bp.RecordBackpressure();
+        bp.RecordBackpressure();
+        bp.RecordBackpressure();
 
-        await bp.AcquireAsync();
-        await bp.AcquireAsync();
-        bp.Release();
-        bp.Release();
+        // Far more than InitialMax at once: none of them waits.
+        var tokens = new List<Contract.PermitToken>();
+        for (var i = 0; i < 20; i++)
+            tokens.Add(await bp.AcquireAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+        foreach (var t in tokens)
+            bp.Release(t);
+        Assert.Equal(0, bp.Outstanding);
+    }
+
+    [Fact]
+    public async Task AcquireAndReleaseBalance()
+    {
+        var bp = Manager(new BackpressureConfig { InitialMax = 2 });
+
+        var a = await bp.AcquireAsync();
+        var b = await bp.AcquireAsync();
+        Assert.Equal(2, bp.Outstanding);
+        bp.Release(a);
+        bp.Release(b);
+        Assert.Equal(0, bp.Outstanding);
+    }
+
+    [Fact]
+    public async Task PermitsTakenWhileUnlimited_CountAgainstTheNewCap()
+    {
+        // A permit acquired before the gate was capped still occupies capacity after it:
+        // the generation on its token routes its release to the carried count.
+        var bp = Manager(new BackpressureConfig { InitialMax = 1 });
+        var early = await bp.AcquireAsync();
+
+        bp.RecordBackpressure(); // cap 1, held by the early permit
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => bp.AcquireAsync(cts.Token));
+
+        var waiting = bp.AcquireAsync();
+        bp.Release(early);
+        var late = await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+        bp.Release(late);
+        Assert.Equal(0, bp.Outstanding);
     }
 
     // ---- Zero / negative capacity must be rejected (#479 review) ----
@@ -168,65 +211,77 @@ public class BackpressureTests
     public void RecordHealthy_RecoversOnlyOncePerRecoveryInterval()
     {
         var clock = new FakeTimeProvider();
-        var bp = new BackpressureManager(
-            new BackpressureConfig
-            {
-                InitialMax = 4,
-                RecoveryStep = 1,
-                DecayQuietMs = 1000,
-                RecoveryIntervalMs = 1000,
-            },
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
-            clock);
+        var bp = Manager(new BackpressureConfig
+        {
+            InitialMax = 4,
+            RecoveryStep = 1,
+            DecayQuietMs = 1000,
+            RecoveryIntervalMs = 1000,
+        }, clock);
 
-        bp.RecordBackpressure(); // cap: int(4 * 0.7) = 2
-        Assert.Equal(2, bp.GetState().PermitsMax);
+        bp.RecordBackpressure(); // capped at 4, then ceil(4 * 0.7) = 3
+        Assert.Equal(3, bp.GetState().PermitsMax);
 
         clock.Advance(TimeSpan.FromMilliseconds(1500));
-        bp.RecordHealthy(); // decay + recover -> 3
-        Assert.Equal(3, bp.GetState().PermitsMax);
+        bp.RecordHealthy(); // quiet: soft -> healthy, then grows by 3/2 -> 5
+        Assert.Equal(5, bp.GetState().PermitsMax);
 
         // A second healthy completion within the same recovery interval must not
-        // recover again — recovery is rate-limited by the clock, not by call count.
+        // recover again: recovery is rate-limited by the clock, not by call count.
         bp.RecordHealthy();
-        Assert.Equal(3, bp.GetState().PermitsMax);
+        Assert.Equal(5, bp.GetState().PermitsMax);
     }
 
-    // ---- Recovery must wait for a quiet period (#479 review) ----
-    // Recovery restores capacity only "if the system stays quiet" (README). A success
-    // recorded immediately after a backpressure signal must not raise the cap while
-    // the broker is still shedding load — that would re-admit queued requests into an
-    // overloaded broker. Recovery requires both the recovery interval AND a quiet
-    // period since the last signal.
+    // ---- Recovery is additive, and only up to InitialMax, until the system is quiet ----
+    // A success recorded soon after a backpressure signal may only step the cap back up
+    // towards InitialMax; growing past it (multiplicatively) needs a quiet period since
+    // the last signal, so queued requests are not flooded into a broker still shedding load.
 
     [Fact]
-    public void RecordHealthy_DoesNotRecover_ImmediatelyAfterBackpressure()
+    public void RecordHealthy_GrowsPastInitialMax_OnlyAfterQuietPeriod()
     {
         var clock = new FakeTimeProvider();
-        var bp = new BackpressureManager(
-            new BackpressureConfig
-            {
-                InitialMax = 4,
-                RecoveryStep = 1,
-                DecayQuietMs = 2000,
-                RecoveryIntervalMs = 1000,
-            },
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
-            clock);
+        var bp = Manager(new BackpressureConfig
+        {
+            InitialMax = 4,
+            RecoveryStep = 1,
+            DecayQuietMs = 2000,
+            RecoveryIntervalMs = 1000,
+        }, clock);
 
-        bp.RecordBackpressure(); // cap: int(4 * 0.7) = 2
-        Assert.Equal(2, bp.GetState().PermitsMax);
-
-        // A success one recovery interval later but still within the quiet window must
-        // NOT recover: the broker signalled pressure only a moment ago.
-        clock.Advance(TimeSpan.FromMilliseconds(1000));
-        bp.RecordHealthy();
-        Assert.Equal(2, bp.GetState().PermitsMax);
-
-        // Once the quiet period has also elapsed, recovery resumes.
-        clock.Advance(TimeSpan.FromMilliseconds(1500)); // now 2500ms past the signal
-        bp.RecordHealthy();
+        bp.RecordBackpressure(); // 3
         Assert.Equal(3, bp.GetState().PermitsMax);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1000));
+        bp.RecordHealthy(); // still soft: +1, capped at InitialMax
+        Assert.Equal(4, bp.GetState().PermitsMax);
+        Assert.Equal("soft", bp.GetState().Severity);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1000));
+        bp.RecordHealthy(); // 2000 ms is not past the quiet period: stays at InitialMax
+        Assert.Equal(4, bp.GetState().PermitsMax);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1000)); // 3000 ms past the signal
+        bp.RecordHealthy(); // healthy: 4 * 3/2
+        Assert.Equal("healthy", bp.GetState().Severity);
+        Assert.Equal(6, bp.GetState().PermitsMax);
+    }
+
+    [Fact]
+    public void Gate_ReturnsToUnlimited_AfterSustainedHealth()
+    {
+        var clock = new FakeTimeProvider();
+        var bp = Manager(new BackpressureConfig { DecayQuietMs = 1000, RecoveryIntervalMs = 1000 }, clock);
+
+        bp.RecordBackpressure();
+        Assert.NotNull(bp.GetState().PermitsMax);
+
+        for (var i = 0; i < 40; i++)
+        {
+            clock.Advance(TimeSpan.FromMilliseconds(1000));
+            bp.RecordHealthy();
+        }
+        Assert.Null(bp.GetState().PermitsMax);
     }
 
     // ---- A pre-cancelled token must not be granted a permit (#479 review) ----
@@ -250,18 +305,15 @@ public class BackpressureTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => bp.AcquireAsync(cts.Token));
 
         // No permit may have been consumed by the cancelled acquisition.
-        Assert.Equal(4, bp.GetState().PermitsMax);
+        Assert.Equal(0, bp.Outstanding);
     }
 
     [Fact]
     public async Task AcquireAsync_Throws_WhenTokenAlreadyCancelled_WhileQueued()
     {
-        var bp = new BackpressureManager(
-            new BackpressureConfig { InitialMax = 1 },
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
-            TimeProvider.System);
+        var bp = CappedAtOne();
 
-        await bp.AcquireAsync(); // hold the only permit so the next acquire must queue
+        _ = await bp.AcquireAsync(); // hold the only permit so the next acquire must queue
 
         using var cts = new CancellationTokenSource();
         cts.Cancel();
@@ -278,12 +330,9 @@ public class BackpressureTests
     [Fact]
     public async Task AcquireAsync_CancelledWaiters_DoNotAccumulateOrBlockLaterWaiters()
     {
-        var bp = new BackpressureManager(
-            new BackpressureConfig { InitialMax = 1 },
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
-            TimeProvider.System);
+        var bp = CappedAtOne();
 
-        await bp.AcquireAsync(); // hold the only permit so every later acquire must queue
+        var held = await bp.AcquireAsync(); // hold the only permit so every later acquire must queue
 
         // Cancel many queued acquisitions while the permit stays held. Under the old
         // queue these stacked up as dead waiters; now each is removed as it cancels.
@@ -299,24 +348,21 @@ public class BackpressureTests
         // cancelled acquisitions must not have consumed capacity or left dead weight
         // ahead of it.
         var pending = bp.AcquireAsync();
-        bp.Release();
-        await pending.WaitAsync(TimeSpan.FromSeconds(5));
+        bp.Release(held);
+        var granted = await pending.WaitAsync(TimeSpan.FromSeconds(5));
 
         // Releasing the pending waiter returns the gate to full capacity: a fresh
         // acquire is granted immediately (fast path), proving no permit leaked.
-        bp.Release();
+        bp.Release(granted);
         await bp.AcquireAsync().WaitAsync(TimeSpan.FromSeconds(5));
     }
 
     [Fact]
     public async Task AcquireAsync_DisposeDuringContention_FaultsOnlyLiveWaiters()
     {
-        var bp = new BackpressureManager(
-            new BackpressureConfig { InitialMax = 1 },
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
-            TimeProvider.System);
+        var bp = CappedAtOne();
 
-        await bp.AcquireAsync(); // hold the only permit
+        _ = await bp.AcquireAsync(); // hold the only permit
 
         // A cancelled waiter is removed from the queue, so Dispose must not try to fault
         // it — only the still-pending waiter is faulted.
@@ -350,12 +396,9 @@ public class BackpressureTests
         // signal — the assertion is the deterministic guard.
         for (var iter = 0; iter < 2000; iter++)
         {
-            var bp = new BackpressureManager(
-                new BackpressureConfig { InitialMax = 1 },
-                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
-                TimeProvider.System);
+            var bp = CappedAtOne();
 
-            await bp.AcquireAsync(); // hold the only permit so the next acquire must queue
+            _ = await bp.AcquireAsync(); // hold the only permit so the next acquire must queue
 
             using var cts = new CancellationTokenSource();
             var queued = bp.AcquireAsync(cts.Token);

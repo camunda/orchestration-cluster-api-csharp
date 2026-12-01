@@ -1,3 +1,5 @@
+using Camunda.Orchestration.Sdk.Contract;
+
 namespace Camunda.Orchestration.Sdk;
 
 /// <summary>
@@ -113,20 +115,28 @@ internal sealed class JobCommandScope
 }
 
 /// <summary>
-/// Per-job record, owned by the worker while it executes one job, of whether any job command
-/// (complete, fail, throwError) for that job may already have reached the engine. Once one has,
-/// its outcome is succeeded or unknown, so the worker must never follow up with failJob or
-/// throwError, also not on cancellation (#584).
+/// The job's lease, owned by the worker while it executes one job: the contract kernel's
+/// <see cref="LeaseState"/>, held at activation. The first job command (complete, fail,
+/// throwError) handed to the transport settles it; a settled lease is never settled again, so
+/// the worker never follows up with failJob or throwError, also not on cancellation (#584).
 /// </summary>
 internal sealed class JobCommandLedger
 {
     private static readonly AsyncLocal<JobCommandLedger?> Current = new();
-    private int _sent;
+    private readonly object _lock = new();
+    private LeaseState _lease = LeaseState.Held;
 
     public required string JobKey { get; init; }
 
-    /// <summary>Whether a command for <see cref="JobKey"/> was handed to the transport.</summary>
-    public bool CommandSent => Volatile.Read(ref _sent) != 0;
+    /// <summary>Whether the lease may no longer be settled: a command for <see cref="JobKey"/> was handed to the transport.</summary>
+    public bool CommandSent
+    {
+        get
+        {
+            lock (_lock)
+                return !Kernel.MaySettle(_lease);
+        }
+    }
 
     /// <summary>Sets a fresh ambient ledger for <paramref name="jobKey"/> until the handle is disposed.</summary>
     public static IDisposable Enter(string jobKey, out JobCommandLedger ledger)
@@ -137,11 +147,14 @@ internal sealed class JobCommandLedger
         return new Restore(previous);
     }
 
-    /// <summary>Called just before a job command is sent; marks the ambient ledger if it is for that job.</summary>
+    /// <summary>Called just before a job command is sent; settles the ambient lease if it is for that job.</summary>
     public static void RecordSent(string? jobKey)
     {
         if (Current.Value is { } ledger && jobKey is not null && ledger.JobKey == jobKey)
-            Interlocked.Exchange(ref ledger._sent, 1);
+        {
+            lock (ledger._lock)
+                Kernel.Settle(ref ledger._lease);
+        }
     }
 
     private sealed class Restore(JobCommandLedger? previous) : IDisposable
@@ -183,8 +196,8 @@ internal sealed class JobCommandAttempt
 }
 
 /// <summary>
-/// The job-command retry rule (#584): retry depends on whether the command is fenced by a job
-/// lease token.
+/// Inputs to the job-command retry rule (#584), which <see cref="Kernel.Step"/> decides: retry
+/// depends on whether the command is fenced by a job lease token.
 /// <list type="bullet">
 /// <item>Not applied (429, 503, connection failure before send): always retried.</item>
 /// <item>Unknown outcome: <c>completeJob</c> and any fenced command are retried; an unfenced
@@ -200,43 +213,27 @@ internal static class JobCommandRetryPolicy
         _ => operationId,
     };
 
-    public static RetryDecision Classify(
-        Exception ex, string operationId, bool fenced, JobCommandScope? scope)
+    /// <summary>The kernel's command for a job-command operation id.</summary>
+    public static RetryCommand KernelCommand(string operationId) => operationId switch
     {
-        if (HttpRetryExecutor.IsNotApplied(ex))
-            return HttpRetryExecutor.ClassifyJobCommand(ex);
-
-        if (!HttpRetryExecutor.IsOutcomeUnknown(ex))
-            return HttpRetryExecutor.ClassifyJobCommand(ex);
-
-        if (operationId == "completeJob" || fenced)
-            return new RetryDecision(true, fenced ? "unknown-outcome (fenced)" : "unknown-outcome (complete)");
-
-        if (scope is { Settings.Unfenced: UnfencedJobCommandRetry.WithinLease })
-            return new RetryDecision(true, "unknown-outcome (within lease)");
-
-        return HttpRetryExecutor.ClassifyJobCommand(ex);
-    }
+        "completeJob" => RetryCommand.Complete,
+        "failJob" => RetryCommand.Fail,
+        "throwJobError" => RetryCommand.ThrowError,
+        _ => throw new ArgumentOutOfRangeException(nameof(operationId), operationId, "not a job command"),
+    };
 
     /// <summary>
-    /// For an unfenced fail/throwError retried after an unknown outcome, whether the next attempt
-    /// (after <paramref name="delay"/>) still starts before <c>deadline - margin</c>.
-    /// Every other retry is allowed. <paramref name="earlierUnknown"/> is whether any earlier
-    /// attempt of this command had an unknown outcome: a later not-applied response (503/429)
-    /// only proves that attempt was not applied, so the cutoff still binds.
+    /// The kernel's <c>withinCutoff</c>: whether a retry starting <paramref name="delayMs"/> from
+    /// <paramref name="nowMs"/> lands before <c>deadline - margin</c>. Only true under
+    /// <see cref="UnfencedJobCommandRetry.WithinLease"/> with a known deadline; the default
+    /// <see cref="UnfencedJobCommandRetry.Off"/> never retries an unfenced unknown outcome.
     /// </summary>
-    public static bool AllowRetryAfter(
-        Exception ex, string operationId, bool fenced, JobCommandScope? scope, long nowMs, TimeSpan delay,
-        bool earlierUnknown = false)
+    public static bool WithinCutoff(JobCommandScope? scope, long nowMs, long delayMs)
     {
-        if (operationId == "completeJob" || fenced)
-            return true;
-        if (HttpRetryExecutor.IsNotApplied(ex) && !earlierUnknown)
-            return true;
-        if (scope is null)
+        if (scope is not { Settings.Unfenced: UnfencedJobCommandRetry.WithinLease })
             return false;
         var cutoff = scope.DeadlineMs - scope.Settings.LeaseMarginMs;
-        return nowMs + (long)delay.TotalMilliseconds < cutoff;
+        return nowMs + delayMs < cutoff;
     }
 }
 

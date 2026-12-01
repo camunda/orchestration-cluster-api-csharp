@@ -42,12 +42,13 @@ public class HttpSdkExceptionRetryTests
         });
     }
 
-    // ---- 1. Classification: HttpSdkException must be retried for 429/503/500 ----
+    // ---- 1. Classification: HttpSdkException must be retried for the contract's transient statuses ----
 
     [Theory]
     [InlineData(429)]
+    [InlineData(502)]
     [InlineData(503)]
-    [InlineData(500)]
+    [InlineData(504)]
     public void DefaultClassify_RetriesHttpSdkException_ForRetryableStatuses(int status)
     {
         var ex = new HttpSdkException("boom", status, "op");
@@ -56,6 +57,22 @@ public class HttpSdkExceptionRetryTests
 
         Assert.True(decision.Retryable, $"HTTP {status} surfaced as HttpSdkException should be retryable");
         Assert.Contains(status.ToString(System.Globalization.CultureInfo.InvariantCulture), decision.Reason);
+    }
+
+    [Theory]
+    [InlineData(400)]
+    [InlineData(404)]
+    [InlineData(500)]
+    public void DefaultClassify_DoesNotRetry_OtherStatuses(int status)
+    {
+        Assert.False(HttpRetryExecutor.DefaultClassify(new HttpSdkException("boom", status, "op")).Retryable);
+    }
+
+    [Fact]
+    public void DefaultClassify_Retries500ResourceExhausted_AsLoadShedding()
+    {
+        var ex = new HttpSdkException("boom", 500, "op") { IsBackpressure = true };
+        Assert.True(HttpRetryExecutor.DefaultClassify(ex).Retryable);
     }
 
     [Theory]
@@ -326,7 +343,7 @@ public class HttpSdkExceptionRetryTests
         Assert.False(ex.IsBackpressure);
         var state = client.GetBackpressureState();
         Assert.Equal(0, state.Consecutive);
-        Assert.Equal(16, state.PermitsMax);
+        Assert.Null(state.PermitsMax); // still unlimited
     }
 
     [Fact]
@@ -359,16 +376,16 @@ public class HttpSdkExceptionRetryTests
     [Fact]
     public async Task PermitGate_ResizesDown_WhenBackpressureRecorded()
     {
-        // InitialMax 4, soft factor 70%: one signal drops the cap to 2 (int(4*0.7)).
-        // With a fixed-capacity semaphore (the bug), 3 concurrent acquisitions still
-        // succeed; a gate that tracks the adaptive cap must block the third.
+        // The gate starts unlimited. The first signal caps it at InitialMax (4) and scales
+        // it down by the soft factor (50%) to 2. Permits taken before the cap still count,
+        // so a third acquisition must block.
         var bp = new BackpressureManager(
-            new BackpressureConfig { InitialMax = 4 },
+            new BackpressureConfig { InitialMax = 4, SoftFactor = 0.5 },
             NullLogger.Instance,
             TimeProvider.System);
 
-        await bp.AcquireAsync();
-        await bp.AcquireAsync();
+        var a = await bp.AcquireAsync();
+        var b = await bp.AcquireAsync();
 
         bp.RecordBackpressure();
         Assert.Equal(2, bp.GetState().PermitsMax);
@@ -378,8 +395,19 @@ public class HttpSdkExceptionRetryTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => third);
 
-        bp.Release();
-        bp.Release();
+        bp.Release(a);
+        bp.Release(b);
+        Assert.Equal(0, bp.Outstanding);
+    }
+
+    private static BackpressureManager CappedAtOne()
+    {
+        var bp = new BackpressureManager(
+            new BackpressureConfig { InitialMax = 1 },
+            NullLogger.Instance,
+            TimeProvider.System);
+        bp.RecordBackpressure();
+        return bp;
     }
 
     [Fact]
@@ -388,23 +416,19 @@ public class HttpSdkExceptionRetryTests
         // Regression: a waiter cancelled while queued must never be granted a permit
         // later. With a cap of one, an abandoned grant is never returned and would
         // block every subsequent non-exempt acquisition indefinitely.
-        var bp = new BackpressureManager(
-            new BackpressureConfig { InitialMax = 1 },
-            NullLogger.Instance,
-            TimeProvider.System);
+        var bp = CappedAtOne();
 
-        await bp.AcquireAsync(); // holds the only permit
+        var held = await bp.AcquireAsync(); // holds the only permit
 
         using var cts = new CancellationTokenSource();
         var queued = bp.AcquireAsync(cts.Token);
         cts.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued);
 
-        bp.Release(); // frees the holder's permit; must NOT hand it to the cancelled waiter
+        bp.Release(held); // must NOT hand it to the cancelled waiter
 
         using var reacquireCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        await bp.AcquireAsync(reacquireCts.Token); // would hang forever if the permit leaked
-        bp.Release();
+        bp.Release(await bp.AcquireAsync(reacquireCts.Token)); // would hang forever if the permit leaked
     }
 
     [Fact]
@@ -412,24 +436,20 @@ public class HttpSdkExceptionRetryTests
     {
         // Race variant: the permit is granted at the same moment the caller's token
         // fires. The caller observes cancellation, but the granted permit must be
-        // recycled — the next acquisition has to succeed.
-        var bp = new BackpressureManager(
-            new BackpressureConfig { InitialMax = 1 },
-            NullLogger.Instance,
-            TimeProvider.System);
+        // recycled: the next acquisition has to succeed.
+        var bp = CappedAtOne();
 
-        await bp.AcquireAsync(); // holds the only permit
+        var held = await bp.AcquireAsync(); // holds the only permit
 
         using var cts = new CancellationTokenSource();
         var queued = bp.AcquireAsync(cts.Token);
 
-        bp.Release(); // grant the queued waiter
+        bp.Release(held); // grant the queued waiter
         cts.Cancel(); // cancel immediately after the grant
 
         try
         {
-            await queued; // grant won the race — the waiter holds the permit now
-            bp.Release(); // so it must be returned here
+            bp.Release(await queued); // grant won the race: the waiter holds the permit now
         }
         catch (OperationCanceledException)
         {
@@ -438,72 +458,64 @@ public class HttpSdkExceptionRetryTests
         }
 
         using var reacquireCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        await bp.AcquireAsync(reacquireCts.Token); // would hang forever if the permit leaked
-        bp.Release();
+        bp.Release(await bp.AcquireAsync(reacquireCts.Token)); // would hang forever if the permit leaked
+        Assert.Equal(0, bp.Outstanding);
     }
 
     [Fact]
-    public async Task PermitGate_ResizesUp_OnRecovery()
+    public async Task PermitGate_ResizesUp_OnRecovery_PastInitialMax()
     {
-        // After a reduction, recovery must raise the cap again — a fixed semaphore
-        // would never let more than the *original* count through, but the point here
-        // is the reverse: a shrunk gate must reopen as permits recover. Recovery only
-        // kicks in after a quiet period on the clock, so use a fake clock to cross it
-        // deterministically instead of sleeping.
+        // After a reduction, recovery must raise the cap again, also past InitialMax: the
+        // gate follows the adaptive cap rather than a fixed capacity. Recovery only kicks in
+        // after a quiet period on the clock, so use a fake clock to cross it deterministically.
         var clock = new FakeTimeProvider();
         var bp = new BackpressureManager(
             new BackpressureConfig
             {
                 InitialMax = 2,
-                RecoveryStep = 2,
+                SoftFactor = 0.5,
                 DecayQuietMs = 1000,
+                RecoveryIntervalMs = 1000,
             },
             NullLogger.Instance,
             clock);
 
-        bp.RecordBackpressure(); // cap: int(2 * 0.7) = 1
+        bp.RecordBackpressure(); // cap: ceil(2 * 0.5) = 1
         Assert.Equal(1, bp.GetState().PermitsMax);
 
         clock.Advance(TimeSpan.FromMilliseconds(1500));
-        bp.RecordHealthy(); // quiet window crossed -> decays, cap: 1 + 2 = 3
+        bp.RecordHealthy(); // quiet: healthy, grows by 3/2 -> 2
+        clock.Advance(TimeSpan.FromMilliseconds(1000));
+        bp.RecordHealthy(); // -> 3
         Assert.Equal(3, bp.GetState().PermitsMax);
 
         // Three concurrent acquisitions must now fit without blocking.
-        await bp.AcquireAsync();
-        await bp.AcquireAsync();
-        await bp.AcquireAsync();
-        bp.Release();
-        bp.Release();
-        bp.Release();
+        var t1 = await bp.AcquireAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        var t2 = await bp.AcquireAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        var t3 = await bp.AcquireAsync().WaitAsync(TimeSpan.FromSeconds(5)); // would deadlock against a fixed capacity of 2
+        bp.Release(t1);
+        bp.Release(t2);
+        bp.Release(t3);
     }
 
     [Fact]
-    public async Task PermitGate_RecoveryAboveInitialMax_AllowsMoreThanInitialConcurrency()
+    public async Task PermitGate_GrowthWakesQueuedWaiters()
     {
-        // The adaptive cap is allowed to exceed InitialMax during recovery; the gate
-        // must follow it rather than clamp to the semaphore's original capacity.
         var clock = new FakeTimeProvider();
         var bp = new BackpressureManager(
-            new BackpressureConfig
-            {
-                InitialMax = 2,
-                RecoveryStep = 3,
-                DecayQuietMs = 1000,
-            },
+            new BackpressureConfig { InitialMax = 1, DecayQuietMs = 1000, RecoveryIntervalMs = 1000 },
             NullLogger.Instance,
             clock);
+        bp.RecordBackpressure(); // cap 1
+        var held = await bp.AcquireAsync();
+        var queued = bp.AcquireAsync();
+        Assert.False(queued.IsCompleted);
 
-        bp.RecordBackpressure();
         clock.Advance(TimeSpan.FromMilliseconds(1500));
-        bp.RecordHealthy();
-        Assert.True(bp.GetState().PermitsMax > 2);
-
-        await bp.AcquireAsync();
-        await bp.AcquireAsync();
-        await bp.AcquireAsync(); // would deadlock against a fixed capacity of 2
-        bp.Release();
-        bp.Release();
-        bp.Release();
+        bp.RecordHealthy(); // cap 2: the queued waiter is admitted without any release
+        var granted = await queued.WaitAsync(TimeSpan.FromSeconds(5));
+        bp.Release(held);
+        bp.Release(granted);
     }
 
     // ---- 4. JobWorker: backpressure rejection is not an error ----

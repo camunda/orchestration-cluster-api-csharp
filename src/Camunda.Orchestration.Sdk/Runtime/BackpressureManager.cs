@@ -1,123 +1,125 @@
+using Camunda.Orchestration.Sdk.Contract;
 using Microsoft.Extensions.Logging;
 
 namespace Camunda.Orchestration.Sdk;
 
 /// <summary>
 /// Adaptive backpressure management. Mirrors the JS SDK's BackpressureManager.
-/// Tracks HTTP 429/503 signals and limits concurrent requests.
+/// Every counter and limit decision is the contract kernel's <see cref="HttpGateState"/>;
+/// this class owns only what the kernel cannot: the lock, the FIFO waiter queue, the clock,
+/// cancellation and logging.
 /// </summary>
+/// <remarks>
+/// The gate starts unlimited. The first backpressure signal caps it at
+/// <see cref="BackpressureConfig.InitialMax"/> and scales it down (soft, then severe);
+/// healthy responses grow it back and, after sustained health, return it to unlimited.
+/// <see cref="AcquireAsync"/> returns the <see cref="PermitToken"/> that
+/// <see cref="Release(PermitToken)"/> must be given back: the token's generation keeps a
+/// permit counted in one epoch from draining another epoch's in-flight count.
+/// </remarks>
 internal sealed class BackpressureManager : IDisposable, IAsyncDisposable
 {
     private readonly ILogger _logger;
-    private readonly BackpressureConfig _config;
     private readonly TimeProvider _timeProvider;
 
-    // The permit gate is a counter plus a FIFO waiter queue rather than a
-    // SemaphoreSlim: a semaphore's capacity is fixed at construction, so it could
-    // never follow the adaptive _permitsMax as backpressure shrinks and recovery
-    // grows it (#479). All mutable state below is guarded by _gate.
-    // The waiter queue is a LinkedList so a cancelled acquisition can remove its own
-    // node under _gate: with a plain Queue a cancelled waiter had to stay enqueued until
-    // a release dequeued and discarded it, so repeated cancelled acquisitions under a
-    // held permit grew the queue without bound — retaining completed waiter tasks and
-    // their cancellation tokens after the callers had finished (#479 review).
-    private readonly object _gate = new();
-    private readonly LinkedList<TaskCompletionSource<bool>> _waiters = new();
-    private readonly bool _gateEnabled;
-    private int _permitsMax;
-    private int _inFlight;
-    private int _consecutive;
-    private long _lastSignalMs;
-    private long _lastRecoveryMs;
+    // All mutable state below is guarded by _lock. The waiter queue is a LinkedList so a
+    // cancelled acquisition can remove its own node under the lock (#479 review).
+    private readonly object _lock = new();
+    private readonly LinkedList<TaskCompletionSource<PermitToken>> _waiters = new();
+    private readonly bool _enabled;
+    private HttpGateState _gate;
     private bool _disposed;
 
     public BackpressureManager(BackpressureConfig config, ILogger logger, TimeProvider timeProvider)
     {
-        _config = config;
         _logger = logger;
         _timeProvider = timeProvider;
 
         if (config.Enabled && !config.ObserveOnly)
         {
-            // A nonpositive cap can never admit a request: a zero InitialMax queues
-            // every acquisition forever, and a zero Floor lets the cap degrade to
-            // zero and stall. Reject the misconfiguration here rather than wedge the
-            // gate at runtime (#479).
+            // A nonpositive cap can never admit a request. Reject the misconfiguration here
+            // rather than let the kernel silently clamp it (#479).
             ArgumentOutOfRangeException.ThrowIfLessThan(config.InitialMax, 1);
             ArgumentOutOfRangeException.ThrowIfLessThan(config.Floor, 1);
-
-            _permitsMax = config.InitialMax;
-            _gateEnabled = true;
         }
+
+        // A disabled gate never queues a request, but still tracks the signals (observe-only)
+        // so GetBackpressureState keeps reporting them.
+        _enabled = config.Enabled;
+        _gate = HttpGateState.Make(
+            observeOnly: config.ObserveOnly || !config.Enabled,
+            bootstrap: config.InitialMax,
+            floor: config.Floor,
+            softNum: Percent(config.SoftFactor),
+            softDen: 100,
+            severeNum: Percent(config.SevereFactor),
+            severeDen: 100,
+            growNum: 3,
+            growDen: 2,
+            severeThreshold: config.SevereThreshold,
+            recoveryInterval: config.RecoveryIntervalMs,
+            recoveryStep: config.RecoveryStep,
+            decayQuietMs: config.DecayQuietMs,
+            unlimitedAfterMs: 30_000);
     }
 
-    public async Task AcquireAsync(CancellationToken ct = default)
-    {
-        if (!_gateEnabled)
-            return;
+    // Factors are configured as fractions (0.7); the kernel takes a ratio of integers.
+    private static long Percent(double factor) => (long)Math.Round(factor * 100, MidpointRounding.AwayFromZero);
 
-        TaskCompletionSource<bool>? tcs = null;
-        LinkedListNode<TaskCompletionSource<bool>>? node = null;
-        lock (_gate)
+    private long NowMs() => Kernel.GateClock(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
+
+    /// <summary>
+    /// Waits for a permit and returns its token. A disabled gate hands out an uncounted token
+    /// immediately; releasing it is a no-op.
+    /// </summary>
+    public async Task<PermitToken> AcquireAsync(CancellationToken ct = default)
+    {
+        if (!_enabled)
+            return default;
+
+        TaskCompletionSource<PermitToken> tcs;
+        LinkedListNode<TaskCompletionSource<PermitToken>> node;
+        lock (_lock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            // Honor cancellation before granting or queuing a permit. The free-capacity
-            // fast path below returns without touching the token, so a pre-cancelled
-            // token would otherwise be handed a permit and InvokeWithRetryAsync would
-            // start the operation (serializing its body) despite cancellation — the
-            // previous SemaphoreSlim.WaitAsync(ct) rejected this case (#479).
+            // Honor cancellation before granting or queuing a permit, so a pre-cancelled call
+            // never starts its operation (#479).
             ct.ThrowIfCancellationRequested();
 
-            if (_inFlight < _permitsMax)
+            // FIFO: only take a permit directly when nobody is queued ahead of us.
+            if (_waiters.Count == 0)
             {
-                _inFlight++;
-                return;
+                var permit = _gate.AcquirePermit();
+                if (permit.Acquired)
+                    return permit.Token;
             }
 
-            tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            tcs = new TaskCompletionSource<PermitToken>(TaskCreationOptions.RunContinuationsAsynchronously);
             node = _waiters.AddLast(tcs);
         }
 
-        // Cancellation unqueues the waiter. Resolve the source's fate atomically under
-        // _gate below: a waiter left in the list after its caller cancelled would be
-        // granted a permit by a later release that nobody ever returns — a permit leak
-        // that, at a cap of one, wedges every subsequent non-exempt acquisition. And a
-        // cancelled waiter that simply stayed enqueued would accumulate without bound
-        // under a held permit (#479 review).
         try
         {
-            await tcs.Task.WaitAsync(ct);
+            return await tcs.Task.WaitAsync(ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            lock (_gate)
+            lock (_lock)
             {
-                // If the grant won the race (the permit was handed over before
-                // cancellation was observed), the caller must not leak it: hand it
-                // straight to the next waiter. Otherwise cancellation won, so remove the
-                // node now and mark the source cancelled, so no later release can grant
-                // it an unreturned permit.
                 if (tcs.Task.IsCompletedSuccessfully)
                 {
-                    _inFlight--;
-                    ReleasePermitLocked();
+                    // The grant won the race: give the permit back so it is not leaked.
+                    var token = tcs.Task.Result;
+                    _gate.ReleasePermit(ref token);
+                    GrantWaitersLocked();
                 }
-                else
+                else if (node.List == _waiters)
                 {
-                    // WaitAsync(ct)'s cancellation continuation is scheduled
-                    // asynchronously, so Dispose() may already have drained the queue —
-                    // detaching this node and faulting the source — before we re-acquire
-                    // _gate. Removing a node that no longer belongs to the list throws
-                    // InvalidOperationException, which would replace the intended
-                    // cancellation exception (#480 review). Only remove a node that is
-                    // still queued; a detached node has already had its fate resolved
-                    // (faulted by Dispose), so there is nothing to clean up.
-                    if (node!.List == _waiters)
-                    {
-                        _waiters.Remove(node);
-                        tcs.TrySetCanceled(ct);
-                    }
+                    // Still queued: unqueue it so no later release grants it an unreturned
+                    // permit. A node Dispose() already detached has had its fate resolved (#480).
+                    _waiters.Remove(node);
+                    tcs.TrySetCanceled(ct);
                 }
             }
 
@@ -125,115 +127,77 @@ internal sealed class BackpressureManager : IDisposable, IAsyncDisposable
         }
     }
 
-    public void Release()
+    /// <summary>Returns a permit taken by <see cref="AcquireAsync"/>. Releasing a token twice is a no-op.</summary>
+    public void Release(PermitToken token)
     {
-        if (!_gateEnabled)
+        if (!_enabled || !token.Counted)
             return;
 
-        lock (_gate)
+        lock (_lock)
         {
-            if (_inFlight <= 0)
-            {
-                if (_logger.IsEnabled(LogLevel.Warning))
-                    _logger.LogWarning(
-                        "Backpressure: permit release overflow — a permit was released without a matching acquire. " +
-                        "This is usually harmless (e.g. a request was exempt from backpressure but still released). " +
-                        "If this appears frequently, check that backpressure-exempt operations are not inadvertently releasing permits.");
-                return;
-            }
-
-            _inFlight--;
-            ReleasePermitLocked();
+            _gate.ReleasePermit(ref token);
+            GrantWaitersLocked();
         }
     }
 
     /// <summary>
-    /// Hands freed capacity to queued waiters while there is room under the current
-    /// adaptive cap. Caller must hold <see cref="_gate"/>.
+    /// Hands permits to queued waiters, in order, while the kernel grants them. A waiter that
+    /// was cancelled meanwhile gives its permit straight back. Caller must hold <see cref="_lock"/>.
     /// </summary>
-    private void ReleasePermitLocked()
+    private void GrantWaitersLocked()
     {
-        while (_inFlight < _permitsMax && _waiters.Count > 0)
+        while (_waiters.Count > 0)
         {
+            var permit = _gate.AcquirePermit();
+            if (!permit.Acquired)
+                return;
+
             var waiter = _waiters.First!.Value;
             _waiters.RemoveFirst();
-            if (!waiter.TrySetResult(true))
-                continue; // cancelled while queued — skip it and keep draining
-
-            _inFlight++;
+            if (!waiter.TrySetResult(permit.Token))
+            {
+                var token = permit.Token;
+                _gate.ReleasePermit(ref token);
+            }
         }
     }
 
     public void RecordBackpressure()
     {
-        lock (_gate)
+        lock (_lock)
         {
-            _consecutive++;
-            _lastSignalMs = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
-
-            if (_gateEnabled)
-            {
-                var factor = _consecutive >= _config.SevereThreshold
-                    ? _config.SevereFactor
-                    : _config.SoftFactor;
-
-                var newMax = Math.Max(_config.Floor, (int)(_permitsMax * factor));
-                if (_logger.IsEnabled(LogLevel.Debug))
-                    _logger.LogDebug("Backpressure: reducing permits {Old} -> {New} (consecutive={Consecutive})",
-                        _permitsMax, newMax, _consecutive);
-                _permitsMax = newMax;
-            }
+            var before = _gate.ReportedPermitsMax;
+            _gate.OnHttpBackpressure(NowMs());
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("Backpressure: signal (consecutive={Consecutive}, severity={Severity}); permits {Old} -> {New} (0 = unlimited)",
+                    _gate.Consecutive, _gate.Severity, before, _gate.ReportedPermitsMax);
         }
     }
 
     public void RecordHealthy()
     {
-        lock (_gate)
+        lock (_lock)
         {
-            var now = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
-
-            // Severity decay is separate from permit recovery. Decay only clears the
-            // consecutive-signal counter after a quiet period; it must not gate (or be
-            // the only trigger for) recovery, or the cap would rise exactly once and
-            // then stick (#479).
-            if (_consecutive > 0 && now - _lastSignalMs > _config.DecayQuietMs)
-                _consecutive = 0;
-
-            // Recovery restores capacity on its own cadence (RecoveryIntervalMs),
-            // independent of severity, so healthy completions keep raising the cap
-            // back toward its initial size once the broker has recovered. But it must
-            // only fire once the system has stayed quiet: a success recorded
-            // immediately after a backpressure signal must not raise the cap while the
-            // broker is still shedding load, or queued requests would be re-admitted
-            // into an overloaded broker (README: recover "if the system stays quiet").
-            // So require both the recovery interval AND a quiet period since the last
-            // signal. _lastSignalMs starts at 0, so before any signal the quiet window
-            // is trivially satisfied and recovery is unobstructed.
-            var quiet = now - _lastSignalMs >= _config.DecayQuietMs;
-            if (_gateEnabled && quiet && now - _lastRecoveryMs >= _config.RecoveryIntervalMs)
-            {
-                _lastRecoveryMs = now;
-                var newMax = _permitsMax + _config.RecoveryStep;
-                if (_logger.IsEnabled(LogLevel.Debug))
-                    _logger.LogDebug("Backpressure: recovering permits {Old} -> {New}", _permitsMax, newMax);
-                _permitsMax = newMax;
-                // A raised cap may admit queued waiters immediately.
-                ReleasePermitLocked();
-            }
+            var before = _gate.ReportedPermitsMax;
+            _gate.OnHttpHealthy(NowMs());
+            if (before != _gate.ReportedPermitsMax && _logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("Backpressure: recovering permits {Old} -> {New} (0 = unlimited)",
+                    before, _gate.ReportedPermitsMax);
+            // A raised cap (or a return to unlimited) may admit queued waiters immediately.
+            GrantWaitersLocked();
         }
     }
 
     public void Dispose()
     {
-        lock (_gate)
+        lock (_lock)
         {
             if (_disposed)
                 return;
             _disposed = true;
 
-            // Fault any queued waiters so a dispose during contention does not hang
-            // them forever; in-flight holders release normally (Release stays a no-op
-            // safe path after disposal).
+            // Fault queued waiters so a dispose during contention does not hang them; in-flight
+            // holders release normally.
             while (_waiters.Count > 0)
             {
                 var waiter = _waiters.First!.Value;
@@ -251,21 +215,43 @@ internal sealed class BackpressureManager : IDisposable, IAsyncDisposable
 
     public BackpressureState GetState()
     {
-        lock (_gate)
+        lock (_lock)
         {
             return new()
             {
-                Severity = _consecutive == 0 ? "healthy" : _consecutive >= _config.SevereThreshold ? "severe" : "soft",
-                PermitsMax = _gateEnabled ? _permitsMax : null,
-                Consecutive = _consecutive,
+                Severity = _gate.Severity switch
+                {
+                    GateSeverity.Healthy => "healthy",
+                    GateSeverity.Soft => "soft",
+                    _ => "severe",
+                },
+                // Null when nothing caps requests: the gate is disabled, observe-only, or unlimited.
+                PermitsMax = _enabled && !_gate.ObserveOnly && !_gate.Unlimited ? _gate.PermitsMax : null,
+                Consecutive = _gate.Consecutive,
             };
+        }
+    }
+
+    /// <summary>Permits currently counted (in flight plus carried over from earlier epochs).</summary>
+    internal int Outstanding
+    {
+        get
+        {
+            lock (_lock)
+                return _gate.Outstanding;
         }
     }
 }
 
+/// <summary>A snapshot of the client's adaptive backpressure gate.</summary>
 public sealed class BackpressureState
 {
+    /// <summary><c>healthy</c>, <c>soft</c> or <c>severe</c>.</summary>
     public string Severity { get; init; } = "healthy";
+
+    /// <summary>The current concurrency cap, or null when nothing caps requests (unlimited, observe-only or disabled).</summary>
     public int? PermitsMax { get; init; }
+
+    /// <summary>Consecutive backpressure signals since the gate last became healthy.</summary>
     public int Consecutive { get; init; }
 }

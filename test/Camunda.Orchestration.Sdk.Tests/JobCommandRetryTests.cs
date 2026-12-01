@@ -95,19 +95,24 @@ public class JobCommandRetryTests
     [InlineData(HttpRequestError.Unknown, false)]
     public void Job_command_transport_failures_retry_only_before_send(HttpRequestError error, bool retryable)
     {
-        var decision = HttpRetryExecutor.ClassifyJobCommand(new HttpRequestException(error, "boom"));
-        Assert.Equal(retryable, decision.Retryable);
+        Assert.Equal(retryable, HttpRetryExecutor.IsNotApplied(new HttpRequestException(error, "boom")));
     }
 
-    [Fact]
-    public async Task Other_operations_keep_retrying_500()
+    [Theory]
+    [InlineData(500, 1)]
+    [InlineData(502, 3)]
+    [InlineData(503, 3)]
+    [InlineData(504, 3)]
+    public async Task Other_operations_retry_the_contracts_transient_statuses(int status, int expectedCalls)
     {
-        var handler = new StubHandler(_ => Status(500));
+        // Contract kernel: an ordinary call retries 429, 502, 503, 504 and transport errors;
+        // a plain 500 is not transient (a 500 RESOURCE_EXHAUSTED counts as 503).
+        var handler = new StubHandler(_ => Status(status));
         using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
 
         await Assert.ThrowsAnyAsync<Exception>(() => client.GetTopologyAsync());
 
-        Assert.Equal(3, handler.Count("/v2/topology"));
+        Assert.Equal(expectedCalls, handler.Count("/v2/topology"));
     }
 
     [Theory]
