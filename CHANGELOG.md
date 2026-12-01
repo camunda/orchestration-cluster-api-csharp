@@ -1,3 +1,10 @@
+# [11.0.0-alpha.23](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.22...v11.0.0-alpha.23) (2026-12-01)
+
+
+### Bug Fixes
+
+* run a client given TimeProvider.System on the non-decreasing live clock ([#605](https://github.com/camunda/orchestration-cluster-api-csharp/issues/605)) ([a4d7fa2](https://github.com/camunda/orchestration-cluster-api-csharp/commit/a4d7fa27b9d03f3aed80694a58c9dd56142b34c5))
+
 # [11.0.0-alpha.22](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.21...v11.0.0-alpha.22) (2026-11-30)
 
 
