@@ -885,6 +885,14 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         catch (Exception ex) when (TryLogUnappliedJobCommand(ex, job, "fail"))
         {
         }
+        catch (JobLeaseLostException)
+        {
+            // The lease expired or was superseded: the stale command was refused locally so it
+            // cannot settle another worker's activation (#606). Intended outcome, not an error.
+            if (_logger.IsEnabled(LogLevel.Warning))
+                _logger.LogWarning("JobWorker '{Name}': lease of job {JobKey} expired or was superseded; failure not sent",
+                    _name, job.JobKey);
+        }
         catch (Exception ex) when (HttpRetryExecutor.IsNotApplied(ex))
         {
             // Retries exhausted; the client already logged the warning.
@@ -911,6 +919,14 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         }
         catch (Exception ex) when (TryLogUnappliedJobCommand(ex, job, "throwError"))
         {
+        }
+        catch (JobLeaseLostException)
+        {
+            // The lease expired or was superseded: the stale command was refused locally so it
+            // cannot settle another worker's activation (#606). Intended outcome, not an error.
+            if (_logger.IsEnabled(LogLevel.Warning))
+                _logger.LogWarning("JobWorker '{Name}': lease of job {JobKey} expired or was superseded; BPMN error not sent",
+                    _name, job.JobKey);
         }
         catch (Exception ex) when (HttpRetryExecutor.IsNotApplied(ex))
         {

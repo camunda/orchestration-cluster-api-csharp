@@ -103,6 +103,7 @@ public class JobLeaseFencingTests
             return new HttpResponseMessage(HttpStatusCode.NoContent);
         });
 
+        var logs = new LogCapture();
         using var client = CamundaClient.Create(new CamundaOptions
         {
             Config = new Dictionary<string, string>
@@ -112,6 +113,7 @@ public class JobLeaseFencingTests
             },
             HttpMessageHandler = http,
             TimeProvider = clock,
+            LoggerFactory = logs,
         });
 
         var aStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -168,5 +170,37 @@ public class JobLeaseFencingTests
         Assert.Equal("lease-b", single.Token);
         if (action == "handler-complete")
             Assert.IsAssignableFrom<InvalidOperationException>(handlerCommandError);
+
+        // The refusal is the intended fencing outcome: every worker settlement path logs it as a
+        // warning without a stack trace, never as an error.
+        Assert.DoesNotContain(logs.Entries, e => e.Level >= Microsoft.Extensions.Logging.LogLevel.Error);
+        Assert.DoesNotContain(logs.Entries, e => e.Exception is JobLeaseLostException);
+        if (action != "handler-complete")
+            Assert.Contains(logs.Entries, e => e.Level == Microsoft.Extensions.Logging.LogLevel.Warning
+                && e.Message.Contains("expired or was superseded", StringComparison.Ordinal));
+    }
+
+    private sealed class LogCapture : Microsoft.Extensions.Logging.ILoggerFactory
+    {
+        private readonly ConcurrentQueue<(Microsoft.Extensions.Logging.LogLevel Level, Exception? Exception, string Message)> _entries = new();
+
+        public IReadOnlyList<(Microsoft.Extensions.Logging.LogLevel Level, Exception? Exception, string Message)> Entries => _entries.ToList();
+
+        public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName) => new Logger(_entries);
+
+        public void AddProvider(Microsoft.Extensions.Logging.ILoggerProvider provider) { }
+
+        public void Dispose() { }
+
+        private sealed class Logger(ConcurrentQueue<(Microsoft.Extensions.Logging.LogLevel, Exception?, string)> sink) : Microsoft.Extensions.Logging.ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+            public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+            public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId,
+                TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+                => sink.Enqueue((logLevel, exception, formatter(state, exception)));
+        }
     }
 }
