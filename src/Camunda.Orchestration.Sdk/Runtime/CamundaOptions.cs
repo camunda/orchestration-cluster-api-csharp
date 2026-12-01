@@ -53,7 +53,9 @@ public sealed class CamundaOptions
     /// polling, retry backoff, backpressure decay, and OAuth refresh.
     ///
     /// <para>Defaults to <see cref="CamundaTimeProvider.Live"/> — the system clock,
-    /// clamped so it cannot move backwards.</para>
+    /// clamped so it cannot move backwards. Passing <c>TimeProvider.System</c> also gets
+    /// this live clock. A custom live clock you supply is used as-is, so it should be
+    /// non-decreasing too (wrap it in <see cref="CamundaTimeProvider"/>).</para>
     ///
     /// <para>Supply a <c>FakeTimeProvider</c> to make the client's own timing virtual in
     /// tests. Note that this pins the <em>client</em> clock only; pinning the engine clock

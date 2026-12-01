@@ -61,7 +61,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             },
         };
 
-        _timeProvider = options.TimeProvider ?? CamundaTimeProvider.Live;
+        _timeProvider = CamundaTimeProvider.Resolve(options.TimeProvider);
         _randomSource = options.RandomSource ?? CamundaRandomSource.Live;
 
         if (options.HttpClient != null)
