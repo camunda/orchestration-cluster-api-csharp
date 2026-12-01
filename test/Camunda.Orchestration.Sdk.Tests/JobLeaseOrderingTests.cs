@@ -55,6 +55,39 @@ public class JobLeaseOrderingTests
     }
 
     [Theory]
+    [InlineData("settled")]
+    [InlineData("expired")]
+    [InlineData("superseded")]
+    public void Shorter_timeout_reactivation_supersedes_a_live_activation_that_no_longer_holds_the_lease(string oldState)
+    {
+        var registry = JobCommandLedger.NewRegistry();
+        // Worker A activates with a long timeout; worker B re-activates later with a short one,
+        // so B's epoch (deadline) is earlier than A's although B is the newer activation.
+        var a = JobCommandLedger.Register("1", Start + 600_000, registry, Start, "lease-a");
+        var now = Start + 60_000;
+        switch (oldState)
+        {
+            case "settled":
+                using (JobCommandLedger.Enter(a))
+                    JobCommandLedger.RecordSent("1", Attempt("1", true), Start + 1);
+                break;
+            case "expired":
+                a.Expire();
+                break;
+            case "superseded":
+                a.Supersede();
+                break;
+        }
+        var b = JobCommandLedger.Register("1", now + 30_000, registry, now, "lease-b");
+
+        Assert.False(b.Lost);
+        Assert.Same(b, registry["1"]);
+        Assert.Same(b, JobCommandLedger.ForUpdate("1", "lease-b", registry));
+        using (JobCommandLedger.Enter(b))
+            JobCommandLedger.RecordSent("1", Attempt("1", true), now);
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]

@@ -202,6 +202,14 @@ internal sealed class JobCommandLedger
         }
     }
 
+    private bool HoldsLease(long nowMs) => !IsLost(nowMs) && !IsSettled();
+
+    private bool IsSettled()
+    {
+        lock (_lock)
+            return _lease == LeaseState.Settled;
+    }
+
     /// <summary>Sets a fresh ambient ledger for <paramref name="jobKey"/> until the handle is disposed.</summary>
     public static IDisposable Enter(string jobKey, out JobCommandLedger ledger) => Enter(jobKey, null, null, out ledger);
 
@@ -229,7 +237,8 @@ internal sealed class JobCommandLedger
     /// <para>Activations are ordered by <see cref="LeaseEpoch"/> (#609): an activation whose
     /// epoch is older than the live one's (a delayed response processed after a newer
     /// activation, e.g. by another worker of the same client) is registered lost and does not
-    /// supersede it. Equal or unknown epochs fall back to registration order.</para>
+    /// supersede it, but only while the live activation still holds the lease: a settled or lost
+    /// live activation is always superseded, since epochs depend on each worker's timeout. Equal or unknown epochs fall back to registration order.</para>
     /// </summary>
     public static JobCommandLedger Register(string jobKey, long? deadlineMs,
         ConcurrentDictionary<string, JobCommandLedger>? registry, long nowMs = long.MinValue, string? leaseToken = null)
@@ -252,7 +261,12 @@ internal sealed class JobCommandLedger
         {
             if (registry.TryGetValue(jobKey, out var old))
             {
-                if (old.LeaseEpoch is { } liveEpoch && created.LeaseEpoch is { } epoch && epoch < liveEpoch)
+                // Only a live activation that still holds the job (not settled, not lost) can
+                // outrank the new one: the epoch is the activation deadline, which depends on
+                // each worker's timeout and so is not monotonic across activations. A settled or
+                // lost old activation no longer holds the job, so the new activation wins.
+                if (old.HoldsLease(nowMs) && old.LeaseEpoch is { } liveEpoch
+                    && created.LeaseEpoch is { } epoch && epoch < liveEpoch)
                 {
                     created.Supersede();
                     return created;
