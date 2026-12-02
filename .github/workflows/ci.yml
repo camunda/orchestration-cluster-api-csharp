@@ -22,6 +22,8 @@ jobs:
   commitlint:
     if: github.event_name == 'pull_request'
     uses: camunda/sdk-infra/.github/workflows/sdk-commitlint.yml@v1
+    with:
+      node-version: '24'
 
   breaking-change-guard:
     if: github.event_name == 'pull_request'
@@ -84,7 +86,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: '22.x'
+          node-version: '24.x'
 
       - name: Install Node dependencies
         run: npm ci
@@ -123,7 +125,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: '22.x'
+          node-version: '24.x'
 
       - name: Restore dependencies
         run: dotnet restore
