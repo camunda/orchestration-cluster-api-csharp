@@ -30711,6 +30711,13 @@ public sealed class UserTaskFilter
     public ProcessInstanceKeyFilterProperty? ProcessInstanceKey { get; set; }
 
     /// <summary>
+    /// The key of the root process instance. The root process instance is the top-level ancestor in the process instance hierarchy. Filters user tasks belonging to a specific call hierarchy, including user tasks of called process instances. User tasks created before version 8.9 do not have a root process instance key and are not matched by this filter.
+    /// 
+    /// </summary>
+    [JsonPropertyName("rootProcessInstanceKey")]
+    public ProcessInstanceKeyFilterProperty? RootProcessInstanceKey { get; set; }
+
+    /// <summary>
     /// The key of the element instance.
     /// </summary>
     [JsonPropertyName("elementInstanceKey")]
@@ -30885,6 +30892,13 @@ public sealed class UserTaskFilterFields
     /// </summary>
     [JsonPropertyName("processInstanceKey")]
     public ProcessInstanceKeyFilterProperty? ProcessInstanceKey { get; set; }
+
+    /// <summary>
+    /// The key of the root process instance. The root process instance is the top-level ancestor in the process instance hierarchy. Filters user tasks belonging to a specific call hierarchy, including user tasks of called process instances. User tasks created before version 8.9 do not have a root process instance key and are not matched by this filter.
+    /// 
+    /// </summary>
+    [JsonPropertyName("rootProcessInstanceKey")]
+    public ProcessInstanceKeyFilterProperty? RootProcessInstanceKey { get; set; }
 
     /// <summary>
     /// The key of the element instance.
