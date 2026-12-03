@@ -8,12 +8,13 @@ name: Dependency review
 # It gates on the *diff*: vulnerabilities already present on the base branch are
 # tracked as Dependabot alerts and do not fail unrelated PRs.
 
-# `pull_request_target` runs this workflow from the *base* branch, so a PR cannot
-# neuter the gate by editing this file. Safe because no PR code is checked out or
-# executed: the action only compares the dependency graph via the GitHub API.
-# Do NOT add actions/checkout of the PR head here.
+# Runs on `pull_request`: GitHub's default Actions policy blocks
+# `pull_request_target` in public repositories (enforced since 2026-12-02). The
+# action only compares the dependency graph via the GitHub API, so the read-only
+# token that fork PRs get is enough. The PR's own copy of this file is what runs,
+# so review changes to it as changes to a required check.
 on:
-  pull_request_target:
+  pull_request:
     # `edited` fires when a PR is retargeted onto a protected base branch.
     types: [opened, synchronize, reopened, edited]
     branches:
