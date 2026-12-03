@@ -53548,6 +53548,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.UserTaskFilter.ProcessInstanceVariables
   fullName: Camunda.Orchestration.Sdk.UserTaskFilter.ProcessInstanceVariables
   nameWithType: UserTaskFilter.ProcessInstanceVariables
+- uid: Camunda.Orchestration.Sdk.UserTaskFilter.RootProcessInstanceKey
+  name: RootProcessInstanceKey
+  href: api/Camunda.Orchestration.Sdk.UserTaskFilter.RootProcessInstanceKey.html#Camunda_Orchestration_Sdk_UserTaskFilter_RootProcessInstanceKey
+  commentId: P:Camunda.Orchestration.Sdk.UserTaskFilter.RootProcessInstanceKey
+  fullName: Camunda.Orchestration.Sdk.UserTaskFilter.RootProcessInstanceKey
+  nameWithType: UserTaskFilter.RootProcessInstanceKey
+- uid: Camunda.Orchestration.Sdk.UserTaskFilter.RootProcessInstanceKey*
+  name: RootProcessInstanceKey
+  href: api/Camunda.Orchestration.Sdk.UserTaskFilter.RootProcessInstanceKey.html
+  commentId: Overload:Camunda.Orchestration.Sdk.UserTaskFilter.RootProcessInstanceKey
+  fullName: Camunda.Orchestration.Sdk.UserTaskFilter.RootProcessInstanceKey
+  nameWithType: UserTaskFilter.RootProcessInstanceKey
 - uid: Camunda.Orchestration.Sdk.UserTaskFilter.State
   name: State
   href: api/Camunda.Orchestration.Sdk.UserTaskFilter.State.html#Camunda_Orchestration_Sdk_UserTaskFilter_State
@@ -53818,6 +53830,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.UserTaskFilterFields.ProcessInstanceVariables
   fullName: Camunda.Orchestration.Sdk.UserTaskFilterFields.ProcessInstanceVariables
   nameWithType: UserTaskFilterFields.ProcessInstanceVariables
+- uid: Camunda.Orchestration.Sdk.UserTaskFilterFields.RootProcessInstanceKey
+  name: RootProcessInstanceKey
+  href: api/Camunda.Orchestration.Sdk.UserTaskFilterFields.RootProcessInstanceKey.html#Camunda_Orchestration_Sdk_UserTaskFilterFields_RootProcessInstanceKey
+  commentId: P:Camunda.Orchestration.Sdk.UserTaskFilterFields.RootProcessInstanceKey
+  fullName: Camunda.Orchestration.Sdk.UserTaskFilterFields.RootProcessInstanceKey
+  nameWithType: UserTaskFilterFields.RootProcessInstanceKey
+- uid: Camunda.Orchestration.Sdk.UserTaskFilterFields.RootProcessInstanceKey*
+  name: RootProcessInstanceKey
+  href: api/Camunda.Orchestration.Sdk.UserTaskFilterFields.RootProcessInstanceKey.html
+  commentId: Overload:Camunda.Orchestration.Sdk.UserTaskFilterFields.RootProcessInstanceKey
+  fullName: Camunda.Orchestration.Sdk.UserTaskFilterFields.RootProcessInstanceKey
+  nameWithType: UserTaskFilterFields.RootProcessInstanceKey
 - uid: Camunda.Orchestration.Sdk.UserTaskFilterFields.State
   name: State
   href: api/Camunda.Orchestration.Sdk.UserTaskFilterFields.State.html#Camunda_Orchestration_Sdk_UserTaskFilterFields_State
