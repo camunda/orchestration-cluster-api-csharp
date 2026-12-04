@@ -23,10 +23,16 @@
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -91,7 +97,8 @@
 
 
 <h1 id="Camunda_Orchestration_Sdk_ActivatedJob_CustomHeaders_" data-uid="Camunda.Orchestration.Sdk.ActivatedJob.CustomHeaders*" class="text-break">
-Property CustomHeaders  <a class="header-action link-secondary" title="View source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/JobWorker.cs/#L216"><i class="bi bi-code-slash"></i></a>
+  <span dir="auto">Property CustomHeaders</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/JobWorker.cs/#L216"><i class="bi bi-code-slash"></i></a>
 </h1>
 
 <div class="facts text-secondary">
@@ -117,20 +124,19 @@ Property CustomHeaders  <a class="header-action link-secondary" title="View sour
 
 
 
-<a id="Camunda_Orchestration_Sdk_ActivatedJob_CustomHeaders_" data-uid="Camunda.Orchestration.Sdk.ActivatedJob.CustomHeaders*"></a>
+<a id="Camunda_Orchestration_Sdk_ActivatedJob_CustomHeaders_" data-uid="Camunda.Orchestration.Sdk.ActivatedJob.CustomHeaders*" data-overload></a>
 
 <h3 id="Camunda_Orchestration_Sdk_ActivatedJob_CustomHeaders" data-uid="Camunda.Orchestration.Sdk.ActivatedJob.CustomHeaders">
-  CustomHeaders
-  <a class="header-action link-secondary" title="View source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/JobWorker.cs/#L216"><i class="bi bi-code-slash"></i></a>
+  <span dir="auto">CustomHeaders</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/JobWorker.cs/#L216"><i class="bi bi-code-slash"></i></a>
 </h3>
 
 <div class="markdown level1 summary"><p>Raw custom headers (typically a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.text.json.jsonelement">JsonElement</a> at runtime).</p>
-<pre><code> &lt;p&gt;&lt;b&gt;Untrusted input.&lt;/b&gt; Custom headers are defined in the process model, not written by
- process starters, service tasks or forms, so they are controlled by whoever can deploy or
- change the model — a narrower group than the one that controls &lt;xref href=&quot;Camunda.Orchestration.Sdk.ActivatedJob.Variables&quot; data-throw-if-not-resolved=&quot;false&quot;&gt;&lt;/xref&gt;, but
- still not your handler's own code. See &lt;xref href=&quot;Camunda.Orchestration.Sdk.ActivatedJob.Variables&quot; data-throw-if-not-resolved=&quot;false&quot;&gt;&lt;/xref&gt; for the rest of the trust
- model.&lt;/p&gt;
-</code></pre>
+<p><b>Untrusted input.</b> Custom headers are defined in the process model, not written by
+process starters, service tasks or forms, so they are controlled by whoever can deploy or
+change the model — a narrower group than the one that controls <a class="xref" href="Camunda.Orchestration.Sdk.ActivatedJob.Variables.html#Camunda_Orchestration_Sdk_ActivatedJob_Variables">Variables</a>, but
+still not your handler's own code. See <a class="xref" href="Camunda.Orchestration.Sdk.ActivatedJob.Variables.html#Camunda_Orchestration_Sdk_ActivatedJob_Variables">Variables</a> for the rest of the trust
+model.</p>
 </div>
 <div class="markdown level1 conceptual"></div>
 
