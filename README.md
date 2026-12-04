@@ -383,6 +383,26 @@ using Camunda.Orchestration.Sdk;
 var client = CamundaClient.Create(); // TLS configured from env vars
 ```
 
+### Post-quantum TLS
+
+The SDK does not choose TLS versions, cipher suites, curves or key-exchange groups. It uses the .NET defaults (`SslStream`), which hand these decisions to the operating system's TLS stack. Whether the connection can use the hybrid post-quantum key exchange **X25519MLKEM768** therefore depends on the platform (and on the server offering it):
+
+| Platform | TLS stack used by .NET | X25519MLKEM768 support |
+| --- | --- | --- |
+| Linux | OpenSSL (system library) | Yes with OpenSSL **3.5 or later** (on by default). Older OpenSSL: classical key exchange only. |
+| Windows | SChannel | Only on recent releases (Windows 11 with current updates, Windows Server 2025) that enable ML-KEM in SChannel. Older versions: classical only. |
+| macOS | Apple Network/Security frameworks | **Unconfirmed.** Not verified for .NET `SslStream`. |
+| Containers | The image's OpenSSL | Use a base image that ships OpenSSL 3.5+ (check with `openssl version`). |
+
+**How to check:**
+
+- Linux / containers: `openssl version` should report 3.5 or later. To see what your endpoint negotiates, run `openssl s_client -connect <host>:443 -groups X25519MLKEM768 </dev/null 2>/dev/null | grep -i "group"`. It should print `X25519MLKEM768`.
+- Any platform: capture the handshake (e.g. with Wireshark) and look at the key-share group in the ServerHello.
+
+**Custom HTTP clients or TLS settings:** you can still pass your own handler (`CamundaOptions.HttpMessageHandler`) or TLS options. If you set `SslProtocols`, a `CipherSuitesPolicy`, or otherwise restrict versions, ciphers or groups, you may disable the post-quantum hybrid. Leave them at the defaults unless you need to restrict them.
+
+A unit test (`PostQuantumTlsGuardTests`) fails if SDK code pins TLS versions, cipher suites or key-exchange groups.
+
 ## Resilience
 
 ### HTTP Retry
