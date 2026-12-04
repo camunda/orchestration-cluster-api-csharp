@@ -390,7 +390,7 @@ The SDK does not choose TLS versions, cipher suites, curves or key-exchange grou
 | Platform | TLS stack used by .NET | X25519MLKEM768 support |
 | --- | --- | --- |
 | Linux | OpenSSL (system library) | Yes with OpenSSL **3.5 or later** (on by default). Older OpenSSL: classical key exchange only. |
-| Windows | SChannel | Only on recent releases (Windows 11 with current updates, Windows Server 2025) that enable ML-KEM in SChannel. Older versions: classical only. |
+| Windows | SChannel | **Not by default.** At the time of writing, SChannel supports ML-KEM hybrid groups only in specific Windows Insider Preview builds, and they are disabled by default and must be enabled explicitly (see Microsoft's [TLS supported groups in Windows 11 24H2 and later](https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later)). An updated Windows 11 / Server 2025 installation does not negotiate it automatically. |
 | macOS | Apple Network/Security frameworks | **Unconfirmed.** Not verified for .NET `SslStream`. |
 | Containers | The image's OpenSSL | Use a base image that ships OpenSSL 3.5+ (check with `openssl version`). |
 

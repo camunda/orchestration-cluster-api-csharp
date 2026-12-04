@@ -17,7 +17,7 @@ public class PostQuantumTlsGuardTests
     [
         new(@"\bCipherSuitesPolicy\b", RegexOptions.Compiled),
         new(@"\bEnabledSslProtocols\b", RegexOptions.Compiled),
-        new(@"\bSslProtocols\s*\.", RegexOptions.Compiled),
+        new(@"\bSslProtocols\b", RegexOptions.Compiled),
         new(@"\bTlsCipherSuite\b", RegexOptions.Compiled),
         new(@"\bServicePointManager\s*\.\s*SecurityProtocol\b", RegexOptions.Compiled),
         new(@"\bSecurityProtocolType\b", RegexOptions.Compiled),
@@ -49,6 +49,9 @@ public class PostQuantumTlsGuardTests
     [InlineData("o.CipherSuitesPolicy = new CipherSuitesPolicy(new[] { TlsCipherSuite.TLS_AES_128_GCM_SHA256 });")]
     [InlineData("handler.SslOptions.EnabledSslProtocols = SslProtocols.Tls13;")]
     [InlineData("ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;")]
+    [InlineData("handler.SslProtocols = protocols;")]
+    [InlineData("handler.SslProtocols = Tls12;")]
+    [InlineData("using static System.Security.Authentication.SslProtocols;")]
     public void DetectorFlagsTlsPinning(string snippet)
     {
         Assert.NotEmpty(FindPins(snippet));
