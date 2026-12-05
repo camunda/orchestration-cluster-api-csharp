@@ -185,6 +185,7 @@ CAMUNDA_OAUTH_URL=https://login.cloud.camunda.io/oauth/token
 | `Auth:ClientSecret` | `CAMUNDA_CLIENT_SECRET` |
 | `Auth:BasicUsername` | `CAMUNDA_BASIC_AUTH_USERNAME` |
 | `Auth:BasicPassword` | `CAMUNDA_BASIC_AUTH_PASSWORD` |
+| `Auth:BearerToken` | `CAMUNDA_BEARER_TOKEN` |
 | `OAuth:Url` | `CAMUNDA_OAUTH_URL` |
 | `OAuth:ClientId` | `CAMUNDA_CLIENT_ID` |
 | `OAuth:ClientSecret` | `CAMUNDA_CLIENT_SECRET` |
@@ -286,7 +287,7 @@ The SDK uses environment variables for configuration, matching the [JS SDK](http
 |---|---|---|
 | `CAMUNDA_REST_ADDRESS` | Cluster REST API address | — |
 | `CAMUNDA_REST_ADDRESS_EXACT` | Use `CAMUNDA_REST_ADDRESS` verbatim, skipping the automatic `/v2` suffix (e.g. behind a gateway) | `false` |
-| `CAMUNDA_AUTH_STRATEGY` | `NONE`, `OAUTH`, or `BASIC` | Auto-detected |
+| `CAMUNDA_AUTH_STRATEGY` | `NONE`, `OAUTH`, `BASIC`, or `BEARER` | Auto-detected |
 | `CAMUNDA_CLIENT_ID` | OAuth client ID | — |
 | `CAMUNDA_CLIENT_SECRET` | OAuth client secret | — |
 | `CAMUNDA_OAUTH_URL` | OAuth token endpoint | — |
@@ -298,6 +299,7 @@ The SDK uses environment variables for configuration, matching the [JS SDK](http
 | `CAMUNDA_OAUTH_RETRY_BASE_DELAY_MS` | OAuth retry base delay (ms) | `1000` |
 | `CAMUNDA_BASIC_AUTH_USERNAME` | Basic auth username | — |
 | `CAMUNDA_BASIC_AUTH_PASSWORD` | Basic auth password | — |
+| `CAMUNDA_BEARER_TOKEN` | Static bearer token (secret), sent as `Authorization: Bearer <token>` | — |
 | `CAMUNDA_DEFAULT_TENANT_ID` | Default tenant ID | `<default>` |
 | `CAMUNDA_TENANT_IDS` | Comma-separated tenant IDs for job activation (overrides `CAMUNDA_DEFAULT_TENANT_ID` for workers) | — |
 | `CAMUNDA_SDK_LOG_LEVEL` | Log level (`error`, `warn`, `info`, `debug`, `trace`, `silent`) | `error` |
@@ -324,9 +326,24 @@ For backpressure configuration variables, see [Global Backpressure](#global-back
 
 - **OAuth** — Automatic token management with singleflight refresh, caching, and retry
 - **Basic** — HTTP Basic Authentication
+- **Bearer** — Static bearer token (`CAMUNDA_BEARER_TOKEN`), sent unchanged on every request; no refresh
 - **None** — No authentication (local development)
 
-Auth strategy is auto-detected from environment variables when not explicitly set.
+Auth strategy is auto-detected from environment variables when not explicitly set: complete OAuth settings select `OAUTH`; otherwise a `CAMUNDA_BEARER_TOKEN` alone selects `BEARER`. `BEARER` without a token is a configuration error at client construction.
+
+### Connecting to a remote Nano (>= 0.16.0)
+
+Nano 0.16.0 and later only accept non-loopback connections when the server is started with `NANOBPM_API_TOKEN`, and every remote request must then present that token as a bearer token:
+
+```bash
+# Server side
+NANOBPM_API_TOKEN=my-secret-token nano ...
+
+# Client side
+export CAMUNDA_REST_ADDRESS=http://nano-host:8080
+export CAMUNDA_AUTH_STRATEGY=BEARER   # optional: inferred when only the token is set
+export CAMUNDA_BEARER_TOKEN=my-secret-token
+```
 
 ## Self-signed TLS / mTLS
 
