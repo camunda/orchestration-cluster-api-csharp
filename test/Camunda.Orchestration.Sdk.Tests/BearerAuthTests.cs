@@ -79,7 +79,7 @@ public class BearerAuthTests
             cfg[ConfigKeys.BearerToken] = token;
 
         var ex = Assert.Throws<CamundaConfigurationException>(() =>
-            new CamundaClient(new CamundaOptions { Config = cfg, HttpMessageHandler = new MockHttpMessageHandler() }));
+            new CamundaClient(new CamundaOptions { Config = cfg, Env = new Dictionary<string, string?>(), HttpMessageHandler = new MockHttpMessageHandler() }));
         Assert.Contains(ex.Errors, e => e.Code == ConfigErrorCode.MissingRequired && e.Message.Contains(ConfigKeys.BearerToken));
     }
 
@@ -96,6 +96,7 @@ public class BearerAuthTests
         using var server = new LoopbackServer();
         using var camunda = new CamundaClient(new CamundaOptions
         {
+            Env = new Dictionary<string, string?>(),
             Config = new Dictionary<string, string>
             {
                 [ConfigKeys.RestAddress] = server.BaseUrl,
