@@ -15,7 +15,7 @@ internal sealed class AuthHandler : DelegatingHandler
 {
     private readonly CamundaConfig _config;
     private readonly OAuthManager? _oauth;
-    private readonly string? _basicHeader;
+    private readonly string? _staticHeader;
     private readonly ILogger _logger;
     private readonly TimeProvider _timeProvider;
     private readonly object _tokenClientGate = new();
@@ -39,8 +39,12 @@ internal sealed class AuthHandler : DelegatingHandler
                 {
                     var encoded = Convert.ToBase64String(
                         Encoding.UTF8.GetBytes($"{config.Auth.Basic.Username}:{config.Auth.Basic.Password}"));
-                    _basicHeader = $"Basic {encoded}";
+                    _staticHeader = $"Basic {encoded}";
                 }
+                break;
+            case AuthStrategy.Bearer:
+                if (!string.IsNullOrWhiteSpace(config.Auth.Bearer?.Token))
+                    _staticHeader = $"Bearer {config.Auth.Bearer.Token}";
                 break;
         }
     }
@@ -52,9 +56,9 @@ internal sealed class AuthHandler : DelegatingHandler
             var token = await _oauth.GetTokenAsync(GetTokenClient(), ct);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
-        else if (_basicHeader != null)
+        else if (_staticHeader != null)
         {
-            request.Headers.TryAddWithoutValidation("Authorization", _basicHeader);
+            request.Headers.TryAddWithoutValidation("Authorization", _staticHeader);
         }
 
         // Authentication may have waited (token fetch): an unfenced job command whose lease
