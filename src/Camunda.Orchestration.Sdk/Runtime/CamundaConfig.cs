@@ -169,7 +169,7 @@ public sealed class TlsConfig
     /// Revocation checking for server chains validated against the custom CA.
     /// Defaults to <see cref="System.Security.Cryptography.X509Certificates.X509RevocationMode.NoCheck"/>
     /// so that private CAs without CRL/OCSP endpoints keep working. Opt in with
-    /// <c>Online</c> or <c>Offline</c> (env: <c>CAMUNDA_MTLS_REVOCATION_MODE</c>).
+    /// <c>Online</c> or <c>Offline</c> via <c>CAMUNDA_MTLS_REVOCATION_MODE</c> (environment variable or <c>CamundaOptions.Config</c>).
     /// </summary>
     public System.Security.Cryptography.X509Certificates.X509RevocationMode RevocationMode { get; init; }
         = System.Security.Cryptography.X509Certificates.X509RevocationMode.NoCheck;

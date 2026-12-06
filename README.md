@@ -394,7 +394,7 @@ Certificates are read once per client, not per request: the API connection reads
 
 ### Certificate revocation (opt-in)
 
-When a custom CA is configured, the SDK does not check certificate revocation by default (`CAMUNDA_MTLS_REVOCATION_MODE=nocheck`), so private CAs without CRL or OCSP endpoints keep working. To opt in, set `CAMUNDA_MTLS_REVOCATION_MODE=online` (fetch CRL/OCSP over the network) or `offline` (use only cached revocation data), or set `TlsConfig.RevocationMode` in code. With `online`, revocation is also checked for server chains trusted by the system store.
+When a custom CA is configured, the SDK does not check certificate revocation by default (`CAMUNDA_MTLS_REVOCATION_MODE=nocheck`), so private CAs without CRL or OCSP endpoints keep working. To opt in, set `CAMUNDA_MTLS_REVOCATION_MODE=online` (fetch CRL/OCSP over the network) or `offline` (use only cached revocation data), or pass the same key in code through `CamundaOptions.Config` (for example `Config = new Dictionary<string, string> { ["CAMUNDA_MTLS_REVOCATION_MODE"] = "online" }`). With `online`, revocation is also checked for server chains trusted by the system store.
 
 ### Key strength recommendations (CNSA 1.0)
 
