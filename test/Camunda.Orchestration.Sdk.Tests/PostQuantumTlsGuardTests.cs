@@ -32,7 +32,7 @@ public class PostQuantumTlsGuardTests
         {
             lineNo++;
             var line = raw.TrimStart();
-            if (line.StartsWith("//", StringComparison.Ordinal) || line.StartsWith("*", StringComparison.Ordinal))
+            if (line.StartsWith("//", StringComparison.Ordinal) || line.StartsWith('*'))
                 continue;
             foreach (var p in s_pinningPatterns)
             {
