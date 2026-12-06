@@ -29,7 +29,7 @@ internal static partial class CSharpClientGenerator
         Console.WriteLine($"[generator] Reading spec from {specPath}");
         Console.WriteLine($"[generator] Reading metadata from {metadataPath}");
 
-        using var fileStream = File.OpenRead(specPath);
+        using var fileStream = PreserveTypelessNullable(File.ReadAllText(specPath));
         var readResult = OpenApiModelFactory.LoadAsync(fileStream, OpenApiConstants.Json, new OpenApiReaderSettings()).GetAwaiter().GetResult();
         var doc = readResult.Document
             ?? throw new InvalidOperationException($"[generator] Failed to load OpenAPI document from {specPath}");
@@ -2516,12 +2516,16 @@ internal static partial class CSharpClientGenerator
     /// type-string comparisons remain stable. Returns null when the schema
     /// declares no type.
     /// </summary>
-    private static string? SchemaTypeName(IOpenApiSchema? schema)
+    internal static string? SchemaTypeName(IOpenApiSchema? schema)
     {
         if (schema?.Type is not { } t)
             return null;
         var nonNull = t & ~JsonSchemaType.Null;
-        if (nonNull == 0)
+        // More than one non-null type is a union. Microsoft.OpenApi 3.11+ folds a
+        // oneOf/anyOf of primitive-only branches (e.g. oneOf: [string, number])
+        // into such a multi-flag Type; treat it as untyped (object) as before,
+        // rather than narrowing it to whichever flag is tested first.
+        if (nonNull == 0 || (nonNull & (nonNull - 1)) != 0)
             return null;
         if (nonNull.HasFlag(JsonSchemaType.Object))
             return "object";
@@ -2542,9 +2546,52 @@ internal static partial class CSharpClientGenerator
     /// True when the schema is nullable. v1's <c>OpenApiSchema.Nullable</c>
     /// (OpenAPI 3.0 <c>nullable: true</c>) is normalised by the v3 reader into
     /// the <see cref="JsonSchemaType.Null"/> bit on <see cref="IOpenApiSchema.Type"/>.
+    /// <para>
+    /// Microsoft.OpenApi 3.11+ discards <c>nullable: true</c> when the schema has
+    /// no <c>type</c> (e.g. <c>nullable: true</c> + <c>allOf: [$ref]</c>), so
+    /// <see cref="PreserveTypelessNullable"/> tags those schemas with
+    /// <see cref="TypelessNullableExtension"/> before loading; it is honoured here too.
+    /// </para>
     /// </summary>
-    private static bool IsNullable(IOpenApiSchema? schema) =>
-        schema?.Type?.HasFlag(JsonSchemaType.Null) == true;
+    internal static bool IsNullable(IOpenApiSchema? schema) =>
+        schema?.Type?.HasFlag(JsonSchemaType.Null) == true
+        || schema?.Extensions?.ContainsKey(TypelessNullableExtension) == true;
+
+    /// <summary>Generator-private marker for a typeless <c>nullable: true</c> schema.</summary>
+    internal const string TypelessNullableExtension = "x-camunda-generator-nullable";
+
+    /// <summary>
+    /// Returns the spec as a stream in which every object carrying
+    /// <c>nullable: true</c> without a <c>type</c> also carries
+    /// <see cref="TypelessNullableExtension"/>, so the nullability survives loading.
+    /// </summary>
+    internal static MemoryStream PreserveTypelessNullable(string specJson)
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(specJson);
+        TagTypelessNullable(root);
+        return new MemoryStream(Encoding.UTF8.GetBytes(root?.ToJsonString() ?? specJson));
+    }
+
+    private static void TagTypelessNullable(System.Text.Json.Nodes.JsonNode? node)
+    {
+        switch (node)
+        {
+            case System.Text.Json.Nodes.JsonObject obj:
+                if (obj["nullable"] is System.Text.Json.Nodes.JsonValue nv
+                    && nv.TryGetValue<bool>(out var isNullable) && isNullable
+                    && !obj.ContainsKey("type"))
+                {
+                    obj[TypelessNullableExtension] = true;
+                }
+                foreach (var (_, child) in obj.ToList())
+                    TagTypelessNullable(child);
+                break;
+            case System.Text.Json.Nodes.JsonArray arr:
+                foreach (var child in arr)
+                    TagTypelessNullable(child);
+                break;
+        }
+    }
 
     /// <summary>
     /// Enumerates string enum values declared on a schema. v1 surfaced these as
