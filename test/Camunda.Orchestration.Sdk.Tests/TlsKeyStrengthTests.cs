@@ -214,6 +214,39 @@ public class TlsKeyStrengthTests
     }
 
     [Fact]
+    public void ValidateServerCertificate_CustomCa_UsesHandshakeIntermediates()
+    {
+        // leaf -> intermediate -> root, only the root is trusted. The intermediate comes only
+        // from the handshake chain, as when a server sends leaf + intermediate.
+        var (root, _) = CreateSelfSigned(KeyKind.EcP384, "CN=Root CA");
+        using (root)
+        using (var intermediate = IssueIntermediate(root))
+        using (var leaf = IssueServerCert(intermediate, KeyKind.EcP384))
+        using (var handshake = new X509Chain())
+        {
+            handshake.ChainPolicy.ExtraStore.Add(intermediate);
+            var cas = new X509Certificate2Collection { root };
+            Assert.False(TlsHelper.ValidateServerCertificate(
+                leaf, SslPolicyErrors.RemoteCertificateChainErrors, cas, X509RevocationMode.NoCheck));
+            Assert.True(TlsHelper.ValidateServerCertificate(
+                leaf, SslPolicyErrors.RemoteCertificateChainErrors, cas, X509RevocationMode.NoCheck, handshake));
+        }
+    }
+
+    private static X509Certificate2 IssueIntermediate(X509Certificate2 root)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        var req = new CertificateRequest("CN=Intermediate CA", key, HashAlgorithmName.SHA384);
+        req.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+        req.CertificateExtensions.Add(new X509KeyUsageExtension(
+            X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
+        req.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(req.PublicKey, false));
+        var notBefore = DateTimeOffset.UtcNow.AddMinutes(-5);
+        using var issued = req.Create(root, notBefore, notBefore.AddMonths(6), new byte[] { 1, 2, 3, 4 });
+        return issued.CopyWithPrivateKey(key);
+    }
+
+    [Fact]
     public void ValidateServerCertificate_PlatformTrusted_OfflineRebuildsChain()
     {
         // A chain the platform accepted (errors None) is re-validated under Offline. This leaf is

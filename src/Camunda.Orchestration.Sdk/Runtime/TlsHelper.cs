@@ -84,7 +84,7 @@ internal static class TlsHelper
         if (caCerts != null || revocationMode == X509RevocationMode.Offline)
         {
             handler.ServerCertificateCustomValidationCallback = (message, cert, chain, errors) =>
-                cert != null && ValidateServerCertificate(cert, errors, caCerts, revocationMode);
+                cert != null && ValidateServerCertificate(cert, errors, caCerts, revocationMode, chain);
         }
 
         return handler;
@@ -100,7 +100,8 @@ internal static class TlsHelper
         X509Certificate2 cert,
         System.Net.Security.SslPolicyErrors errors,
         X509Certificate2Collection? caCerts,
-        X509RevocationMode revocationMode)
+        X509RevocationMode revocationMode,
+        X509Chain? handshakeChain = null)
     {
         // Only chain trust errors may be overridden.
         if ((errors & ~System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors) != 0)
@@ -115,6 +116,7 @@ internal static class TlsHelper
             // The platform validated without cached revocation data: rebuild against the system store.
             using var systemChain = new X509Chain();
             systemChain.ChainPolicy.RevocationMode = X509RevocationMode.Offline;
+            AddIntermediates(systemChain, handshakeChain, leaf);
             return systemChain.Build(leaf);
         }
 
@@ -127,7 +129,24 @@ internal static class TlsHelper
         // Default NoCheck: private CAs often have no CRL/OCSP endpoint.
         // Online/Offline are opt-in via TlsConfig.RevocationMode.
         chain.ChainPolicy.RevocationMode = revocationMode;
+        AddIntermediates(chain, handshakeChain, leaf);
         return chain.Build(leaf);
+    }
+
+    /// <summary>
+    /// Seed <paramref name="target"/>'s ExtraStore with the certificates the server sent in the
+    /// handshake, so intermediates not present in the local store still build.
+    /// </summary>
+    private static void AddIntermediates(X509Chain target, X509Chain? handshakeChain, X509Certificate2 leaf)
+    {
+        if (handshakeChain == null)
+            return;
+        foreach (var element in handshakeChain.ChainElements)
+        {
+            if (!element.Certificate.RawData.AsSpan().SequenceEqual(leaf.RawData))
+                target.ChainPolicy.ExtraStore.Add(element.Certificate);
+        }
+        target.ChainPolicy.ExtraStore.AddRange(handshakeChain.ChainPolicy.ExtraStore);
     }
 
     /// <summary>
