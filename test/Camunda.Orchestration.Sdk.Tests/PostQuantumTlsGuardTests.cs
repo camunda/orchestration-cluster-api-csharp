@@ -1,4 +1,5 @@
-using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace Camunda.Orchestration.Sdk.Tests;
 
@@ -13,114 +14,29 @@ namespace Camunda.Orchestration.Sdk.Tests;
 /// </summary>
 public class PostQuantumTlsGuardTests
 {
-    private static readonly Regex[] s_pinningPatterns =
-    [
-        new(@"\bCipherSuitesPolicy\b", RegexOptions.Compiled),
-        new(@"\bEnabledSslProtocols\b", RegexOptions.Compiled),
-        new(@"\bSslProtocols\b", RegexOptions.Compiled),
-        new(@"\bTlsCipherSuite\b", RegexOptions.Compiled),
-        new(@"\bSecurityProtocol\b", RegexOptions.Compiled),
-        new(@"\bSecurityProtocolType\b", RegexOptions.Compiled),
-        new(@"\bECCurve\b", RegexOptions.Compiled),
-    ];
-
-    internal static IReadOnlyList<string> FindPins(string source)
+    private static readonly HashSet<string> s_pinningIdentifiers = new(StringComparer.Ordinal)
     {
-        var hits = new List<string>();
-        var code = StripComments(source);
-        foreach (var p in s_pinningPatterns)
-        {
-            foreach (Match m in p.Matches(code))
-            {
-                var lineNo = 1 + code.AsSpan(0, m.Index).Count('\n');
-                hits.Add($"{lineNo}: {m.Value}");
-            }
-        }
-
-        return hits;
-    }
+        "CipherSuitesPolicy",
+        "EnabledSslProtocols",
+        "SslProtocols",
+        "TlsCipherSuite",
+        "SecurityProtocol",
+        "SecurityProtocolType",
+        "ECCurve",
+    };
 
     /// <summary>
-    /// Replaces comment text with spaces (keeping newlines, so line numbers stay stable)
-    /// while preserving executable code, including code after a block-comment terminator
-    /// and string/char literals that merely look like comments.
+    /// Reports every identifier token that names a TLS pinning API. Uses the Roslyn
+    /// lexer, so comments and literal text are never matched, while code after any
+    /// comment/raw/interpolated string and expressions inside interpolation holes are.
     /// </summary>
-    internal static string StripComments(string source)
+    internal static IReadOnlyList<string> FindPins(string source)
     {
-        var sb = new System.Text.StringBuilder(source.Length);
-        var i = 0;
-        while (i < source.Length)
-        {
-            var c = source[i];
-            var next = i + 1 < source.Length ? source[i + 1] : '\0';
-            if (c == '/' && next == '/')
-            {
-                while (i < source.Length && source[i] != '\n')
-                {
-                    sb.Append(' ');
-                    i++;
-                }
-            }
-            else if (c == '/' && next == '*')
-            {
-                sb.Append("  ");
-                i += 2;
-                while (i < source.Length && !(source[i] == '*' && i + 1 < source.Length && source[i + 1] == '/'))
-                {
-                    sb.Append(source[i] == '\n' ? '\n' : ' ');
-                    i++;
-                }
-
-                if (i < source.Length)
-                {
-                    sb.Append("  ");
-                    i += 2;
-                }
-            }
-            else if (c == '@' && next == '"')
-            {
-                sb.Append("@\"");
-                i += 2;
-                while (i < source.Length)
-                {
-                    if (source[i] == '"' && i + 1 < source.Length && source[i + 1] == '"')
-                    {
-                        sb.Append("\"\"");
-                        i += 2;
-                        continue;
-                    }
-
-                    sb.Append(source[i]);
-                    if (source[i++] == '"')
-                        break;
-                }
-            }
-            else if (c == '"' || c == '\'')
-            {
-                sb.Append(c);
-                i++;
-                while (i < source.Length && source[i] != '\n')
-                {
-                    if (source[i] == '\\' && i + 1 < source.Length)
-                    {
-                        sb.Append(source, i, 2);
-                        i += 2;
-                        continue;
-                    }
-
-                    sb.Append(source[i]);
-                    if (source[i++] == c)
-                        break;
-                }
-            }
-            else
-            {
-                sb.Append(c);
-                i++;
-            }
-        }
-
-        return sb.ToString();
+        var root = CSharpSyntaxTree.ParseText(source).GetRoot();
+        return root.DescendantTokens(descendIntoTrivia: false)
+            .Where(t => t.IsKind(SyntaxKind.IdentifierToken) && s_pinningIdentifiers.Contains(t.ValueText))
+            .Select(t => $"{t.GetLocation().GetLineSpan().StartLinePosition.Line + 1}: {t.ValueText}")
+            .ToList();
     }
 
     [Theory]
@@ -136,6 +52,10 @@ public class PostQuantumTlsGuardTests
     [InlineData("/* TLS setup\n*/ handler.SslProtocols = protocols;")]
     [InlineData("/* a */ handler.SslProtocols = protocols; // trailing")]
     [InlineData("var u = \"http://x\"; handler.SslProtocols = protocols;")]
+    [InlineData("var json = \"\"\"\n{ \"note\": \"/*\" }\n\"\"\";\nhandler.SslProtocols = protocols;")]
+    [InlineData("var text = $\"{GetLabel(\"/*\")}\";\nhandler.SslProtocols = protocols;")]
+    [InlineData("var s = @$\"x {Get(\"/*\")}\"; handler.SslProtocols = protocols;")]
+    [InlineData("var t = $\"{handler.SslProtocols = protocols}\";")]
     public void DetectorFlagsTlsPinning(string snippet)
     {
         Assert.NotEmpty(FindPins(snippet));
@@ -154,7 +74,10 @@ public class PostQuantumTlsGuardTests
     [InlineData("var x = 1; /* SecurityProtocol is left to the OS */")]
     [InlineData("/*\n * EnabledSslProtocols must not be pinned\n */\nvar x = 1;")]
     [InlineData("/// <summary>CipherSuitesPolicy is not set.</summary>")]
-    public void DetectorIgnoresPinningTermsInComments(string snippet)
+    [InlineData("logger.LogDebug(\"SslProtocols are left at OS defaults\");")]
+    [InlineData("var j = \"\"\"\nSecurityProtocol\n\"\"\";")]
+    [InlineData("var c = $\"EnabledSslProtocols {x}\";")]
+    public void DetectorIgnoresPinningTermsInCommentsAndLiterals(string snippet)
     {
         Assert.Empty(FindPins(snippet));
     }
