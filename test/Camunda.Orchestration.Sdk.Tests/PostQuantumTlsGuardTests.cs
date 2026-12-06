@@ -23,6 +23,7 @@ public class PostQuantumTlsGuardTests
         "SecurityProtocol",
         "SecurityProtocolType",
         "ECCurve",
+        "EncryptionPolicy",
     };
 
     /// <summary>
@@ -30,13 +31,24 @@ public class PostQuantumTlsGuardTests
     /// lexer, so comments and literal text are never matched, while code after any
     /// comment/raw/interpolated string and expressions inside interpolation holes are.
     /// </summary>
-    internal static IReadOnlyList<string> FindPins(string source)
+    internal static IReadOnlyList<string> FindPins(string source) => FindPins(source, 0);
+
+    // Code inside inactive #if/#elif/#else branches is lexed as DisabledTextTrivia (no
+    // preprocessor symbols are defined here), so re-lex that text recursively: every
+    // branch is scanned, with the same comment/literal filtering.
+    private static List<string> FindPins(string source, int lineOffset)
     {
         var root = CSharpSyntaxTree.ParseText(source).GetRoot();
-        return root.DescendantTokens(descendIntoTrivia: false)
+        var hits = root.DescendantTokens(descendIntoTrivia: false)
             .Where(t => t.IsKind(SyntaxKind.IdentifierToken) && s_pinningIdentifiers.Contains(t.ValueText))
-            .Select(t => $"{t.GetLocation().GetLineSpan().StartLinePosition.Line + 1}: {t.ValueText}")
+            .Select(t => $"{t.GetLocation().GetLineSpan().StartLinePosition.Line + 1 + lineOffset}: {t.ValueText}")
             .ToList();
+        foreach (var trivia in root.DescendantTrivia(descendIntoTrivia: true).Where(t => t.IsKind(SyntaxKind.DisabledTextTrivia)))
+        {
+            hits.AddRange(FindPins(trivia.ToFullString(), lineOffset + trivia.GetLocation().GetLineSpan().StartLinePosition.Line));
+        }
+
+        return hits;
     }
 
     [Theory]
@@ -56,6 +68,11 @@ public class PostQuantumTlsGuardTests
     [InlineData("var text = $\"{GetLabel(\"/*\")}\";\nhandler.SslProtocols = protocols;")]
     [InlineData("var s = @$\"x {Get(\"/*\")}\"; handler.SslProtocols = protocols;")]
     [InlineData("var t = $\"{handler.SslProtocols = protocols}\";")]
+    [InlineData("handler.SslOptions.EncryptionPolicy = EncryptionPolicy.NoEncryption;")]
+    [InlineData("#if NET8_0\nhandler.SslProtocols = protocols;\n#endif")]
+    [InlineData("#if NET8_0\nvar x = 1;\n#else\nhandler.SslProtocols = protocols;\n#endif")]
+    [InlineData("#if A\nvar x = 1;\n#elif B\nhandler.SslProtocols = protocols;\n#endif")]
+    [InlineData("#if A\n#if B\nhandler.SslProtocols = protocols;\n#endif\n#endif")]
     public void DetectorFlagsTlsPinning(string snippet)
     {
         Assert.NotEmpty(FindPins(snippet));
@@ -77,6 +94,7 @@ public class PostQuantumTlsGuardTests
     [InlineData("logger.LogDebug(\"SslProtocols are left at OS defaults\");")]
     [InlineData("var j = \"\"\"\nSecurityProtocol\n\"\"\";")]
     [InlineData("var c = $\"EnabledSslProtocols {x}\";")]
+    [InlineData("#if DEBUG\n// SslProtocols left to OS\nvar s = \"SecurityProtocol\";\n#endif")]
     public void DetectorIgnoresPinningTermsInCommentsAndLiterals(string snippet)
     {
         Assert.Empty(FindPins(snippet));
