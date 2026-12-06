@@ -233,6 +233,23 @@ public class TlsKeyStrengthTests
         }
     }
 
+    [Theory]
+    [InlineData(X509RevocationMode.NoCheck)]
+    [InlineData(X509RevocationMode.Offline)]
+    public void ValidateServerCertificate_CustomCaRebuildRequiresServerAuthEku(X509RevocationMode mode)
+    {
+        // Every chain rebuild must keep the handshake's server-authentication EKU requirement:
+        // a client-auth-only certificate from the trusted CA must not pass as a server.
+        var (ca, _) = CreateSelfSigned(KeyKind.EcP384, "CN=Eku CA");
+        using (ca)
+        using (var clientOnly = IssueServerCert(ca, KeyKind.EcP384, "1.3.6.1.5.5.7.3.2"))
+        {
+            var cas = new X509Certificate2Collection { ca };
+            Assert.False(TlsHelper.ValidateServerCertificate(
+                clientOnly, SslPolicyErrors.RemoteCertificateChainErrors, cas, mode));
+        }
+    }
+
     private static X509Certificate2 IssueIntermediate(X509Certificate2 root)
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP384);
@@ -289,7 +306,7 @@ public class TlsKeyStrengthTests
         await serverTask;
     }
 
-    private static X509Certificate2 IssueServerCert(X509Certificate2 ca, KeyKind kind)
+    private static X509Certificate2 IssueServerCert(X509Certificate2 ca, KeyKind kind, string ekuOid = "1.3.6.1.5.5.7.3.1")
     {
         // Leaf key matches the CA family; the chain is what this test varies.
         using var leafKey = ECDsa.Create(kind == KeyKind.EcP256 ? ECCurve.NamedCurves.nistP256 : ECCurve.NamedCurves.nistP384);
@@ -298,7 +315,7 @@ public class TlsKeyStrengthTests
         san.AddDnsName("localhost");
         req.CertificateExtensions.Add(san.Build());
         req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
-            new OidCollection { new Oid("1.3.6.1.5.5.7.3.1") }, false));
+            new OidCollection { new Oid(ekuOid) }, false));
         var notBefore = DateTimeOffset.UtcNow.AddMinutes(-5);
         using var issued = req.Create(ca, notBefore, notBefore.AddMonths(1), new byte[] { 9, 8, 7, 6 });
         using var withKey = issued.CopyWithPrivateKey(leafKey);

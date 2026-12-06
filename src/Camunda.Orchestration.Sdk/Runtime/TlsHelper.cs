@@ -116,6 +116,7 @@ internal static class TlsHelper
             // The platform validated without cached revocation data: rebuild against the system store.
             using var systemChain = new X509Chain();
             systemChain.ChainPolicy.RevocationMode = X509RevocationMode.Offline;
+            RequireServerAuth(systemChain);
             AddIntermediates(systemChain, handshakeChain, leaf);
             return systemChain.Build(leaf);
         }
@@ -129,9 +130,19 @@ internal static class TlsHelper
         // Default NoCheck: private CAs often have no CRL/OCSP endpoint.
         // Online/Offline are opt-in via TlsConfig.RevocationMode.
         chain.ChainPolicy.RevocationMode = revocationMode;
+        RequireServerAuth(chain);
         AddIntermediates(chain, handshakeChain, leaf);
         return chain.Build(leaf);
     }
+
+    private static readonly Oid ServerAuthOid = new("1.3.6.1.5.5.7.3.1");
+
+    /// <summary>
+    /// Keep the handshake's server-authentication EKU requirement on a rebuilt chain, so a
+    /// certificate restricted to another purpose (e.g. client auth) cannot pass as a server.
+    /// </summary>
+    private static void RequireServerAuth(X509Chain target) =>
+        target.ChainPolicy.ApplicationPolicy.Add(ServerAuthOid);
 
     /// <summary>
     /// Seed <paramref name="target"/>'s ExtraStore with the certificates the server sent in the
