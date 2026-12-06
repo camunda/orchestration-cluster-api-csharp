@@ -19,7 +19,7 @@ public class PostQuantumTlsGuardTests
         new(@"\bEnabledSslProtocols\b", RegexOptions.Compiled),
         new(@"\bSslProtocols\b", RegexOptions.Compiled),
         new(@"\bTlsCipherSuite\b", RegexOptions.Compiled),
-        new(@"\bServicePointManager\s*\.\s*SecurityProtocol\b", RegexOptions.Compiled),
+        new(@"\bSecurityProtocol\b", RegexOptions.Compiled),
         new(@"\bSecurityProtocolType\b", RegexOptions.Compiled),
         new(@"\bECCurve\b", RegexOptions.Compiled),
     ];
@@ -27,21 +27,100 @@ public class PostQuantumTlsGuardTests
     internal static IReadOnlyList<string> FindPins(string source)
     {
         var hits = new List<string>();
-        var lineNo = 0;
-        foreach (var raw in source.Split('\n'))
+        var code = StripComments(source);
+        foreach (var p in s_pinningPatterns)
         {
-            lineNo++;
-            var line = raw.TrimStart();
-            if (line.StartsWith("//", StringComparison.Ordinal) || line.StartsWith('*'))
-                continue;
-            foreach (var p in s_pinningPatterns)
+            foreach (Match m in p.Matches(code))
             {
-                if (p.IsMatch(raw))
-                    hits.Add($"{lineNo}: {raw.Trim()}");
+                var lineNo = 1 + code.AsSpan(0, m.Index).Count('\n');
+                hits.Add($"{lineNo}: {m.Value}");
             }
         }
 
         return hits;
+    }
+
+    /// <summary>
+    /// Replaces comment text with spaces (keeping newlines, so line numbers stay stable)
+    /// while preserving executable code, including code after a block-comment terminator
+    /// and string/char literals that merely look like comments.
+    /// </summary>
+    internal static string StripComments(string source)
+    {
+        var sb = new System.Text.StringBuilder(source.Length);
+        var i = 0;
+        while (i < source.Length)
+        {
+            var c = source[i];
+            var next = i + 1 < source.Length ? source[i + 1] : '\0';
+            if (c == '/' && next == '/')
+            {
+                while (i < source.Length && source[i] != '\n')
+                {
+                    sb.Append(' ');
+                    i++;
+                }
+            }
+            else if (c == '/' && next == '*')
+            {
+                sb.Append("  ");
+                i += 2;
+                while (i < source.Length && !(source[i] == '*' && i + 1 < source.Length && source[i + 1] == '/'))
+                {
+                    sb.Append(source[i] == '\n' ? '\n' : ' ');
+                    i++;
+                }
+
+                if (i < source.Length)
+                {
+                    sb.Append("  ");
+                    i += 2;
+                }
+            }
+            else if (c == '@' && next == '"')
+            {
+                sb.Append("@\"");
+                i += 2;
+                while (i < source.Length)
+                {
+                    if (source[i] == '"' && i + 1 < source.Length && source[i + 1] == '"')
+                    {
+                        sb.Append("\"\"");
+                        i += 2;
+                        continue;
+                    }
+
+                    sb.Append(source[i]);
+                    if (source[i++] == '"')
+                        break;
+                }
+            }
+            else if (c == '"' || c == '\'')
+            {
+                sb.Append(c);
+                i++;
+                while (i < source.Length && source[i] != '\n')
+                {
+                    if (source[i] == '\\' && i + 1 < source.Length)
+                    {
+                        sb.Append(source, i, 2);
+                        i += 2;
+                        continue;
+                    }
+
+                    sb.Append(source[i]);
+                    if (source[i++] == c)
+                        break;
+                }
+            }
+            else
+            {
+                sb.Append(c);
+                i++;
+            }
+        }
+
+        return sb.ToString();
     }
 
     [Theory]
@@ -52,6 +131,11 @@ public class PostQuantumTlsGuardTests
     [InlineData("handler.SslProtocols = protocols;")]
     [InlineData("handler.SslProtocols = Tls12;")]
     [InlineData("using static System.Security.Authentication.SslProtocols;")]
+    [InlineData("ServicePointManager\n    .SecurityProtocol = configuredProtocols;")]
+    [InlineData("using static System.Net.ServicePointManager;\nSecurityProtocol = configuredProtocols;")]
+    [InlineData("/* TLS setup\n*/ handler.SslProtocols = protocols;")]
+    [InlineData("/* a */ handler.SslProtocols = protocols; // trailing")]
+    [InlineData("var u = \"http://x\"; handler.SslProtocols = protocols;")]
     public void DetectorFlagsTlsPinning(string snippet)
     {
         Assert.NotEmpty(FindPins(snippet));
@@ -63,6 +147,16 @@ public class PostQuantumTlsGuardTests
         const string ok = "handler.SslOptions.RemoteCertificateValidationCallback = Validate;\n"
             + "handler.SslOptions.ClientCertificates = certs;";
         Assert.Empty(FindPins(ok));
+    }
+
+    [Theory]
+    [InlineData("var x = 1; // do not set SslProtocols here")]
+    [InlineData("var x = 1; /* SecurityProtocol is left to the OS */")]
+    [InlineData("/*\n * EnabledSslProtocols must not be pinned\n */\nvar x = 1;")]
+    [InlineData("/// <summary>CipherSuitesPolicy is not set.</summary>")]
+    public void DetectorIgnoresPinningTermsInComments(string snippet)
+    {
+        Assert.Empty(FindPins(snippet));
     }
 
     [Fact]
