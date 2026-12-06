@@ -492,7 +492,8 @@ public static class ConfigurationHydrator
                     StartupJitterMaxSeconds = workerJitter,
                 }
                 : null,
-            Tls = hasTls
+            // A non-default revocation mode alone also needs a TLS config, or the opt-in is lost.
+            Tls = hasTls || revocationMode != System.Security.Cryptography.X509Certificates.X509RevocationMode.NoCheck
                 ? new TlsConfig
                 {
                     Cert = rawMap.GetValueOrDefault(ConfigKeys.MtlsCert),

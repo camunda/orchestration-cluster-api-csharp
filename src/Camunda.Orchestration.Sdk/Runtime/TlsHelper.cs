@@ -66,41 +66,68 @@ internal static class TlsHelper
             handler.CheckCertificateRevocationList = true;
         }
 
+        X509Certificate2Collection? caCerts = null;
         if (caPem != null)
         {
-            var caCerts = new X509Certificate2Collection();
+            caCerts = new X509Certificate2Collection();
             caCerts.ImportFromPem(caPem);
             if (logger != null)
             {
                 foreach (var caCert in caCerts)
                     WarnIfWeakKey(caCert, logger);
             }
+        }
 
+        // A callback is needed for a custom CA, and for Offline mode: the platform only
+        // checks revocation online (CheckCertificateRevocationList), so system-trusted chains
+        // must be re-validated with the cached revocation data.
+        if (caCerts != null || revocationMode == X509RevocationMode.Offline)
+        {
             handler.ServerCertificateCustomValidationCallback = (message, cert, chain, errors) =>
-            {
-                if (errors == System.Net.Security.SslPolicyErrors.None)
-                    return true;
-
-                // Only override chain trust errors. Hostname mismatch or
-                // cert-not-available must still fail to preserve TLS security.
-                if ((errors & ~System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors) != 0)
-                    return false;
-
-                // Build a chain with the custom CA(s) to validate the server cert.
-                if (cert == null || chain == null)
-                    return false;
-
-                chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-                chain.ChainPolicy.CustomTrustStore.Clear();
-                chain.ChainPolicy.CustomTrustStore.AddRange(caCerts);
-                // Default NoCheck: private CAs often have no CRL/OCSP endpoint.
-                // Online/Offline are opt-in via TlsConfig.RevocationMode.
-                chain.ChainPolicy.RevocationMode = revocationMode;
-                return chain.Build(new X509Certificate2(cert));
-            };
+                cert != null && ValidateServerCertificate(cert, errors, caCerts, revocationMode);
         }
 
         return handler;
+    }
+
+    /// <summary>
+    /// Validate a server certificate. Hostname mismatch or a missing certificate always fails.
+    /// A platform-trusted chain is accepted, re-checked with cached revocation data in
+    /// <see cref="X509RevocationMode.Offline"/> mode. An untrusted chain is accepted only when
+    /// it builds to one of <paramref name="caCerts"/> under <paramref name="revocationMode"/>.
+    /// </summary>
+    internal static bool ValidateServerCertificate(
+        X509Certificate2 cert,
+        System.Net.Security.SslPolicyErrors errors,
+        X509Certificate2Collection? caCerts,
+        X509RevocationMode revocationMode)
+    {
+        // Only chain trust errors may be overridden.
+        if ((errors & ~System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors) != 0)
+            return false;
+
+        using var leaf = new X509Certificate2(cert);
+        if (errors == System.Net.Security.SslPolicyErrors.None)
+        {
+            if (revocationMode != X509RevocationMode.Offline)
+                return true;
+
+            // The platform validated without cached revocation data: rebuild against the system store.
+            using var systemChain = new X509Chain();
+            systemChain.ChainPolicy.RevocationMode = X509RevocationMode.Offline;
+            return systemChain.Build(leaf);
+        }
+
+        if (caCerts == null || caCerts.Count == 0)
+            return false;
+
+        using var chain = new X509Chain();
+        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+        chain.ChainPolicy.CustomTrustStore.AddRange(caCerts);
+        // Default NoCheck: private CAs often have no CRL/OCSP endpoint.
+        // Online/Offline are opt-in via TlsConfig.RevocationMode.
+        chain.ChainPolicy.RevocationMode = revocationMode;
+        return chain.Build(leaf);
     }
 
     /// <summary>

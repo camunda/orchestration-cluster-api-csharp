@@ -134,6 +134,101 @@ public class TlsKeyStrengthTests
         Assert.Contains("CAMUNDA_MTLS_REVOCATION_MODE", ex.Message);
     }
 
+    [Theory]
+    [InlineData("online", X509RevocationMode.Online)]
+    [InlineData("offline", X509RevocationMode.Offline)]
+    public void RevocationMode_AloneStillCreatesTlsConfig(string raw, X509RevocationMode expected)
+    {
+        var config = ConfigurationHydrator.Hydrate(env: new Dictionary<string, string?>
+        {
+            ["CAMUNDA_MTLS_REVOCATION_MODE"] = raw,
+        });
+        Assert.NotNull(config.Tls);
+        Assert.Equal(expected, config.Tls!.RevocationMode);
+        using var handler = TlsHelper.BuildHandler(config.Tls);
+        Assert.NotNull(handler);
+    }
+
+    [Fact]
+    public void RevocationMode_NoCheckWithoutCertificates_HasNoTlsConfig()
+    {
+        var config = ConfigurationHydrator.Hydrate(env: new Dictionary<string, string?>
+        {
+            ["CAMUNDA_MTLS_REVOCATION_MODE"] = "nocheck",
+        });
+        Assert.Null(config.Tls);
+    }
+
+    [Theory]
+    [InlineData(X509RevocationMode.NoCheck, false)]
+    [InlineData(X509RevocationMode.Online, true)]
+    [InlineData(X509RevocationMode.Offline, false)]
+    public void BuildHandler_EnablesPlatformRevocationOnlyForOnline(X509RevocationMode mode, bool expected)
+    {
+        var (ca, _) = CreateSelfSigned(KeyKind.EcP384, "CN=Rev CA");
+        using (ca)
+        {
+            foreach (var tls in new[]
+            {
+                new TlsConfig { Ca = ca.ExportCertificatePem(), RevocationMode = mode },
+                new TlsConfig { RevocationMode = mode },
+            })
+            {
+                using var handler = TlsHelper.BuildHandler(tls)!;
+                Assert.Equal(expected, handler.CheckCertificateRevocationList);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(X509RevocationMode.NoCheck, true)]
+    [InlineData(X509RevocationMode.Online, false)]
+    [InlineData(X509RevocationMode.Offline, false)]
+    public void ValidateServerCertificate_CustomCaChainWithoutRevocationData(X509RevocationMode mode, bool expected)
+    {
+        // The leaf has no CRL/OCSP endpoint, so any revocation check must fail closed.
+        var (ca, _) = CreateSelfSigned(KeyKind.EcP384, "CN=Rev CA");
+        using (ca)
+        using (var leaf = IssueServerCert(ca, KeyKind.EcP384))
+        {
+            var cas = new X509Certificate2Collection { ca };
+            Assert.Equal(expected, TlsHelper.ValidateServerCertificate(
+                leaf, SslPolicyErrors.RemoteCertificateChainErrors, cas, mode));
+        }
+    }
+
+    [Theory]
+    [InlineData(X509RevocationMode.NoCheck)]
+    [InlineData(X509RevocationMode.Online)]
+    [InlineData(X509RevocationMode.Offline)]
+    public void ValidateServerCertificate_NonChainErrorsAlwaysFail(X509RevocationMode mode)
+    {
+        var (ca, _) = CreateSelfSigned(KeyKind.EcP384, "CN=Rev CA");
+        using (ca)
+        using (var leaf = IssueServerCert(ca, KeyKind.EcP384))
+        {
+            var cas = new X509Certificate2Collection { ca };
+            Assert.False(TlsHelper.ValidateServerCertificate(
+                leaf, SslPolicyErrors.RemoteCertificateNameMismatch | SslPolicyErrors.RemoteCertificateChainErrors, cas, mode));
+        }
+    }
+
+    [Fact]
+    public void ValidateServerCertificate_PlatformTrusted_OfflineRebuildsChain()
+    {
+        // A chain the platform accepted (errors None) is re-validated under Offline. This leaf is
+        // not in the system store, so the rebuild fails: proof the Offline policy is applied.
+        var (ca, _) = CreateSelfSigned(KeyKind.EcP384, "CN=Rev CA");
+        using (ca)
+        using (var leaf = IssueServerCert(ca, KeyKind.EcP384))
+        {
+            var cas = new X509Certificate2Collection { ca };
+            Assert.True(TlsHelper.ValidateServerCertificate(leaf, SslPolicyErrors.None, cas, X509RevocationMode.NoCheck));
+            Assert.True(TlsHelper.ValidateServerCertificate(leaf, SslPolicyErrors.None, cas, X509RevocationMode.Online));
+            Assert.False(TlsHelper.ValidateServerCertificate(leaf, SslPolicyErrors.None, cas, X509RevocationMode.Offline));
+        }
+    }
+
     // ---------------------------------------------------------------------
     // Regression: the default configuration still connects to P-256 chains.
     // ---------------------------------------------------------------------
