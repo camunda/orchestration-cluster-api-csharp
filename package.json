@@ -14,7 +14,7 @@
     "semantic-release": "25.0.9"
   },
   "overrides": {
-    "npm@11": "^11.21.2",
+    "npm@11": "^11.21.3",
     "handlebars@4": "^4.7.10",
     "js-yaml@4": "^4.3.2",
     "lodash@4": "4.18.1",
