@@ -319,6 +319,7 @@ The SDK uses environment variables for configuration, matching the [JS SDK](http
 | `CAMUNDA_MTLS_KEY_PATH` | Path to client private key (PEM) | — |
 | `CAMUNDA_MTLS_CA_PATH` | Path to CA bundle (PEM) | — |
 | `CAMUNDA_MTLS_KEY_PASSPHRASE` | Passphrase for encrypted private key | — |
+| `CAMUNDA_MTLS_REVOCATION_MODE` | Revocation checking for server chains validated against the custom CA: `nocheck`, `online` or `offline` | `nocheck` |
 
 For backpressure configuration variables, see [Global Backpressure](#global-backpressure-adaptive-concurrency).
 
@@ -390,6 +391,16 @@ CAMUNDA_MTLS_KEY_PATH=/path/to/client.key
 Inline PEM values (`CAMUNDA_MTLS_CERT`, `CAMUNDA_MTLS_KEY`, `CAMUNDA_MTLS_CA`) take precedence over their `_PATH` counterparts. TLS is applied to all outbound calls, including OAuth token requests.
 
 Certificates are read once per client, not per request: the API connection reads them when the client is created, and the OAuth token connection reads them the first time a token is fetched and then reuses that connection. After rotating a certificate or key on disk, create a new client (and dispose the old one) to pick it up.
+
+### Certificate revocation (opt-in)
+
+When a custom CA is configured, the SDK does not check certificate revocation by default (`CAMUNDA_MTLS_REVOCATION_MODE=nocheck`), so private CAs without CRL or OCSP endpoints keep working. To opt in, set `CAMUNDA_MTLS_REVOCATION_MODE=online` (fetch CRL/OCSP over the network) or `offline` (use only cached revocation data), or set `TlsConfig.RevocationMode` in code. With `online`, revocation is also checked for server chains trusted by the system store.
+
+### Key strength recommendations (CNSA 1.0)
+
+For client keys and private CAs, use **ECDSA P-384** or **RSA-3072 and above**, as recommended by CNSA 1.0. Google Chrome stops trusting TLS chains that contain an ECDSA P-256 CA key from **2027-03-15**, and P-256 should be treated as near its end of life. The SDK keeps working with P-256 and RSA-2048 material: when the configured client certificate or CA uses an EC P-256 key or an RSA key under 3072 bits, it logs one warning naming the key type and carries on. It never rejects such material, and it connects to any server chain the platform trusts, P-256 included.
+
+The SDK deliberately does not pin TLS versions, cipher suites or key-exchange groups, so hybrid post-quantum key exchange (X25519MLKEM768) is negotiated whenever the platform and server support it (see [Post-quantum TLS](#post-quantum-tls)).
 
 No code changes are needed — the SDK picks up TLS configuration from environment variables automatically:
 

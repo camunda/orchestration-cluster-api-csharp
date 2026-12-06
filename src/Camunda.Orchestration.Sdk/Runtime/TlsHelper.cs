@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using Microsoft.Extensions.Logging;
 
 namespace Camunda.Orchestration.Sdk;
 
@@ -17,7 +19,12 @@ internal static class TlsHelper
     /// <summary>
     /// Create an <see cref="HttpClientHandler"/> from the TLS configuration, or <c>null</c> if no TLS config is set.
     /// </summary>
-    public static HttpClientHandler? BuildHandler(TlsConfig? tls)
+    /// <remarks>
+    /// The handler never restricts TLS versions, cipher suites or key-exchange groups, so the
+    /// platform can negotiate hybrid post-quantum key exchange (X25519MLKEM768). Weak client
+    /// keys (EC P-256 or smaller, RSA under 3072 bits) only produce a warning — they are never rejected.
+    /// </remarks>
+    public static HttpClientHandler? BuildHandler(TlsConfig? tls, ILogger? logger = null)
     {
         if (tls == null)
             return null;
@@ -42,6 +49,9 @@ internal static class TlsHelper
                 X509KeyStorageFlags.Exportable);
             clientCert.Dispose();
 
+            if (logger != null)
+                WarnIfWeakKey(exportable, logger);
+
             handler.ClientCertificateOptions = ClientCertificateOption.Manual;
             handler.ClientCertificates.Add(exportable);
         }
@@ -49,10 +59,22 @@ internal static class TlsHelper
         // Load custom CA (for trusting self-signed server certs).
         // Supports PEM bundles containing multiple certificates.
         var caPem = tls.Ca ?? ReadPath(tls.CaPath);
+        var revocationMode = tls.RevocationMode;
+        if (revocationMode == X509RevocationMode.Online)
+        {
+            // Opt-in: also check revocation for chains trusted by the system store.
+            handler.CheckCertificateRevocationList = true;
+        }
+
         if (caPem != null)
         {
             var caCerts = new X509Certificate2Collection();
             caCerts.ImportFromPem(caPem);
+            if (logger != null)
+            {
+                foreach (var caCert in caCerts)
+                    WarnIfWeakKey(caCert, logger);
+            }
 
             handler.ServerCertificateCustomValidationCallback = (message, cert, chain, errors) =>
             {
@@ -71,12 +93,45 @@ internal static class TlsHelper
                 chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
                 chain.ChainPolicy.CustomTrustStore.Clear();
                 chain.ChainPolicy.CustomTrustStore.AddRange(caCerts);
-                chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+                // Default NoCheck: private CAs often have no CRL/OCSP endpoint.
+                // Online/Offline are opt-in via TlsConfig.RevocationMode.
+                chain.ChainPolicy.RevocationMode = revocationMode;
                 return chain.Build(new X509Certificate2(cert));
             };
         }
 
         return handler;
+    }
+
+    /// <summary>
+    /// Describe a key that is below CNSA 1.0 strength (EC P-256 or smaller, RSA under 3072 bits),
+    /// or <c>null</c> when the key is strong enough or of another type.
+    /// </summary>
+    internal static string? DescribeWeakKey(X509Certificate2 cert)
+    {
+        using (var ec = cert.GetECDsaPublicKey())
+        {
+            if (ec != null)
+                return ec.KeySize <= 256 ? $"EC P-{ec.KeySize}" : null;
+        }
+        using (var rsa = cert.GetRSAPublicKey())
+        {
+            if (rsa != null)
+                return rsa.KeySize < 3072 ? $"RSA-{rsa.KeySize}" : null;
+        }
+        return null;
+    }
+
+    private static void WarnIfWeakKey(X509Certificate2 cert, ILogger logger)
+    {
+        var weak = DescribeWeakKey(cert);
+        if (weak != null && logger.IsEnabled(LogLevel.Warning))
+        {
+            logger.LogWarning(
+                "TLS certificate {Subject} uses a {KeyType} key. CNSA 1.0 recommends ECDSA P-384 or RSA-3072 and above "
+                + "(Chrome distrusts P-256 CA keys from 2027-03-15). The SDK still uses this certificate.",
+                cert.Subject, weak);
+        }
     }
 
     private static string? ReadPath(string? path)

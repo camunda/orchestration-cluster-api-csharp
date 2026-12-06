@@ -22,8 +22,9 @@ public class TlsTests : IDisposable
         Directory.CreateDirectory(_tmpDir);
 
         // Generate a self-signed CA cert
-        using var caKey = RSA.Create(2048);
-        var caReq = new CertificateRequest("CN=test-ca", caKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        // CNSA 1.0 strength fixtures (ECDSA P-384); P-256 compatibility is covered in TlsKeyStrengthTests.
+        using var caKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        var caReq = new CertificateRequest("CN=test-ca", caKey, HashAlgorithmName.SHA384);
         caReq.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
         var notBefore = DateTimeOffset.UtcNow;
         var notAfter = notBefore.AddYears(10);
@@ -31,8 +32,8 @@ public class TlsTests : IDisposable
         _caCertPem = caCert.ExportCertificatePem();
 
         // Generate a client cert signed by the CA
-        using var clientKey = RSA.Create(2048);
-        var clientReq = new CertificateRequest("CN=test-client", clientKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var clientKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        var clientReq = new CertificateRequest("CN=test-client", clientKey, HashAlgorithmName.SHA384);
         using var clientCert = clientReq.Create(caCert, notBefore, notAfter, new byte[] { 1, 2, 3, 4 });
         _clientCertPem = clientCert.ExportCertificatePem();
         _clientKeyPem = clientKey.ExportPkcs8PrivateKeyPem();
