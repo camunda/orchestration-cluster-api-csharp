@@ -1340,12 +1340,14 @@ TYPE Camunda.Orchestration.Sdk.AuthConfig : sealed class
   CTOR ()
   PROP Camunda.Orchestration.Sdk.AuthStrategy Strategy { get; init; }
   PROP Camunda.Orchestration.Sdk.BasicAuthConfig? Basic { get; init; }
+  PROP Camunda.Orchestration.Sdk.BearerAuthConfig? Bearer { get; init; }
 
 TYPE Camunda.Orchestration.Sdk.AuthStrategy : enum interfaces=[System.IComparable,System.IConvertible,System.IFormattable,System.ISpanFormattable]
   underlying=System.Int32
   MEMBER None = 0
   MEMBER OAuth = 1
   MEMBER Basic = 2
+  MEMBER Bearer = 3
 
 TYPE Camunda.Orchestration.Sdk.AuthenticatedCamundaUserResult : sealed class
   CTOR ()
@@ -1759,6 +1761,10 @@ TYPE Camunda.Orchestration.Sdk.BatchOperationTypeFilterProperty : sealed class
   PROP Camunda.Orchestration.Sdk.LikeFilter? Like { get; set; } [JsonPropertyName("$like")]
   PROP System.Boolean? Exists { get; set; } [JsonPropertyName("$exists")]
   PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.BatchOperationTypeEnum>? In { get; set; } [JsonPropertyName("$in")]
+
+TYPE Camunda.Orchestration.Sdk.BearerAuthConfig : sealed class
+  CTOR ()
+  PROP System.String? Token { get; init; }
 
 TYPE Camunda.Orchestration.Sdk.BpmnErrorException : sealed class base=System.Exception interfaces=[System.Runtime.Serialization.ISerializable]
   CTOR (System.String errorCode, System.String? errorMessage = null, System.Object? variables = null)
