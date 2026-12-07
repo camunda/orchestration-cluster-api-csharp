@@ -1,3 +1,10 @@
+# [11.0.0-alpha.34](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.33...v11.0.0-alpha.34) (2026-12-07)
+
+
+### Bug Fixes
+
+* **gen:** map typed allOf ref to composite filter property to its ref ([#647](https://github.com/camunda/orchestration-cluster-api-csharp/issues/647)) ([5c2dcd3](https://github.com/camunda/orchestration-cluster-api-csharp/commit/5c2dcd35deb7fa68d85f7cab130d304f6b601c7c)), closes [#644](https://github.com/camunda/orchestration-cluster-api-csharp/issues/644)
+
 # [11.0.0-alpha.33](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.32...v11.0.0-alpha.33) (2026-12-07)
 
 
