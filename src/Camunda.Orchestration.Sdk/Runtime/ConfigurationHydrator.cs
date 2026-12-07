@@ -351,6 +351,30 @@ public static class ConfigurationHydrator
                 break;
         }
 
+        // Opt-in TLS revocation checking (#636). Default nocheck keeps private CAs working.
+        var revocationRaw = rawMap.GetValueOrDefault(ConfigKeys.MtlsRevocationMode,
+            ConfigSchema.StringDefault(ConfigKeys.MtlsRevocationMode))!.Trim().ToLowerInvariant();
+        var revocationMode = System.Security.Cryptography.X509Certificates.X509RevocationMode.NoCheck;
+        switch (revocationRaw)
+        {
+            case "nocheck":
+                break;
+            case "online":
+                revocationMode = System.Security.Cryptography.X509Certificates.X509RevocationMode.Online;
+                break;
+            case "offline":
+                revocationMode = System.Security.Cryptography.X509Certificates.X509RevocationMode.Offline;
+                break;
+            default:
+                errors.Add(new ConfigErrorDetail
+                {
+                    Code = ConfigErrorCode.InvalidEnum,
+                    Key = ConfigKeys.MtlsRevocationMode,
+                    Message = $"Invalid value '{revocationRaw}'. Expected one of: nocheck, online, offline.",
+                });
+                break;
+        }
+
         // Whether to use RestAddress verbatim (skip the automatic /v2 suffix).
         var restAddressExact = ParseSchemaBool(ConfigKeys.RestAddressExact);
 
@@ -468,7 +492,8 @@ public static class ConfigurationHydrator
                     StartupJitterMaxSeconds = workerJitter,
                 }
                 : null,
-            Tls = hasTls
+            // A non-default revocation mode alone also needs a TLS config, or the opt-in is lost.
+            Tls = hasTls || revocationMode != System.Security.Cryptography.X509Certificates.X509RevocationMode.NoCheck
                 ? new TlsConfig
                 {
                     Cert = rawMap.GetValueOrDefault(ConfigKeys.MtlsCert),
@@ -478,6 +503,7 @@ public static class ConfigurationHydrator
                     Ca = rawMap.GetValueOrDefault(ConfigKeys.MtlsCa),
                     CaPath = rawMap.GetValueOrDefault(ConfigKeys.MtlsCaPath),
                     KeyPassphrase = rawMap.GetValueOrDefault(ConfigKeys.MtlsKeyPassphrase),
+                    RevocationMode = revocationMode,
                 }
                 : null,
         };

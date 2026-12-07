@@ -55,6 +55,7 @@ internal static class ConfigKeys
     public const string MtlsKeyPath = "CAMUNDA_MTLS_KEY_PATH";
     public const string MtlsCaPath = "CAMUNDA_MTLS_CA_PATH";
     public const string MtlsKeyPassphrase = "CAMUNDA_MTLS_KEY_PASSPHRASE";
+    public const string MtlsRevocationMode = "CAMUNDA_MTLS_REVOCATION_MODE";
 }
 
 /// <summary>Primitive type of a configuration value (for parsing / validation).</summary>
@@ -155,6 +156,7 @@ internal static class ConfigSchema
         new() { EnvVar = ConfigKeys.MtlsKeyPath, Doc = "Path to client private key (PEM)." },
         new() { EnvVar = ConfigKeys.MtlsCaPath, Doc = "Path to CA certificate bundle (PEM)." },
         new() { EnvVar = ConfigKeys.MtlsKeyPassphrase, Secret = true, Doc = "Optional passphrase for encrypted private key." },
+        new() { EnvVar = ConfigKeys.MtlsRevocationMode, Type = ConfigValueType.Enum, Choices = ["nocheck", "online", "offline"], Default = "nocheck", Doc = "Revocation checking for server chains validated against the custom CA: nocheck (default; private CAs without CRL/OCSP keep working), online or offline (opt-in)." },
     ];
 
     private static readonly Dictionary<string, ConfigKeyDescriptor> ByEnvVar =

@@ -78,7 +78,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
         else
         {
-            var tlsHandler = TlsHelper.BuildHandler(_config.Tls);
+            var tlsHandler = TlsHelper.BuildHandler(_config.Tls, _logger);
             var innerHandler = options.HttpMessageHandler ?? tlsHandler;
             var authHandler = new AuthHandler(_config, innerHandler, _logger, _timeProvider, _randomSource);
             _httpClient = new HttpClient(authHandler)

@@ -7008,6 +7008,7 @@ TYPE Camunda.Orchestration.Sdk.TimerWaitStateDetails : sealed class base=Camunda
 
 TYPE Camunda.Orchestration.Sdk.TlsConfig : sealed class
   CTOR ()
+  PROP System.Security.Cryptography.X509Certificates.X509RevocationMode RevocationMode { get; init; }
   PROP System.String? Ca { get; init; }
   PROP System.String? CaPath { get; init; }
   PROP System.String? Cert { get; init; }

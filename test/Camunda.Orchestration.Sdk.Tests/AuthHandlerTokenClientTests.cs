@@ -33,7 +33,7 @@ public class AuthHandlerTokenClientTests : IDisposable
         _tmpDir = Path.Combine(Path.GetTempPath(), $"auth-handler-test-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_tmpDir);
 
-        using var caKey = RSA.Create(2048);
+        using var caKey = RSA.Create(3072);
         var caReq = new CertificateRequest("CN=token-client-test-ca", caKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         caReq.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
         var notBefore = DateTimeOffset.UtcNow;
