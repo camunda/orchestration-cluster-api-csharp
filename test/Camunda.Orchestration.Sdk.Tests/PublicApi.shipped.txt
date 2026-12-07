@@ -1767,7 +1767,9 @@ TYPE Camunda.Orchestration.Sdk.BearerAuthConfig : sealed class
   PROP System.String? Token { get; init; }
 
 TYPE Camunda.Orchestration.Sdk.BpmnErrorException : sealed class base=System.Exception interfaces=[System.Runtime.Serialization.ISerializable]
+  CTOR (Camunda.Orchestration.Sdk.JobErrorRequest request)
   CTOR (System.String errorCode, System.String? errorMessage = null, System.Object? variables = null)
+  PROP Camunda.Orchestration.Sdk.JobErrorRequest Request { get; }
   PROP System.Object? Variables { get; }
   PROP System.String ErrorCode { get; }
   PROP System.String? ErrorMessage { get; }
@@ -4507,9 +4509,13 @@ TYPE Camunda.Orchestration.Sdk.JobFailRequest : sealed class
   PROP System.String? ErrorMessage { get; set; } [JsonPropertyName("errorMessage")]
 
 TYPE Camunda.Orchestration.Sdk.JobFailureException : sealed class base=System.Exception interfaces=[System.Runtime.Serialization.ISerializable]
+  CTOR (Camunda.Orchestration.Sdk.JobFailRequest request)
   CTOR (System.String message, System.Int32? retries = null, System.Int64? retryBackOffMs = null)
+  CTOR (System.String message, System.Int32? retries, System.Int64? retryBackOffMs, System.Object? variables)
+  PROP Camunda.Orchestration.Sdk.JobFailRequest Request { get; }
   PROP System.Int32? Retries { get; }
   PROP System.Int64? RetryBackOffMs { get; }
+  PROP System.Object? Variables { get; }
 
 TYPE Camunda.Orchestration.Sdk.JobFilter : sealed class
   CTOR ()

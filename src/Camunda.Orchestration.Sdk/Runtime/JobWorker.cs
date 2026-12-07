@@ -786,13 +786,8 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
             // handler might reuse across jobs.
             if (job.JobLeaseToken is { } lease)
             {
-                completionRequest = new JobCompletionRequest
-                {
-                    Variables = completionRequest.Variables,
-                    Result = completionRequest.Result,
-                    BusinessId = completionRequest.BusinessId,
-                    JobLeaseToken = lease,
-                };
+                completionRequest = JobRequestCopy.Clone(completionRequest);
+                completionRequest.JobLeaseToken = lease;
             }
 
             try
@@ -844,11 +839,11 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         }
         catch (BpmnErrorException ex)
         {
-            await SafeThrowErrorAsync(job, ex.ErrorCode, ex.ErrorMessage, ex.Variables);
+            await SafeThrowErrorAsync(job, ex.Request);
         }
         catch (JobFailureException ex)
         {
-            await SafeFailAsync(job, ex.Message, ex.Retries, ex.RetryBackOffMs);
+            await SafeFailAsync(job, ex.Request);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -869,7 +864,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "JobWorker '{Name}': handler failed for job {JobKey}", _name, job.JobKey);
-            await SafeFailAsync(job, ex.Message, Math.Max(0, job.Retries - 1), null);
+            await SafeFailAsync(job, new JobFailRequest { ErrorMessage = ex.Message, Retries = Math.Max(0, job.Retries - 1) });
         }
         finally
         {
@@ -899,18 +894,14 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         return true;
     }
 
-    private async Task SafeFailAsync(ActivatedJob job, string errorMessage, int? retries, long? retryBackOff)
+    // `request` is a worker-owned copy; the runtime only injects what it owns (the lease token).
+    private async Task SafeFailAsync(ActivatedJob job, JobFailRequest request)
     {
         try
         {
             using var scope = JobCommandScope.Enter(job.Deadline, _jobCommandRetry);
-            await _client.FailJobAsync(job.JobKey, new JobFailRequest
-            {
-                ErrorMessage = errorMessage,
-                Retries = retries,
-                RetryBackOff = retryBackOff,
-                JobLeaseToken = job.JobLeaseToken,
-            }, ct: CancellationToken.None).ConfigureAwait(false);
+            request.JobLeaseToken = job.JobLeaseToken;
+            await _client.FailJobAsync(job.JobKey, request, ct: CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (TryLogUnappliedJobCommand(ex, job, "fail"))
         {
@@ -934,18 +925,14 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         }
     }
 
-    private async Task SafeThrowErrorAsync(ActivatedJob job, string errorCode, string? errorMessage, object? variables)
+    // `request` is a worker-owned copy; the runtime only injects what it owns (the lease token).
+    private async Task SafeThrowErrorAsync(ActivatedJob job, JobErrorRequest request)
     {
         try
         {
             using var scope = JobCommandScope.Enter(job.Deadline, _jobCommandRetry);
-            await _client.ThrowJobErrorAsync(job.JobKey, new JobErrorRequest
-            {
-                ErrorCode = errorCode,
-                ErrorMessage = errorMessage,
-                Variables = variables,
-                JobLeaseToken = job.JobLeaseToken,
-            }, ct: CancellationToken.None).ConfigureAwait(false);
+            request.JobLeaseToken = job.JobLeaseToken;
+            await _client.ThrowJobErrorAsync(job.JobKey, request, ct: CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (TryLogUnappliedJobCommand(ex, job, "throwError"))
         {

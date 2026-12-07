@@ -104,7 +104,30 @@ public sealed class BpmnErrorException : Exception
         ErrorCode = errorCode;
         ErrorMessage = errorMessage;
         Variables = variables;
+        _request = new JobErrorRequest { ErrorCode = errorCode, ErrorMessage = errorMessage, Variables = variables };
     }
+
+    /// <summary>
+    /// Throw a BPMN error described by the full spec request body. Every field of
+    /// <paramref name="request"/> is forwarded to the engine; the worker only injects the
+    /// job's lease token (any <see cref="JobErrorRequest.JobLeaseToken"/> set here is replaced).
+    /// </summary>
+    public BpmnErrorException(JobErrorRequest request)
+        : base((request ?? throw new ArgumentNullException(nameof(request))).ErrorMessage ?? $"BPMN error: {request.ErrorCode}")
+    {
+        _request = JobRequestCopy.Clone(request);
+        ErrorCode = request.ErrorCode;
+        ErrorMessage = request.ErrorMessage;
+        Variables = request.Variables;
+    }
+
+    private readonly JobErrorRequest _request;
+
+    /// <summary>
+    /// A copy of the request body the worker sends for this error (without the lease token,
+    /// which the worker injects per job).
+    /// </summary>
+    public JobErrorRequest Request => JobRequestCopy.Clone(_request);
 }
 
 /// <summary>
@@ -118,10 +141,69 @@ public sealed class JobFailureException : Exception
     /// <summary>Retry back-off in milliseconds. <c>null</c> = immediate retry.</summary>
     public long? RetryBackOffMs { get; }
 
+    /// <summary>Optional variables to set at the local scope of the job's element.</summary>
+    public object? Variables { get; }
+
     public JobFailureException(string message, int? retries = null, long? retryBackOffMs = null)
+        : this(message, retries, retryBackOffMs, null)
+    {
+    }
+
+    /// <summary>
+    /// Fail the job with custom retry settings and variables to set at the job's local scope.
+    /// </summary>
+    public JobFailureException(string message, int? retries, long? retryBackOffMs, object? variables)
         : base(message)
     {
         Retries = retries;
         RetryBackOffMs = retryBackOffMs;
+        Variables = variables;
+        _request = new JobFailRequest
+        {
+            ErrorMessage = message,
+            Retries = retries,
+            RetryBackOff = retryBackOffMs,
+            Variables = variables,
+        };
+    }
+
+    /// <summary>
+    /// Fail the job with the full spec request body. Every field of <paramref name="request"/>
+    /// is forwarded to the engine; the worker only injects the job's lease token (any
+    /// <see cref="JobFailRequest.JobLeaseToken"/> set here is replaced).
+    /// </summary>
+    public JobFailureException(JobFailRequest request)
+        : base((request ?? throw new ArgumentNullException(nameof(request))).ErrorMessage ?? "Job failed")
+    {
+        _request = JobRequestCopy.Clone(request);
+        Retries = request.Retries;
+        RetryBackOffMs = request.RetryBackOff;
+        Variables = request.Variables;
+    }
+
+    private readonly JobFailRequest _request;
+
+    /// <summary>
+    /// A copy of the request body the worker sends for this failure (without the lease token,
+    /// which the worker injects per job).
+    /// </summary>
+    public JobFailRequest Request => JobRequestCopy.Clone(_request);
+}
+
+/// <summary>
+/// Copies a generated job command request body property by property, so a field added to the
+/// spec is forwarded without hand-written copying code that could drop it.
+/// </summary>
+internal static class JobRequestCopy
+{
+    internal static T Clone<T>(T source) where T : class, new()
+    {
+        var copy = new T();
+        foreach (var p in typeof(T).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+        {
+            if (p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0)
+                p.SetValue(copy, p.GetValue(source));
+        }
+        return copy;
     }
 }
