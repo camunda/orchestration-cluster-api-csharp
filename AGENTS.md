@@ -265,6 +265,14 @@ The file only applies while `<baseline>` is the newest release. Once the release
 
 Never generate suppressions to get CI green without the user's approval. Prefer restoring the published API.
 
+## Dependency alerts in release tooling (accepted risk)
+
+Standing operator decision (2026-12-07, https://github.com/jwulf/friction/issues/18): Dependabot alerts in **npm's own bundled dependencies** (`tar`, `glob`, `minimatch` and similar) that are reachable only through semantic-release / release tooling in CI (`package-lock.json`, development scope, never shipped in the SDK artifact) are **accepted residual risk**.
+
+- Alerts whose only path is a development-scope dependency of release tooling (semantic-release → npm's bundled deps) are accepted risk. Do **not** escalate them. Mention them in one line in the PR body if relevant, and move on.
+- Still fix (or escalate) any alert in a **runtime / shipped** dependency, or in development tooling that processes untrusted input.
+- If an update that removes the alert is available as a normal non-major bump, take it; do not force overrides into npm's bundled tree.
+
 ## Pre-push checklist
 
 Before pushing any commits, **always** run a full build. This:
