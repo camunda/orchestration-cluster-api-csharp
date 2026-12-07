@@ -1,3 +1,17 @@
+# [11.0.0-alpha.31](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.30...v11.0.0-alpha.31) (2026-12-07)
+
+
+### Bug Fixes
+
+* **gen:** regenerate artifacts [skip ci] ([079043c](https://github.com/camunda/orchestration-cluster-api-csharp/commit/079043c4f4c2477551fc6a2a9d45e854d462bd92))
+
+
+### Features
+
+* add static bearer token auth strategy (BEARER) ([#633](https://github.com/camunda/orchestration-cluster-api-csharp/issues/633)) ([0bf0705](https://github.com/camunda/orchestration-cluster-api-csharp/commit/0bf070537bc9c6465231c8a387991edada8e3e87)), closes [#632](https://github.com/camunda/orchestration-cluster-api-csharp/issues/632)
+* document post-quantum TLS and guard against TLS pinning ([#631](https://github.com/camunda/orchestration-cluster-api-csharp/issues/631)) ([5da0d59](https://github.com/camunda/orchestration-cluster-api-csharp/commit/5da0d593085724e9dd88c2fccb3bad23babdfab2)), closes [#630](https://github.com/camunda/orchestration-cluster-api-csharp/issues/630)
+* TLS hardening with opt-in revocation and weak-key warnings ([#637](https://github.com/camunda/orchestration-cluster-api-csharp/issues/637)) ([868ed6d](https://github.com/camunda/orchestration-cluster-api-csharp/commit/868ed6dac7111a7a20cd1636f124e02c392a4802)), closes [#636](https://github.com/camunda/orchestration-cluster-api-csharp/issues/636)
+
 # [11.0.0-alpha.30](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.29...v11.0.0-alpha.30) (2026-12-02)
 
 
