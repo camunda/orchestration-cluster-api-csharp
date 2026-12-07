@@ -71,13 +71,7 @@ public partial class CamundaClient : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(job);
         var request = job.JobLeaseToken is { } lease
-            ? new JobCompletionRequest
-            {
-                Variables = body?.Variables,
-                Result = body?.Result,
-                BusinessId = body?.BusinessId,
-                JobLeaseToken = lease,
-            }
+            ? WithLease(body ?? new JobCompletionRequest(), r => r.JobLeaseToken = lease)
             : body;
         using (JobCommandScope.Enter(job.Deadline, job.CommandRetrySettings ?? JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
         using (EnterJobLedger(job))
@@ -93,14 +87,7 @@ public partial class CamundaClient : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(job);
         var request = job.JobLeaseToken is { } lease
-            ? new JobFailRequest
-            {
-                Retries = body?.Retries,
-                ErrorMessage = body?.ErrorMessage,
-                RetryBackOff = body?.RetryBackOff,
-                Variables = body?.Variables,
-                JobLeaseToken = lease,
-            }
+            ? WithLease(body ?? new JobFailRequest(), r => r.JobLeaseToken = lease)
             : body;
         using (JobCommandScope.Enter(job.Deadline, job.CommandRetrySettings ?? JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
         using (EnterJobLedger(job))
@@ -117,17 +104,22 @@ public partial class CamundaClient : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(job);
         ArgumentNullException.ThrowIfNull(body);
         var request = job.JobLeaseToken is { } lease
-            ? new JobErrorRequest
-            {
-                ErrorCode = body.ErrorCode,
-                ErrorMessage = body.ErrorMessage,
-                Variables = body.Variables,
-                JobLeaseToken = lease,
-            }
+            ? WithLease(body, r => r.JobLeaseToken = lease)
             : body;
         using (JobCommandScope.Enter(job.Deadline, job.CommandRetrySettings ?? JobCommandRetrySettings.Resolve(null, _config.JobCommandRetry)))
         using (EnterJobLedger(job))
             await ThrowJobErrorAsync(job.JobKey, request, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Copies every request property (so a spec field added later is never dropped, #641) and
+    /// sets the lease token on the copy, leaving the caller's request untouched.
+    /// </summary>
+    private static T WithLease<T>(T body, Action<T> setLease) where T : class, new()
+    {
+        var copy = JobRequestCopy.Clone(body);
+        setLease(copy);
+        return copy;
     }
 
     /// <summary>

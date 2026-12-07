@@ -57,22 +57,39 @@ public class JobCommandSurfaceCompletenessTests
     [InlineData("failure-exception-request", "JobFailRequest", "/failure")]
     [InlineData("error-exception-request", "JobErrorRequest", "/error")]
     [InlineData("completion-return", "JobCompletionRequest", "/completion")]
+    [InlineData("client-fail-activated-job", "JobFailRequest", "/failure")]
+    [InlineData("client-error-activated-job", "JobErrorRequest", "/error")]
+    [InlineData("client-complete-activated-job", "JobCompletionRequest", "/completion")]
     public async Task Worker_forwards_every_spec_property(string surface, string schema, string path)
     {
         foreach (var withLease in new[] { false, true })
         {
-            JobHandler handler = surface switch
+            Func<CamundaClient, JobHandler> handler = surface switch
             {
-                "failure-exception-request" => (_, _) => throw new JobFailureException(Populate<JobFailRequest>(schema)),
-                "error-exception-request" => (_, _) => throw new BpmnErrorException(Populate<JobErrorRequest>(schema)),
-                _ => (_, _) => Task.FromResult<object?>(Populate<JobCompletionRequest>(schema)),
+                "failure-exception-request" => _ => (_, _) => throw new JobFailureException(Populate<JobFailRequest>(schema)),
+                "error-exception-request" => _ => (_, _) => throw new BpmnErrorException(Populate<JobErrorRequest>(schema)),
+                "completion-return" => _ => (_, _) => Task.FromResult<object?>(Populate<JobCompletionRequest>(schema)),
+                // Handler-issued commands through the CamundaClient ActivatedJob overloads.
+                "client-fail-activated-job" => client => Issue((job, ct) => client.FailJobAsync(job, Populate<JobFailRequest>(schema), ct)),
+                "client-error-activated-job" => client => Issue((job, ct) => client.ThrowJobErrorAsync(job, Populate<JobErrorRequest>(schema), ct)),
+                "client-complete-activated-job" => client => Issue((job, ct) => client.CompleteJobAsync(job, Populate<JobCompletionRequest>(schema), ct)),
+                _ => throw new ArgumentOutOfRangeException(nameof(surface)),
             };
 
             var body = await RunOneJobAndCaptureAsync(handler, path, withLease);
             using var doc = JsonDocument.Parse(body);
+            // Compare values, not just presence: serialize the populated request with the client's
+            // own settings and require each spec property's JSON to match what was sent.
+            using var expected = JsonDocument.Parse(SerializeWithClientOptions(PopulateBoxed(schema)));
             foreach (var prop in SpecProperties(schema))
+            {
                 Assert.True(doc.RootElement.TryGetProperty(prop, out var v) && v.ValueKind != JsonValueKind.Null,
                     $"{surface}: '{prop}' missing from the {schema} body: {body}");
+                Assert.True(expected.RootElement.TryGetProperty(prop, out var e),
+                    $"{surface}: sample for '{prop}' did not serialize");
+                Assert.True(JsonNode.DeepEquals(JsonNode.Parse(e.GetRawText()), JsonNode.Parse(v.GetRawText())),
+                    $"{surface}: '{prop}' value changed: expected {e.GetRawText()}, sent {v.GetRawText()}");
+            }
             Assert.Equal(withLease, doc.RootElement.TryGetProperty(RuntimeOwned, out _));
         }
     }
@@ -113,6 +130,34 @@ public class JobCommandSurfaceCompletenessTests
         Assert.Same(req.Variables, ex.Variables);
     }
 
+    private static JobHandler Issue(Func<ActivatedJob, CancellationToken, Task> command) =>
+        async (job, ct) =>
+        {
+            await command(job, ct);
+            return null;
+        };
+
+    private static object PopulateBoxed(string schema) => schema switch
+    {
+        "JobFailRequest" => Populate<JobFailRequest>(schema),
+        "JobErrorRequest" => Populate<JobErrorRequest>(schema),
+        _ => Populate<JobCompletionRequest>(schema),
+    };
+
+    private static string SerializeWithClientOptions(object value)
+    {
+        using var client = new CamundaClient(new CamundaOptions
+        {
+            Config = new Dictionary<string, string>
+            {
+                ["CAMUNDA_REST_ADDRESS"] = "https://mock.local",
+                ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
+            },
+            HttpMessageHandler = new MockHttpMessageHandler(),
+        });
+        return JsonSerializer.Serialize(value, value.GetType(), client._jsonOptions);
+    }
+
     private static T Populate<T>(string schema) where T : new()
     {
         var r = new T();
@@ -142,7 +187,10 @@ public class JobCommandSurfaceCompletenessTests
         throw new FileNotFoundException("Could not locate external-spec/bundled/rest-api.bundle.json");
     }
 
-    private static async Task<string> RunOneJobAndCaptureAsync(JobHandler handler, string pathSuffix, bool withLease)
+    private static Task<string> RunOneJobAndCaptureAsync(JobHandler handler, string pathSuffix, bool withLease) =>
+        RunOneJobAndCaptureAsync(_ => handler, pathSuffix, withLease);
+
+    private static async Task<string> RunOneJobAndCaptureAsync(Func<CamundaClient, JobHandler> handlerFactory, string pathSuffix, bool withLease)
     {
         var lease = withLease ? ",\"jobLeaseToken\":\"lease-abc\"" : "";
         var job = $$"""
@@ -177,7 +225,7 @@ public class JobCommandSurfaceCompletenessTests
         });
         var worker = client.CreateJobWorker(
             new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, AutoStart = false, WithLease = withLease },
-            handler);
+            handlerFactory(client));
         worker.Start();
         var body = await captured.Task.WaitAsync(TimeSpan.FromSeconds(5));
         await worker.StopAsync(TimeSpan.FromSeconds(1));
