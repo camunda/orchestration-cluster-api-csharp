@@ -7178,6 +7178,7 @@ TYPE Camunda.Orchestration.Sdk.UserTaskFilter : sealed class
   PROP Camunda.Orchestration.Sdk.StringFilterProperty? BusinessId { get; set; } [JsonPropertyName("businessId")]
   PROP Camunda.Orchestration.Sdk.StringFilterProperty? CandidateGroup { get; set; } [JsonPropertyName("candidateGroup")]
   PROP Camunda.Orchestration.Sdk.StringFilterProperty? CandidateUser { get; set; } [JsonPropertyName("candidateUser")]
+  PROP Camunda.Orchestration.Sdk.StringFilterProperty? DisplayName { get; set; } [JsonPropertyName("displayName")]
   PROP Camunda.Orchestration.Sdk.StringFilterProperty? Name { get; set; } [JsonPropertyName("name")]
   PROP Camunda.Orchestration.Sdk.StringFilterProperty? TenantId { get; set; } [JsonPropertyName("tenantId")]
   PROP Camunda.Orchestration.Sdk.UserTaskKey? UserTaskKey { get; set; } [JsonPropertyName("userTaskKey")]
@@ -7205,6 +7206,7 @@ TYPE Camunda.Orchestration.Sdk.UserTaskFilterFields : sealed class
   PROP Camunda.Orchestration.Sdk.StringFilterProperty? BusinessId { get; set; } [JsonPropertyName("businessId")]
   PROP Camunda.Orchestration.Sdk.StringFilterProperty? CandidateGroup { get; set; } [JsonPropertyName("candidateGroup")]
   PROP Camunda.Orchestration.Sdk.StringFilterProperty? CandidateUser { get; set; } [JsonPropertyName("candidateUser")]
+  PROP Camunda.Orchestration.Sdk.StringFilterProperty? DisplayName { get; set; } [JsonPropertyName("displayName")]
   PROP Camunda.Orchestration.Sdk.StringFilterProperty? Name { get; set; } [JsonPropertyName("name")]
   PROP Camunda.Orchestration.Sdk.StringFilterProperty? TenantId { get; set; } [JsonPropertyName("tenantId")]
   PROP Camunda.Orchestration.Sdk.UserTaskKey? UserTaskKey { get; set; } [JsonPropertyName("userTaskKey")]
@@ -7251,6 +7253,7 @@ TYPE Camunda.Orchestration.Sdk.UserTaskLookupResult : sealed class
   PROP System.Int32 ProcessDefinitionVersion { get; set; } [JsonPropertyName("processDefinitionVersion")]
   PROP System.Object Variables { get; set; } [JsonPropertyName("variables")]
   PROP System.String? Assignee { get; set; } [JsonPropertyName("assignee")]
+  PROP System.String? DisplayName { get; set; } [JsonPropertyName("displayName")]
   PROP System.String? ExternalFormReference { get; set; } [JsonPropertyName("externalFormReference")]
 
 TYPE Camunda.Orchestration.Sdk.UserTaskLookupStateEnum : enum interfaces=[System.IComparable,System.IConvertible,System.IFormattable,System.ISpanFormattable]
@@ -7301,6 +7304,7 @@ TYPE Camunda.Orchestration.Sdk.UserTaskResult : sealed class
   PROP System.Int32 Priority { get; set; } [JsonPropertyName("priority")]
   PROP System.Int32 ProcessDefinitionVersion { get; set; } [JsonPropertyName("processDefinitionVersion")]
   PROP System.String? Assignee { get; set; } [JsonPropertyName("assignee")]
+  PROP System.String? DisplayName { get; set; } [JsonPropertyName("displayName")]
   PROP System.String? ExternalFormReference { get; set; } [JsonPropertyName("externalFormReference")]
   PROP System.String? Name { get; set; } [JsonPropertyName("name")]
   PROP System.String? ProcessName { get; set; } [JsonPropertyName("processName")]
@@ -7331,6 +7335,7 @@ TYPE Camunda.Orchestration.Sdk.UserTaskSearchQuerySortRequestField : enum interf
   MEMBER Priority = 4 json="priority"
   MEMBER Name = 5 json="name"
   MEMBER BusinessId = 6 json="businessId"
+  MEMBER DisplayName = 7 json="displayName"
 
 TYPE Camunda.Orchestration.Sdk.UserTaskStateEnum : enum interfaces=[System.IComparable,System.IConvertible,System.IFormattable,System.ISpanFormattable]
   ATTR JsonConverter System.Text.Json.Serialization.JsonStringEnumConverter
