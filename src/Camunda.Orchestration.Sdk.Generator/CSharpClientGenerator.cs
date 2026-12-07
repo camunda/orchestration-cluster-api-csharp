@@ -2011,6 +2011,24 @@ internal static partial class CSharpClientGenerator
                 return SanitizeTypeName(GetRefId(refFragment)!);
         }
 
+        // A primitive `type` overlay next to allOf: [$ref → composite (typeless oneOf/anyOf)]
+        // must not shadow the reference: the composite (e.g. a *FilterProperty) is the real
+        // shape, and mapping to the overlay primitive loses its advanced-filter form.
+        if (schema.AllOf is { Count: > 0 } && doc?.Components?.Schemas != null)
+        {
+            foreach (var fragment in schema.AllOf)
+            {
+                var refId = GetRefId(fragment);
+                if (refId != null
+                    && doc.Components.Schemas.TryGetValue(refId, out var target)
+                    && SchemaTypeName(target) == null
+                    && ((target.OneOf?.Count ?? 0) > 0 || (target.AnyOf?.Count ?? 0) > 0))
+                {
+                    return SanitizeTypeName(refId);
+                }
+            }
+        }
+
         return MapPrimitiveType(schema, doc);
     }
 
