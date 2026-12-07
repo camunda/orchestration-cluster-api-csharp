@@ -6766,7 +6766,7 @@ public partial class CamundaClient
     }
 
     /// <summary>
-    /// Look up an active user task (alpha)
+    /// Look up an active user task
     /// Returns an active user task together with the variables visible to it, read from the
     /// engine&apos;s state instead of secondary storage. The task and its variables are read at the
     /// same point in processing, so they are consistent with each other and with any command the
@@ -6785,9 +6785,6 @@ public partial class CamundaClient
     /// instance is banned: an instance that hit an unrecoverable error and can only be canceled.
     /// 
     /// Each lookup is processed by the engine. Use it when a task is opened, not for polling.
-    /// 
-    /// This endpoint is an alpha feature and may be subject to change
-    /// in future releases.
     /// 
     /// </summary>
     /// <remarks>

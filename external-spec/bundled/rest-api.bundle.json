@@ -26461,8 +26461,8 @@
             "basicAuth": []
           }
         ],
-        "summary": "Look up an active user task (alpha)",
-        "description": "Returns an active user task together with the variables visible to it, read from the\nengine's state instead of secondary storage. The task and its variables are read at the\nsame point in processing, so they are consistent with each other and with any command the\nengine has already processed, for example the completion of a previous task.\n\nThe response includes the task's lifecycle `state`. Use it to interpret the returned\nvalues: while a change to the task is in progress, the task fields and variables are the\nones from before the change, and `state` names the pending change. For example, with\n`ASSIGNING` the returned `assignee` is still the previous one, because task listeners can\ndeny the new assignment; with `COMPLETING` the variables don't include the ones sent with\nthe completion yet.\n\nOnly active tasks can be looked up. The lookup returns 404 when the task doesn't exist,\nwhen it was already completed or canceled (use the user task search for those), or when it\nbelongs to a tenant the caller isn't assigned to. It returns 409 when the task's process\ninstance is banned: an instance that hit an unrecoverable error and can only be canceled.\n\nEach lookup is processed by the engine. Use it when a task is opened, not for polling.\n\nThis endpoint is an alpha feature and may be subject to change\nin future releases.\n",
+        "summary": "Look up an active user task",
+        "description": "Returns an active user task together with the variables visible to it, read from the\nengine's state instead of secondary storage. The task and its variables are read at the\nsame point in processing, so they are consistent with each other and with any command the\nengine has already processed, for example the completion of a previous task.\n\nThe response includes the task's lifecycle `state`. Use it to interpret the returned\nvalues: while a change to the task is in progress, the task fields and variables are the\nones from before the change, and `state` names the pending change. For example, with\n`ASSIGNING` the returned `assignee` is still the previous one, because task listeners can\ndeny the new assignment; with `COMPLETING` the variables don't include the ones sent with\nthe completion yet.\n\nOnly active tasks can be looked up. The lookup returns 404 when the task doesn't exist,\nwhen it was already completed or canceled (use the user task search for those), or when it\nbelongs to a tenant the caller isn't assigned to. It returns 409 when the task's process\ninstance is banned: an instance that hit an unrecoverable error and can only be canceled.\n\nEach lookup is processed by the engine. Use it when a task is opened, not for polling.\n",
         "parameters": [
           {
             "name": "userTaskKey",
@@ -33871,7 +33871,7 @@
           "changeId": {
             "description": "The ID of the cluster change that performs the restore.",
             "type": "string",
-            "example": "-2"
+            "example": "7"
           },
           "startedAt": {
             "description": "The time the restore started, as an ISO 8601 timestamp.",
@@ -50637,6 +50637,7 @@
       },
       "UserTaskLookupRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "fetchVariables": {
             "description": "The names of the variables to return. If absent or empty, all variables visible to the user task are returned. A name without a matching variable is left out of the response.\n",
