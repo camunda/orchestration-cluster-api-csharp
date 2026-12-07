@@ -1814,8 +1814,9 @@ internal static partial class CSharpClientGenerator
         // For a schemaless (untyped) body the body parameter is required (see
         // above), so emit a no-body overload that preserves the original
         // `(pathParams..., CancellationToken ct = default)` signature and sends
-        // an empty JSON object (`{}`) — the JS SDK's behaviour for these
-        // operations (e.g. cancelBatchOperation). This keeps existing
+        // no request body — matching the python, go, java, php, rust and d
+        // SDKs for these operations (e.g. cancelBatchOperation; issue #643,
+        // which replaced the earlier `{}` payload). This keeps existing
         // positional-token callers (`Op(key, ct)`) binding to `ct`, since the
         // no-body overload is an exact, better match than the body overload for
         // a trailing CancellationToken argument. Guarded by `!IsMultipart` to
@@ -1830,8 +1831,9 @@ internal static partial class CSharpClientGenerator
                 fwdParams.Add($"{p.Type} {ToCamelCase(p.Name)}");
                 fwdArgs.Add(ToCamelCase(p.Name));
             }
-            // Body position: forward an empty object so the wire payload is `{}`.
-            fwdArgs.Add("new object()");
+            // Body position: forward null so no request body is sent (the
+            // Send*Async helpers skip content for a null body). Issue #643.
+            fwdArgs.Add("null!");
             foreach (var q in op.QueryParams)
             {
                 var type = q.Required ? q.Type : q.Type + "?";
@@ -1847,7 +1849,7 @@ internal static partial class CSharpClientGenerator
             fwdArgs.Add("ct");
 
             sb.AppendLine("    /// <summary>");
-            sb.AppendLine("    /// Overload without a request body. Sends an empty JSON object (<c>{}</c>).");
+            sb.AppendLine("    /// Overload without a request body. Sends no request body.");
             sb.AppendLine("    /// </summary>");
             sb.AppendLine($"    public {returnType} {op.OperationId}Async({string.Join(", ", fwdParams)}) =>");
             sb.AppendLine($"        {op.OperationId}Async({string.Join(", ", fwdArgs)});");

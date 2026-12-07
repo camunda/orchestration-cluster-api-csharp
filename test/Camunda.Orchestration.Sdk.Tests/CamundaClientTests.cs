@@ -68,12 +68,13 @@ public class CamundaClientTests : IDisposable
     }
 
     [Fact]
-    public async Task SchemalessOptionalBody_Omitted_SendsEmptyJsonObject()
+    public async Task SchemalessOptionalBody_Omitted_SendsNoBody()
     {
-        // Issue #469: cancelBatchOperation's request body is optional and
-        // untyped in the spec. The JS SDK sends `{}` when the caller omits
-        // it — the C# SDK must match on the wire. The request (and its
-        // content) is disposed after sending, so capture inside the handler.
+        // Issue #469 / #643: cancelBatchOperation's request body is optional
+        // and untyped in the spec. When the caller omits it, the SDK must send
+        // no body at all (python, go, java, php, rust and d all do), not `{}`.
+        // The request (and its content) is disposed after sending, so capture
+        // inside the handler.
         string? capturedBody = null;
         var hadContent = false;
         _handler.Enqueue(async request =>
@@ -86,8 +87,7 @@ public class CamundaClientTests : IDisposable
         await _client.CancelBatchOperationAsync(BatchOperationKey.AssumeExists("123"));
 
         Assert.Single(_handler.Requests);
-        Assert.True(hadContent, "Expected a request content body.");
-        Assert.Equal("{}", capturedBody);
+        Assert.False(hadContent, $"Expected no request body, got: {capturedBody}");
     }
 
     [Fact]
@@ -107,13 +107,13 @@ public class CamundaClientTests : IDisposable
     }
 
     [Fact]
-    public async Task SchemalessOptionalBody_PositionalCancellationToken_SendsEmptyBodyNotSerialisedToken()
+    public async Task SchemalessOptionalBody_PositionalCancellationToken_SendsNoBodyNotSerialisedToken()
     {
         // Regression (issue #469): a schemaless body must NOT be an optional
         // `object? body = null` positioned before `ct`. If it were, the
         // positional call `Op(key, cancellationToken)` would box the token into
         // `body` (serialising the CancellationToken) and leave `ct` at its
-        // default. The no-body overload must claim `(key, ct)` and send `{}`.
+        // default. The no-body overload must claim `(key, ct)` and send no body.
         string? capturedBody = null;
         _handler.Enqueue(async request =>
         {
@@ -125,8 +125,8 @@ public class CamundaClientTests : IDisposable
         await _client.CancelBatchOperationAsync(BatchOperationKey.AssumeExists("123"), cts.Token);
 
         Assert.Single(_handler.Requests);
-        // The body is an empty JSON object, NOT a serialised CancellationToken.
-        Assert.Equal("{}", capturedBody);
+        // No body at all — in particular NOT a serialised CancellationToken.
+        Assert.Null(capturedBody);
     }
 
     [Fact]
