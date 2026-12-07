@@ -53503,6 +53503,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.UserTaskFilter.CreationDate
   fullName: Camunda.Orchestration.Sdk.UserTaskFilter.CreationDate
   nameWithType: UserTaskFilter.CreationDate
+- uid: Camunda.Orchestration.Sdk.UserTaskFilter.DisplayName
+  name: DisplayName
+  href: api/Camunda.Orchestration.Sdk.UserTaskFilter.DisplayName.html#Camunda_Orchestration_Sdk_UserTaskFilter_DisplayName
+  commentId: P:Camunda.Orchestration.Sdk.UserTaskFilter.DisplayName
+  fullName: Camunda.Orchestration.Sdk.UserTaskFilter.DisplayName
+  nameWithType: UserTaskFilter.DisplayName
+- uid: Camunda.Orchestration.Sdk.UserTaskFilter.DisplayName*
+  name: DisplayName
+  href: api/Camunda.Orchestration.Sdk.UserTaskFilter.DisplayName.html
+  commentId: Overload:Camunda.Orchestration.Sdk.UserTaskFilter.DisplayName
+  fullName: Camunda.Orchestration.Sdk.UserTaskFilter.DisplayName
+  nameWithType: UserTaskFilter.DisplayName
 - uid: Camunda.Orchestration.Sdk.UserTaskFilter.DueDate
   name: DueDate
   href: api/Camunda.Orchestration.Sdk.UserTaskFilter.DueDate.html#Camunda_Orchestration_Sdk_UserTaskFilter_DueDate
@@ -53797,6 +53809,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.UserTaskFilterFields.CreationDate
   fullName: Camunda.Orchestration.Sdk.UserTaskFilterFields.CreationDate
   nameWithType: UserTaskFilterFields.CreationDate
+- uid: Camunda.Orchestration.Sdk.UserTaskFilterFields.DisplayName
+  name: DisplayName
+  href: api/Camunda.Orchestration.Sdk.UserTaskFilterFields.DisplayName.html#Camunda_Orchestration_Sdk_UserTaskFilterFields_DisplayName
+  commentId: P:Camunda.Orchestration.Sdk.UserTaskFilterFields.DisplayName
+  fullName: Camunda.Orchestration.Sdk.UserTaskFilterFields.DisplayName
+  nameWithType: UserTaskFilterFields.DisplayName
+- uid: Camunda.Orchestration.Sdk.UserTaskFilterFields.DisplayName*
+  name: DisplayName
+  href: api/Camunda.Orchestration.Sdk.UserTaskFilterFields.DisplayName.html
+  commentId: Overload:Camunda.Orchestration.Sdk.UserTaskFilterFields.DisplayName
+  fullName: Camunda.Orchestration.Sdk.UserTaskFilterFields.DisplayName
+  nameWithType: UserTaskFilterFields.DisplayName
 - uid: Camunda.Orchestration.Sdk.UserTaskFilterFields.DueDate
   name: DueDate
   href: api/Camunda.Orchestration.Sdk.UserTaskFilterFields.DueDate.html#Camunda_Orchestration_Sdk_UserTaskFilterFields_DueDate
@@ -54157,6 +54181,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.UserTaskLookupResult.CustomHeaders
   fullName: Camunda.Orchestration.Sdk.UserTaskLookupResult.CustomHeaders
   nameWithType: UserTaskLookupResult.CustomHeaders
+- uid: Camunda.Orchestration.Sdk.UserTaskLookupResult.DisplayName
+  name: DisplayName
+  href: api/Camunda.Orchestration.Sdk.UserTaskLookupResult.DisplayName.html#Camunda_Orchestration_Sdk_UserTaskLookupResult_DisplayName
+  commentId: P:Camunda.Orchestration.Sdk.UserTaskLookupResult.DisplayName
+  fullName: Camunda.Orchestration.Sdk.UserTaskLookupResult.DisplayName
+  nameWithType: UserTaskLookupResult.DisplayName
+- uid: Camunda.Orchestration.Sdk.UserTaskLookupResult.DisplayName*
+  name: DisplayName
+  href: api/Camunda.Orchestration.Sdk.UserTaskLookupResult.DisplayName.html
+  commentId: Overload:Camunda.Orchestration.Sdk.UserTaskLookupResult.DisplayName
+  fullName: Camunda.Orchestration.Sdk.UserTaskLookupResult.DisplayName
+  nameWithType: UserTaskLookupResult.DisplayName
 - uid: Camunda.Orchestration.Sdk.UserTaskLookupResult.DueDate
   name: DueDate
   href: api/Camunda.Orchestration.Sdk.UserTaskLookupResult.DueDate.html#Camunda_Orchestration_Sdk_UserTaskLookupResult_DueDate
@@ -54619,6 +54655,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.UserTaskResult.CustomHeaders
   fullName: Camunda.Orchestration.Sdk.UserTaskResult.CustomHeaders
   nameWithType: UserTaskResult.CustomHeaders
+- uid: Camunda.Orchestration.Sdk.UserTaskResult.DisplayName
+  name: DisplayName
+  href: api/Camunda.Orchestration.Sdk.UserTaskResult.DisplayName.html#Camunda_Orchestration_Sdk_UserTaskResult_DisplayName
+  commentId: P:Camunda.Orchestration.Sdk.UserTaskResult.DisplayName
+  fullName: Camunda.Orchestration.Sdk.UserTaskResult.DisplayName
+  nameWithType: UserTaskResult.DisplayName
+- uid: Camunda.Orchestration.Sdk.UserTaskResult.DisplayName*
+  name: DisplayName
+  href: api/Camunda.Orchestration.Sdk.UserTaskResult.DisplayName.html
+  commentId: Overload:Camunda.Orchestration.Sdk.UserTaskResult.DisplayName
+  fullName: Camunda.Orchestration.Sdk.UserTaskResult.DisplayName
+  nameWithType: UserTaskResult.DisplayName
 - uid: Camunda.Orchestration.Sdk.UserTaskResult.DueDate
   name: DueDate
   href: api/Camunda.Orchestration.Sdk.UserTaskResult.DueDate.html#Camunda_Orchestration_Sdk_UserTaskResult_DueDate
@@ -54973,6 +55021,12 @@ references:
   commentId: F:Camunda.Orchestration.Sdk.UserTaskSearchQuerySortRequestField.CreationDate
   fullName: Camunda.Orchestration.Sdk.UserTaskSearchQuerySortRequestField.CreationDate
   nameWithType: UserTaskSearchQuerySortRequestField.CreationDate
+- uid: Camunda.Orchestration.Sdk.UserTaskSearchQuerySortRequestField.DisplayName
+  name: DisplayName
+  href: api/Camunda.Orchestration.Sdk.UserTaskSearchQuerySortRequestField.html#Camunda_Orchestration_Sdk_UserTaskSearchQuerySortRequestField_DisplayName
+  commentId: F:Camunda.Orchestration.Sdk.UserTaskSearchQuerySortRequestField.DisplayName
+  fullName: Camunda.Orchestration.Sdk.UserTaskSearchQuerySortRequestField.DisplayName
+  nameWithType: UserTaskSearchQuerySortRequestField.DisplayName
 - uid: Camunda.Orchestration.Sdk.UserTaskSearchQuerySortRequestField.DueDate
   name: DueDate
   href: api/Camunda.Orchestration.Sdk.UserTaskSearchQuerySortRequestField.html#Camunda_Orchestration_Sdk_UserTaskSearchQuerySortRequestField_DueDate
