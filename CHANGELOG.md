@@ -1,3 +1,10 @@
+# [11.0.0-alpha.32](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.31...v11.0.0-alpha.32) (2026-12-07)
+
+
+### Bug Fixes
+
+* forward every spec field from job worker fail/error surfaces ([#642](https://github.com/camunda/orchestration-cluster-api-csharp/issues/642)) ([e599c3f](https://github.com/camunda/orchestration-cluster-api-csharp/commit/e599c3f6068ab13bc27d137fcec8a5a33b9d367f)), closes [#641](https://github.com/camunda/orchestration-cluster-api-csharp/issues/641) [#641](https://github.com/camunda/orchestration-cluster-api-csharp/issues/641)
+
 # [11.0.0-alpha.31](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.30...v11.0.0-alpha.31) (2026-12-07)
 
 
