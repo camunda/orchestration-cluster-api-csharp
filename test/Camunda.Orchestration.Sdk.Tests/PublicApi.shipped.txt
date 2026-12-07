@@ -1570,9 +1570,9 @@ TYPE Camunda.Orchestration.Sdk.BatchOperationItemFilter : sealed class
   CTOR ()
   PROP Camunda.Orchestration.Sdk.BasicStringFilterProperty? BatchOperationKey { get; set; } [JsonPropertyName("batchOperationKey")]
   PROP Camunda.Orchestration.Sdk.BasicStringFilterProperty? ItemKey { get; set; } [JsonPropertyName("itemKey")]
+  PROP Camunda.Orchestration.Sdk.BatchOperationItemStateFilterProperty? State { get; set; } [JsonPropertyName("state")]
   PROP Camunda.Orchestration.Sdk.BatchOperationTypeFilterProperty? OperationType { get; set; } [JsonPropertyName("operationType")]
   PROP Camunda.Orchestration.Sdk.ProcessInstanceKeyFilterProperty? ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
-  PROP System.String? State { get; set; } [JsonPropertyName("state")]
 
 TYPE Camunda.Orchestration.Sdk.BatchOperationItemResponse : sealed class
   CTOR ()
