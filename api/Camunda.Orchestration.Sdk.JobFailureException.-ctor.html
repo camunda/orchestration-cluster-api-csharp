@@ -98,7 +98,7 @@
 
 <h1 id="Camunda_Orchestration_Sdk_JobFailureException__ctor_" data-uid="Camunda.Orchestration.Sdk.JobFailureException.#ctor*" class="text-break">
   <span dir="auto">Constructor JobFailureException</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/Errors.cs/#L121"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/Errors.cs/#L147"><i class="bi bi-code-slash"></i></a>
 </h1>
 
 <div class="facts text-secondary">
@@ -128,7 +128,7 @@
 
 <h3 id="Camunda_Orchestration_Sdk_JobFailureException__ctor_System_String_System_Nullable_System_Int32__System_Nullable_System_Int64__" data-uid="Camunda.Orchestration.Sdk.JobFailureException.#ctor(System.String,System.Nullable{System.Int32},System.Nullable{System.Int64})">
   <span dir="auto">JobFailureException(string, int?, long?)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/Errors.cs/#L121"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/Errors.cs/#L147"><i class="bi bi-code-slash"></i></a>
 </h3>
 
 <div class="markdown level1 summary"></div>
@@ -159,10 +159,82 @@
 
 
 
+<a id="Camunda_Orchestration_Sdk_JobFailureException__ctor_" data-uid="Camunda.Orchestration.Sdk.JobFailureException.#ctor*" data-overload></a>
+
+<h3 id="Camunda_Orchestration_Sdk_JobFailureException__ctor_System_String_System_Nullable_System_Int32__System_Nullable_System_Int64__System_Object_" data-uid="Camunda.Orchestration.Sdk.JobFailureException.#ctor(System.String,System.Nullable{System.Int32},System.Nullable{System.Int64},System.Object)">
+  <span dir="auto">JobFailureException(string, int?, long?, object?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/Errors.cs/#L155"><i class="bi bi-code-slash"></i></a>
+</h3>
+
+<div class="markdown level1 summary"><p>Fail the job with custom retry settings and variables to set at the job's local scope.</p>
+</div>
+<div class="markdown level1 conceptual"></div>
+
+<div class="codewrapper">
+  <pre><code class="lang-csharp hljs">public JobFailureException(string message, int? retries, long? retryBackOffMs, object? variables)</code></pre>
+</div>
+
+<h4 class="section">Parameters</h4>
+<dl class="parameters">
+  <dt><code>message</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+  <dd></dd>
+  <dt><code>retries</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>?</dt>
+  <dd></dd>
+  <dt><code>retryBackOffMs</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int64">long</a>?</dt>
+  <dd></dd>
+  <dt><code>variables</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></dt>
+  <dd></dd>
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+
+<a id="Camunda_Orchestration_Sdk_JobFailureException__ctor_" data-uid="Camunda.Orchestration.Sdk.JobFailureException.#ctor*" data-overload></a>
+
+<h3 id="Camunda_Orchestration_Sdk_JobFailureException__ctor_Camunda_Orchestration_Sdk_JobFailRequest_" data-uid="Camunda.Orchestration.Sdk.JobFailureException.#ctor(Camunda.Orchestration.Sdk.JobFailRequest)">
+  <span dir="auto">JobFailureException(JobFailRequest)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/Errors.cs/#L175"><i class="bi bi-code-slash"></i></a>
+</h3>
+
+<div class="markdown level1 summary"><p>Fail the job with the full spec request body. Every field of <code class="paramref">request</code>
+is forwarded to the engine; the worker only injects the job's lease token (any
+<a class="xref" href="Camunda.Orchestration.Sdk.JobFailRequest.JobLeaseToken.html#Camunda_Orchestration_Sdk_JobFailRequest_JobLeaseToken">JobLeaseToken</a> set here is replaced).</p>
+</div>
+<div class="markdown level1 conceptual"></div>
+
+<div class="codewrapper">
+  <pre><code class="lang-csharp hljs">public JobFailureException(JobFailRequest request)</code></pre>
+</div>
+
+<h4 class="section">Parameters</h4>
+<dl class="parameters">
+  <dt><code>request</code> <a class="xref" href="Camunda.Orchestration.Sdk.JobFailRequest.html">JobFailRequest</a></dt>
+  <dd></dd>
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/Errors.cs/#L121" class="edit-link">Edit this page</a>
+          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/Errors.cs/#L147" class="edit-link">Edit this page</a>
         </div>
 
 

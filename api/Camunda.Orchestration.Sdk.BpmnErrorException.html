@@ -198,6 +198,13 @@ The error code is matched against error catch events in the process model.</p>
 </h2>
 
   <dl class="jumplist">
+    <dt><a class="xref" href="Camunda.Orchestration.Sdk.BpmnErrorException.-ctor.html#Camunda_Orchestration_Sdk_BpmnErrorException__ctor_Camunda_Orchestration_Sdk_JobErrorRequest_">BpmnErrorException(JobErrorRequest)</a></dt>
+    <dd><p>Throw a BPMN error described by the full spec request body. Every field of
+<code class="paramref">request</code> is forwarded to the engine; the worker only injects the
+job's lease token (any <a class="xref" href="Camunda.Orchestration.Sdk.JobErrorRequest.JobLeaseToken.html#Camunda_Orchestration_Sdk_JobErrorRequest_JobLeaseToken">JobLeaseToken</a> set here is replaced).</p>
+</dd>
+  </dl>
+  <dl class="jumplist">
     <dt><a class="xref" href="Camunda.Orchestration.Sdk.BpmnErrorException.-ctor.html#Camunda_Orchestration_Sdk_BpmnErrorException__ctor_System_String_System_String_System_Object_">BpmnErrorException(string, string?, object?)</a></dt>
     <dd></dd>
   </dl>
@@ -213,6 +220,12 @@ The error code is matched against error catch events in the process model.</p>
   <dl class="jumplist">
     <dt><a class="xref" href="Camunda.Orchestration.Sdk.BpmnErrorException.ErrorMessage.html#Camunda_Orchestration_Sdk_BpmnErrorException_ErrorMessage">ErrorMessage</a></dt>
     <dd><p>Optional additional context message.</p>
+</dd>
+  </dl>
+  <dl class="jumplist">
+    <dt><a class="xref" href="Camunda.Orchestration.Sdk.BpmnErrorException.Request.html#Camunda_Orchestration_Sdk_BpmnErrorException_Request">Request</a></dt>
+    <dd><p>A copy of the request body the worker sends for this error (without the lease token,
+which the worker injects per job).</p>
 </dd>
   </dl>
   <dl class="jumplist">

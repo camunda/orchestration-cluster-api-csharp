@@ -5657,7 +5657,7 @@
   "api/Camunda.Orchestration.Sdk.BpmnErrorException.-ctor.html": {
     "href": "api/Camunda.Orchestration.Sdk.BpmnErrorException.-ctor.html",
     "title": "Constructor BpmnErrorException | Camunda C# SDK",
-    "summary": "Constructor BpmnErrorException Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll BpmnErrorException(string, string?, object?) public BpmnErrorException(string errorCode, string? errorMessage = null, object? variables = null) Parameters errorCode string errorMessage string variables object"
+    "summary": "Constructor BpmnErrorException Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll BpmnErrorException(string, string?, object?) public BpmnErrorException(string errorCode, string? errorMessage = null, object? variables = null) Parameters errorCode string errorMessage string variables object BpmnErrorException(JobErrorRequest) Throw a BPMN error described by the full spec request body. Every field of request is forwarded to the engine; the worker only injects the job's lease token (any JobLeaseToken set here is replaced). public BpmnErrorException(JobErrorRequest request) Parameters request JobErrorRequest"
   },
   "api/Camunda.Orchestration.Sdk.BpmnErrorException.ErrorCode.html": {
     "href": "api/Camunda.Orchestration.Sdk.BpmnErrorException.ErrorCode.html",
@@ -5669,6 +5669,11 @@
     "title": "Property ErrorMessage | Camunda C# SDK",
     "summary": "Property ErrorMessage Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ErrorMessage Optional additional context message. public string? ErrorMessage { get; } Property Value string"
   },
+  "api/Camunda.Orchestration.Sdk.BpmnErrorException.Request.html": {
+    "href": "api/Camunda.Orchestration.Sdk.BpmnErrorException.Request.html",
+    "title": "Property Request | Camunda C# SDK",
+    "summary": "Property Request Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Request A copy of the request body the worker sends for this error (without the lease token, which the worker injects per job). public JobErrorRequest Request { get; } Property Value JobErrorRequest"
+  },
   "api/Camunda.Orchestration.Sdk.BpmnErrorException.Variables.html": {
     "href": "api/Camunda.Orchestration.Sdk.BpmnErrorException.Variables.html",
     "title": "Property Variables | Camunda C# SDK",
@@ -5677,7 +5682,7 @@
   "api/Camunda.Orchestration.Sdk.BpmnErrorException.html": {
     "href": "api/Camunda.Orchestration.Sdk.BpmnErrorException.html",
     "title": "Class BpmnErrorException | Camunda C# SDK",
-    "summary": "Class BpmnErrorException Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Throw from a job handler to trigger a BPMN error boundary event on the job's task. The error code is matched against error catch events in the process model. public sealed class BpmnErrorException : Exception, ISerializable Inheritance object Exception BpmnErrorException Implements ISerializable Inherited Members Exception.GetBaseException() Exception.GetType() Exception.ToString() Exception.Data Exception.HelpLink Exception.HResult Exception.InnerException Exception.Message Exception.Source Exception.StackTrace Exception.TargetSite object.Equals(object) object.Equals(object, object) object.GetHashCode() object.ReferenceEquals(object, object) Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Constructors BpmnErrorException(string, string?, object?) Properties ErrorCode The error code matched against BPMN error catch events. ErrorMessage Optional additional context message. Variables Optional variables to set at the error catch event scope."
+    "summary": "Class BpmnErrorException Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Throw from a job handler to trigger a BPMN error boundary event on the job's task. The error code is matched against error catch events in the process model. public sealed class BpmnErrorException : Exception, ISerializable Inheritance object Exception BpmnErrorException Implements ISerializable Inherited Members Exception.GetBaseException() Exception.GetType() Exception.ToString() Exception.Data Exception.HelpLink Exception.HResult Exception.InnerException Exception.Message Exception.Source Exception.StackTrace Exception.TargetSite object.Equals(object) object.Equals(object, object) object.GetHashCode() object.ReferenceEquals(object, object) Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Constructors BpmnErrorException(JobErrorRequest) Throw a BPMN error described by the full spec request body. Every field of request is forwarded to the engine; the worker only injects the job's lease token (any JobLeaseToken set here is replaced). BpmnErrorException(string, string?, object?) Properties ErrorCode The error code matched against BPMN error catch events. ErrorMessage Optional additional context message. Request A copy of the request body the worker sends for this error (without the lease token, which the worker injects per job). Variables Optional variables to set at the error catch event scope."
   },
   "api/Camunda.Orchestration.Sdk.BrokerInfo.BrokerId.html": {
     "href": "api/Camunda.Orchestration.Sdk.BrokerInfo.BrokerId.html",
@@ -14212,7 +14217,12 @@
   "api/Camunda.Orchestration.Sdk.JobFailureException.-ctor.html": {
     "href": "api/Camunda.Orchestration.Sdk.JobFailureException.-ctor.html",
     "title": "Constructor JobFailureException | Camunda C# SDK",
-    "summary": "Constructor JobFailureException Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll JobFailureException(string, int?, long?) public JobFailureException(string message, int? retries = null, long? retryBackOffMs = null) Parameters message string retries int? retryBackOffMs long?"
+    "summary": "Constructor JobFailureException Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll JobFailureException(string, int?, long?) public JobFailureException(string message, int? retries = null, long? retryBackOffMs = null) Parameters message string retries int? retryBackOffMs long? JobFailureException(string, int?, long?, object?) Fail the job with custom retry settings and variables to set at the job's local scope. public JobFailureException(string message, int? retries, long? retryBackOffMs, object? variables) Parameters message string retries int? retryBackOffMs long? variables object JobFailureException(JobFailRequest) Fail the job with the full spec request body. Every field of request is forwarded to the engine; the worker only injects the job's lease token (any JobLeaseToken set here is replaced). public JobFailureException(JobFailRequest request) Parameters request JobFailRequest"
+  },
+  "api/Camunda.Orchestration.Sdk.JobFailureException.Request.html": {
+    "href": "api/Camunda.Orchestration.Sdk.JobFailureException.Request.html",
+    "title": "Property Request | Camunda C# SDK",
+    "summary": "Property Request Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Request A copy of the request body the worker sends for this failure (without the lease token, which the worker injects per job). public JobFailRequest Request { get; } Property Value JobFailRequest"
   },
   "api/Camunda.Orchestration.Sdk.JobFailureException.Retries.html": {
     "href": "api/Camunda.Orchestration.Sdk.JobFailureException.Retries.html",
@@ -14224,10 +14234,15 @@
     "title": "Property RetryBackOffMs | Camunda C# SDK",
     "summary": "Property RetryBackOffMs Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll RetryBackOffMs Retry back-off in milliseconds. null = immediate retry. public long? RetryBackOffMs { get; } Property Value long?"
   },
+  "api/Camunda.Orchestration.Sdk.JobFailureException.Variables.html": {
+    "href": "api/Camunda.Orchestration.Sdk.JobFailureException.Variables.html",
+    "title": "Property Variables | Camunda C# SDK",
+    "summary": "Property Variables Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Variables Optional variables to set at the local scope of the job's element. public object? Variables { get; } Property Value object"
+  },
   "api/Camunda.Orchestration.Sdk.JobFailureException.html": {
     "href": "api/Camunda.Orchestration.Sdk.JobFailureException.html",
     "title": "Class JobFailureException | Camunda C# SDK",
-    "summary": "Class JobFailureException Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Throw from a job handler to explicitly fail a job with custom retry settings. public sealed class JobFailureException : Exception, ISerializable Inheritance object Exception JobFailureException Implements ISerializable Inherited Members Exception.GetBaseException() Exception.GetType() Exception.ToString() Exception.Data Exception.HelpLink Exception.HResult Exception.InnerException Exception.Message Exception.Source Exception.StackTrace Exception.TargetSite object.Equals(object) object.Equals(object, object) object.GetHashCode() object.ReferenceEquals(object, object) Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Constructors JobFailureException(string, int?, long?) Properties Retries How many retries the job should have remaining. null = server decides. RetryBackOffMs Retry back-off in milliseconds. null = immediate retry."
+    "summary": "Class JobFailureException Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Throw from a job handler to explicitly fail a job with custom retry settings. public sealed class JobFailureException : Exception, ISerializable Inheritance object Exception JobFailureException Implements ISerializable Inherited Members Exception.GetBaseException() Exception.GetType() Exception.ToString() Exception.Data Exception.HelpLink Exception.HResult Exception.InnerException Exception.Message Exception.Source Exception.StackTrace Exception.TargetSite object.Equals(object) object.Equals(object, object) object.GetHashCode() object.ReferenceEquals(object, object) Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Constructors JobFailureException(JobFailRequest) Fail the job with the full spec request body. Every field of request is forwarded to the engine; the worker only injects the job's lease token (any JobLeaseToken set here is replaced). JobFailureException(string, int?, long?) JobFailureException(string, int?, long?, object?) Fail the job with custom retry settings and variables to set at the job's local scope. Properties Request A copy of the request body the worker sends for this failure (without the lease token, which the worker injects per job). Retries How many retries the job should have remaining. null = server decides. RetryBackOffMs Retry back-off in milliseconds. null = immediate retry. Variables Optional variables to set at the local scope of the job's element."
   },
   "api/Camunda.Orchestration.Sdk.JobFilter.CreationTime.html": {
     "href": "api/Camunda.Orchestration.Sdk.JobFilter.CreationTime.html",

@@ -13630,6 +13630,15 @@ references:
   commentId: T:Camunda.Orchestration.Sdk.BpmnErrorException
   fullName: Camunda.Orchestration.Sdk.BpmnErrorException
   nameWithType: BpmnErrorException
+- uid: Camunda.Orchestration.Sdk.BpmnErrorException.#ctor(Camunda.Orchestration.Sdk.JobErrorRequest)
+  name: BpmnErrorException(JobErrorRequest)
+  href: api/Camunda.Orchestration.Sdk.BpmnErrorException.-ctor.html#Camunda_Orchestration_Sdk_BpmnErrorException__ctor_Camunda_Orchestration_Sdk_JobErrorRequest_
+  commentId: M:Camunda.Orchestration.Sdk.BpmnErrorException.#ctor(Camunda.Orchestration.Sdk.JobErrorRequest)
+  name.vb: New(JobErrorRequest)
+  fullName: Camunda.Orchestration.Sdk.BpmnErrorException.BpmnErrorException(Camunda.Orchestration.Sdk.JobErrorRequest)
+  fullName.vb: Camunda.Orchestration.Sdk.BpmnErrorException.New(Camunda.Orchestration.Sdk.JobErrorRequest)
+  nameWithType: BpmnErrorException.BpmnErrorException(JobErrorRequest)
+  nameWithType.vb: BpmnErrorException.New(JobErrorRequest)
 - uid: Camunda.Orchestration.Sdk.BpmnErrorException.#ctor(System.String,System.String,System.Object)
   name: BpmnErrorException(string, string?, object?)
   href: api/Camunda.Orchestration.Sdk.BpmnErrorException.-ctor.html#Camunda_Orchestration_Sdk_BpmnErrorException__ctor_System_String_System_String_System_Object_
@@ -13672,6 +13681,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.BpmnErrorException.ErrorMessage
   fullName: Camunda.Orchestration.Sdk.BpmnErrorException.ErrorMessage
   nameWithType: BpmnErrorException.ErrorMessage
+- uid: Camunda.Orchestration.Sdk.BpmnErrorException.Request
+  name: Request
+  href: api/Camunda.Orchestration.Sdk.BpmnErrorException.Request.html#Camunda_Orchestration_Sdk_BpmnErrorException_Request
+  commentId: P:Camunda.Orchestration.Sdk.BpmnErrorException.Request
+  fullName: Camunda.Orchestration.Sdk.BpmnErrorException.Request
+  nameWithType: BpmnErrorException.Request
+- uid: Camunda.Orchestration.Sdk.BpmnErrorException.Request*
+  name: Request
+  href: api/Camunda.Orchestration.Sdk.BpmnErrorException.Request.html
+  commentId: Overload:Camunda.Orchestration.Sdk.BpmnErrorException.Request
+  fullName: Camunda.Orchestration.Sdk.BpmnErrorException.Request
+  nameWithType: BpmnErrorException.Request
 - uid: Camunda.Orchestration.Sdk.BpmnErrorException.Variables
   name: Variables
   href: api/Camunda.Orchestration.Sdk.BpmnErrorException.Variables.html#Camunda_Orchestration_Sdk_BpmnErrorException_Variables
@@ -34975,6 +34996,15 @@ references:
   commentId: T:Camunda.Orchestration.Sdk.JobFailureException
   fullName: Camunda.Orchestration.Sdk.JobFailureException
   nameWithType: JobFailureException
+- uid: Camunda.Orchestration.Sdk.JobFailureException.#ctor(Camunda.Orchestration.Sdk.JobFailRequest)
+  name: JobFailureException(JobFailRequest)
+  href: api/Camunda.Orchestration.Sdk.JobFailureException.-ctor.html#Camunda_Orchestration_Sdk_JobFailureException__ctor_Camunda_Orchestration_Sdk_JobFailRequest_
+  commentId: M:Camunda.Orchestration.Sdk.JobFailureException.#ctor(Camunda.Orchestration.Sdk.JobFailRequest)
+  name.vb: New(JobFailRequest)
+  fullName: Camunda.Orchestration.Sdk.JobFailureException.JobFailureException(Camunda.Orchestration.Sdk.JobFailRequest)
+  fullName.vb: Camunda.Orchestration.Sdk.JobFailureException.New(Camunda.Orchestration.Sdk.JobFailRequest)
+  nameWithType: JobFailureException.JobFailureException(JobFailRequest)
+  nameWithType.vb: JobFailureException.New(JobFailRequest)
 - uid: Camunda.Orchestration.Sdk.JobFailureException.#ctor(System.String,System.Nullable{System.Int32},System.Nullable{System.Int64})
   name: JobFailureException(string, int?, long?)
   href: api/Camunda.Orchestration.Sdk.JobFailureException.-ctor.html#Camunda_Orchestration_Sdk_JobFailureException__ctor_System_String_System_Nullable_System_Int32__System_Nullable_System_Int64__
@@ -34984,6 +35014,15 @@ references:
   fullName.vb: Camunda.Orchestration.Sdk.JobFailureException.New(String, Integer?, Long?)
   nameWithType: JobFailureException.JobFailureException(string, int?, long?)
   nameWithType.vb: JobFailureException.New(String, Integer?, Long?)
+- uid: Camunda.Orchestration.Sdk.JobFailureException.#ctor(System.String,System.Nullable{System.Int32},System.Nullable{System.Int64},System.Object)
+  name: JobFailureException(string, int?, long?, object?)
+  href: api/Camunda.Orchestration.Sdk.JobFailureException.-ctor.html#Camunda_Orchestration_Sdk_JobFailureException__ctor_System_String_System_Nullable_System_Int32__System_Nullable_System_Int64__System_Object_
+  commentId: M:Camunda.Orchestration.Sdk.JobFailureException.#ctor(System.String,System.Nullable{System.Int32},System.Nullable{System.Int64},System.Object)
+  name.vb: New(String, Integer?, Long?, Object)
+  fullName: Camunda.Orchestration.Sdk.JobFailureException.JobFailureException(string, int?, long?, object?)
+  fullName.vb: Camunda.Orchestration.Sdk.JobFailureException.New(String, Integer?, Long?, Object)
+  nameWithType: JobFailureException.JobFailureException(string, int?, long?, object?)
+  nameWithType.vb: JobFailureException.New(String, Integer?, Long?, Object)
 - uid: Camunda.Orchestration.Sdk.JobFailureException.#ctor*
   name: JobFailureException
   href: api/Camunda.Orchestration.Sdk.JobFailureException.-ctor.html
@@ -34993,6 +35032,18 @@ references:
   fullName.vb: Camunda.Orchestration.Sdk.JobFailureException.New
   nameWithType: JobFailureException.JobFailureException
   nameWithType.vb: JobFailureException.New
+- uid: Camunda.Orchestration.Sdk.JobFailureException.Request
+  name: Request
+  href: api/Camunda.Orchestration.Sdk.JobFailureException.Request.html#Camunda_Orchestration_Sdk_JobFailureException_Request
+  commentId: P:Camunda.Orchestration.Sdk.JobFailureException.Request
+  fullName: Camunda.Orchestration.Sdk.JobFailureException.Request
+  nameWithType: JobFailureException.Request
+- uid: Camunda.Orchestration.Sdk.JobFailureException.Request*
+  name: Request
+  href: api/Camunda.Orchestration.Sdk.JobFailureException.Request.html
+  commentId: Overload:Camunda.Orchestration.Sdk.JobFailureException.Request
+  fullName: Camunda.Orchestration.Sdk.JobFailureException.Request
+  nameWithType: JobFailureException.Request
 - uid: Camunda.Orchestration.Sdk.JobFailureException.Retries
   name: Retries
   href: api/Camunda.Orchestration.Sdk.JobFailureException.Retries.html#Camunda_Orchestration_Sdk_JobFailureException_Retries
@@ -35017,6 +35068,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.JobFailureException.RetryBackOffMs
   fullName: Camunda.Orchestration.Sdk.JobFailureException.RetryBackOffMs
   nameWithType: JobFailureException.RetryBackOffMs
+- uid: Camunda.Orchestration.Sdk.JobFailureException.Variables
+  name: Variables
+  href: api/Camunda.Orchestration.Sdk.JobFailureException.Variables.html#Camunda_Orchestration_Sdk_JobFailureException_Variables
+  commentId: P:Camunda.Orchestration.Sdk.JobFailureException.Variables
+  fullName: Camunda.Orchestration.Sdk.JobFailureException.Variables
+  nameWithType: JobFailureException.Variables
+- uid: Camunda.Orchestration.Sdk.JobFailureException.Variables*
+  name: Variables
+  href: api/Camunda.Orchestration.Sdk.JobFailureException.Variables.html
+  commentId: Overload:Camunda.Orchestration.Sdk.JobFailureException.Variables
+  fullName: Camunda.Orchestration.Sdk.JobFailureException.Variables
+  nameWithType: JobFailureException.Variables
 - uid: Camunda.Orchestration.Sdk.JobFilter
   name: JobFilter
   href: api/Camunda.Orchestration.Sdk.JobFilter.html
