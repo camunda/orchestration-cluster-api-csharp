@@ -368,6 +368,21 @@ internal static class ReadmeExamples
         // </ErrorHandlingFailure>
     }
 
+    private static void FailureWithRequestExample()
+    {
+        // <ErrorHandlingFailureRequest>
+        // Explicit failure with the full request body: every JobFailRequest field
+        // (including variables) is forwarded; the worker injects only the lease token.
+        throw new JobFailureException(new JobFailRequest
+        {
+            ErrorMessage = "Service unavailable",
+            Retries = 2,
+            RetryBackOff = 5000,
+            Variables = new { lastError = "503" },
+        });
+        // </ErrorHandlingFailureRequest>
+    }
+
     // <VoidHandler>
     public record NotificationInput(string Message);
     // </VoidHandler>
