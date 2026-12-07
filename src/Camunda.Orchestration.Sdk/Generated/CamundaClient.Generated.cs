@@ -890,10 +890,10 @@ public partial class CamundaClient
     }
 
     /// <summary>
-    /// Overload without a request body. Sends an empty JSON object (<c>{}</c>).
+    /// Overload without a request body. Sends no request body.
     /// </summary>
     public Task CancelBatchOperationAsync(BatchOperationKey batchOperationKey, CancellationToken ct = default) =>
-        CancelBatchOperationAsync(batchOperationKey, new object(), ct);
+        CancelBatchOperationAsync(batchOperationKey, null!, ct);
 
     /// <summary>
     /// Stop the running rebalance
@@ -7648,10 +7648,10 @@ public partial class CamundaClient
     }
 
     /// <summary>
-    /// Overload without a request body. Sends an empty JSON object (<c>{}</c>).
+    /// Overload without a request body. Sends no request body.
     /// </summary>
     public Task ResumeBatchOperationAsync(BatchOperationKey batchOperationKey, CancellationToken ct = default) =>
-        ResumeBatchOperationAsync(batchOperationKey, new object(), ct);
+        ResumeBatchOperationAsync(batchOperationKey, null!, ct);
 
     /// <summary>
     /// Resume exporting across the whole cluster
@@ -10641,10 +10641,10 @@ public partial class CamundaClient
     }
 
     /// <summary>
-    /// Overload without a request body. Sends an empty JSON object (<c>{}</c>).
+    /// Overload without a request body. Sends no request body.
     /// </summary>
     public Task SuspendBatchOperationAsync(BatchOperationKey batchOperationKey, CancellationToken ct = default) =>
-        SuspendBatchOperationAsync(batchOperationKey, new object(), ct);
+        SuspendBatchOperationAsync(batchOperationKey, null!, ct);
 
     /// <summary>
     /// Suspend process definitions
