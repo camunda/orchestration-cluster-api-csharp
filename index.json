@@ -5182,7 +5182,7 @@
   "api/Camunda.Orchestration.Sdk.BatchOperationItemFilter.State.html": {
     "href": "api/Camunda.Orchestration.Sdk.BatchOperationItemFilter.State.html",
     "title": "Property State | Camunda C# SDK",
-    "summary": "Property State Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll State The state of the batch operation. [JsonPropertyName(\"state\")] public string? State { get; set; } Property Value string"
+    "summary": "Property State Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll State The state of the batch operation. [JsonPropertyName(\"state\")] public BatchOperationItemStateFilterProperty? State { get; set; } Property Value BatchOperationItemStateFilterProperty"
   },
   "api/Camunda.Orchestration.Sdk.BatchOperationItemFilter.html": {
     "href": "api/Camunda.Orchestration.Sdk.BatchOperationItemFilter.html",
