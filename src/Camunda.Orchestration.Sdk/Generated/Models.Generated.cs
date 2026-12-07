@@ -8840,7 +8840,7 @@ public sealed class BatchOperationItemFilter
     /// The state of the batch operation.
     /// </summary>
     [JsonPropertyName("state")]
-    public string? State { get; set; }
+    public BatchOperationItemStateFilterProperty? State { get; set; }
 
     /// <summary>
     /// The type of the batch operation.
