@@ -1,3 +1,15 @@
+# [11.0.0-alpha.33](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.32...v11.0.0-alpha.33) (2026-12-07)
+
+
+### Bug Fixes
+
+* send no body when a schemaless optional body is omitted ([#646](https://github.com/camunda/orchestration-cluster-api-csharp/issues/646)) ([ddc58d4](https://github.com/camunda/orchestration-cluster-api-csharp/commit/ddc58d40dad380794ad946db6eb79dd703e41041)), closes [#643](https://github.com/camunda/orchestration-cluster-api-csharp/issues/643)
+
+
+### Features
+
+* regenerate from spec main and refresh public API baseline ([#648](https://github.com/camunda/orchestration-cluster-api-csharp/issues/648)) ([44afed2](https://github.com/camunda/orchestration-cluster-api-csharp/commit/44afed2343acd4cb1c490bcabd2c50ffe0a40943)), closes [#645](https://github.com/camunda/orchestration-cluster-api-csharp/issues/645)
+
 # [11.0.0-alpha.32](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.31...v11.0.0-alpha.32) (2026-12-07)
 
 
