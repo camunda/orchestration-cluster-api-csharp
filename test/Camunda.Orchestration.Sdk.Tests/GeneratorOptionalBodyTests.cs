@@ -16,8 +16,9 @@ namespace Camunda.Orchestration.Sdk.Tests;
 /// 1. An optional body whose content media type carries <em>no schema</em>
 ///    (e.g. <c>cancelBatchOperation</c>, <c>resumeBatchOperation</c>,
 ///    <c>suspendBatchOperation</c>) was dropped from the signature entirely,
-///    so the SDK sent <em>no</em> request body. The JS SDK types these as
-///    <c>body?: unknown</c> and sends <c>{}</c> when the caller omits it.
+///    so callers could not send one. They now get a body overload plus a
+///    no-body overload that sends no request body (issue #643: matches
+///    python, go, java, php, rust and d, rather than sending <c>{}</c>).
 ///
 /// 2. An optional body <em>with</em> a schema (e.g. <c>listSecrets</c>) was
 ///    emitted as a <em>required</em> parameter, forcing callers to pass an
@@ -27,8 +28,7 @@ namespace Camunda.Orchestration.Sdk.Tests;
 /// The test targets the defect <em>class</em>: for every operation whose
 /// request body is optional, the generated signature must accept omission
 /// (<c>T? body = null</c>), and the wire behaviour must match the JS SDK —
-/// schemaless bodies default to <c>{}</c> on the wire, schema-ful bodies
-/// send nothing when omitted.
+/// an omitted body sends nothing on the wire, schemaless or not.
 /// </summary>
 public class GeneratorOptionalBodyTests
 {
@@ -159,16 +159,17 @@ public class GeneratorOptionalBodyTests
         // routing argument sits between the body and the CancellationToken).
         Assert.Contains("path, body, useRootServer:", bodyOverload.Body!.ToString());
 
-        // No-body overload: original `(key, ct = default)` signature, sending `{}`.
+        // No-body overload: original `(key, ct = default)` signature, sending no body.
         var noBodyOverload = overloads.Single(m => m.ParameterList.Parameters.Count == 2);
         var noBodyParams = noBodyOverload.ParameterList.Parameters;
         Assert.Equal("string", noBodyParams[0].Type?.ToString());
         Assert.Equal("thingKey", noBodyParams[0].Identifier.ValueText);
         Assert.Equal("CancellationToken", noBodyParams[1].Type?.ToString());
         Assert.NotNull(noBodyParams[1].Default); // ct = default
-        // Forwards an empty object so the wire payload is `{}` (JS parity).
+        // Forwards a null body so no payload is sent (issue #643), never `{}`.
         var forwardText = (noBodyOverload.Body?.ToString() ?? noBodyOverload.ExpressionBody?.ToString()) ?? "";
-        Assert.Contains("new object()", forwardText);
+        Assert.DoesNotContain("new object()", forwardText);
+        Assert.Contains("null!", forwardText);
     }
 
     [Fact]
