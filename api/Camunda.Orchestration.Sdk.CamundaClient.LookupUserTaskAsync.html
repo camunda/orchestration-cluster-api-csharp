@@ -98,7 +98,7 @@
 
 <h1 id="Camunda_Orchestration_Sdk_CamundaClient_LookupUserTaskAsync_" data-uid="Camunda.Orchestration.Sdk.CamundaClient.LookupUserTaskAsync*" class="text-break">
   <span dir="auto">Method LookupUserTaskAsync</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/CamundaClient.Generated.cs/#L6830"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/CamundaClient.Generated.cs/#L6827"><i class="bi bi-code-slash"></i></a>
 </h1>
 
 <div class="facts text-secondary">
@@ -128,10 +128,10 @@
 
 <h3 id="Camunda_Orchestration_Sdk_CamundaClient_LookupUserTaskAsync_Camunda_Orchestration_Sdk_UserTaskKey_Camunda_Orchestration_Sdk_UserTaskLookupRequest_System_Threading_CancellationToken_" data-uid="Camunda.Orchestration.Sdk.CamundaClient.LookupUserTaskAsync(Camunda.Orchestration.Sdk.UserTaskKey,Camunda.Orchestration.Sdk.UserTaskLookupRequest,System.Threading.CancellationToken)">
   <span dir="auto">LookupUserTaskAsync(UserTaskKey, UserTaskLookupRequest?, CancellationToken)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/CamundaClient.Generated.cs/#L6830"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/CamundaClient.Generated.cs/#L6827"><i class="bi bi-code-slash"></i></a>
 </h3>
 
-<div class="markdown level1 summary"><p>Look up an active user task (alpha)
+<div class="markdown level1 summary"><p>Look up an active user task
 Returns an active user task together with the variables visible to it, read from the
 engine's state instead of secondary storage. The task and its variables are read at the
 same point in processing, so they are consistent with each other and with any command the
@@ -147,8 +147,6 @@ when it was already completed or canceled (use the user task search for those), 
 belongs to a tenant the caller isn't assigned to. It returns 409 when the task's process
 instance is banned: an instance that hit an unrecoverable error and can only be canceled.</p>
 <p>Each lookup is processed by the engine. Use it when a task is opened, not for polling.</p>
-<p>This endpoint is an alpha feature and may be subject to change
-in future releases.</p>
 </div>
 <div class="markdown level1 conceptual"></div>
 
@@ -217,7 +215,7 @@ in future releases.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/CamundaClient.Generated.cs/#L6830" class="edit-link">Edit this page</a>
+          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/CamundaClient.Generated.cs/#L6827" class="edit-link">Edit this page</a>
         </div>
 
 

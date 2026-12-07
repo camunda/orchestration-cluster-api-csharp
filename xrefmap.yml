@@ -10591,6 +10591,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.AuthConfig.Basic
   fullName: Camunda.Orchestration.Sdk.AuthConfig.Basic
   nameWithType: AuthConfig.Basic
+- uid: Camunda.Orchestration.Sdk.AuthConfig.Bearer
+  name: Bearer
+  href: api/Camunda.Orchestration.Sdk.AuthConfig.Bearer.html#Camunda_Orchestration_Sdk_AuthConfig_Bearer
+  commentId: P:Camunda.Orchestration.Sdk.AuthConfig.Bearer
+  fullName: Camunda.Orchestration.Sdk.AuthConfig.Bearer
+  nameWithType: AuthConfig.Bearer
+- uid: Camunda.Orchestration.Sdk.AuthConfig.Bearer*
+  name: Bearer
+  href: api/Camunda.Orchestration.Sdk.AuthConfig.Bearer.html
+  commentId: Overload:Camunda.Orchestration.Sdk.AuthConfig.Bearer
+  fullName: Camunda.Orchestration.Sdk.AuthConfig.Bearer
+  nameWithType: AuthConfig.Bearer
 - uid: Camunda.Orchestration.Sdk.AuthConfig.Strategy
   name: Strategy
   href: api/Camunda.Orchestration.Sdk.AuthConfig.Strategy.html#Camunda_Orchestration_Sdk_AuthConfig_Strategy
@@ -10615,6 +10627,12 @@ references:
   commentId: F:Camunda.Orchestration.Sdk.AuthStrategy.Basic
   fullName: Camunda.Orchestration.Sdk.AuthStrategy.Basic
   nameWithType: AuthStrategy.Basic
+- uid: Camunda.Orchestration.Sdk.AuthStrategy.Bearer
+  name: Bearer
+  href: api/Camunda.Orchestration.Sdk.AuthStrategy.html#Camunda_Orchestration_Sdk_AuthStrategy_Bearer
+  commentId: F:Camunda.Orchestration.Sdk.AuthStrategy.Bearer
+  fullName: Camunda.Orchestration.Sdk.AuthStrategy.Bearer
+  nameWithType: AuthStrategy.Bearer
 - uid: Camunda.Orchestration.Sdk.AuthStrategy.None
   name: None
   href: api/Camunda.Orchestration.Sdk.AuthStrategy.html#Camunda_Orchestration_Sdk_AuthStrategy_None
@@ -13588,6 +13606,24 @@ references:
   fullName.vb: Camunda.Orchestration.Sdk.BatchOperationTypeFilterProperty.CType
   nameWithType: BatchOperationTypeFilterProperty.implicit operator
   nameWithType.vb: BatchOperationTypeFilterProperty.CType
+- uid: Camunda.Orchestration.Sdk.BearerAuthConfig
+  name: BearerAuthConfig
+  href: api/Camunda.Orchestration.Sdk.BearerAuthConfig.html
+  commentId: T:Camunda.Orchestration.Sdk.BearerAuthConfig
+  fullName: Camunda.Orchestration.Sdk.BearerAuthConfig
+  nameWithType: BearerAuthConfig
+- uid: Camunda.Orchestration.Sdk.BearerAuthConfig.Token
+  name: Token
+  href: api/Camunda.Orchestration.Sdk.BearerAuthConfig.Token.html#Camunda_Orchestration_Sdk_BearerAuthConfig_Token
+  commentId: P:Camunda.Orchestration.Sdk.BearerAuthConfig.Token
+  fullName: Camunda.Orchestration.Sdk.BearerAuthConfig.Token
+  nameWithType: BearerAuthConfig.Token
+- uid: Camunda.Orchestration.Sdk.BearerAuthConfig.Token*
+  name: Token
+  href: api/Camunda.Orchestration.Sdk.BearerAuthConfig.Token.html
+  commentId: Overload:Camunda.Orchestration.Sdk.BearerAuthConfig.Token
+  fullName: Camunda.Orchestration.Sdk.BearerAuthConfig.Token
+  nameWithType: BearerAuthConfig.Token
 - uid: Camunda.Orchestration.Sdk.BpmnErrorException
   name: BpmnErrorException
   href: api/Camunda.Orchestration.Sdk.BpmnErrorException.html
@@ -52360,6 +52396,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.TlsConfig.KeyPath
   fullName: Camunda.Orchestration.Sdk.TlsConfig.KeyPath
   nameWithType: TlsConfig.KeyPath
+- uid: Camunda.Orchestration.Sdk.TlsConfig.RevocationMode
+  name: RevocationMode
+  href: api/Camunda.Orchestration.Sdk.TlsConfig.RevocationMode.html#Camunda_Orchestration_Sdk_TlsConfig_RevocationMode
+  commentId: P:Camunda.Orchestration.Sdk.TlsConfig.RevocationMode
+  fullName: Camunda.Orchestration.Sdk.TlsConfig.RevocationMode
+  nameWithType: TlsConfig.RevocationMode
+- uid: Camunda.Orchestration.Sdk.TlsConfig.RevocationMode*
+  name: RevocationMode
+  href: api/Camunda.Orchestration.Sdk.TlsConfig.RevocationMode.html
+  commentId: Overload:Camunda.Orchestration.Sdk.TlsConfig.RevocationMode
+  fullName: Camunda.Orchestration.Sdk.TlsConfig.RevocationMode
+  nameWithType: TlsConfig.RevocationMode
 - uid: Camunda.Orchestration.Sdk.TopologyResponse
   name: TopologyResponse
   href: api/Camunda.Orchestration.Sdk.TopologyResponse.html

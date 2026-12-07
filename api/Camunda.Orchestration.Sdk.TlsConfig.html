@@ -96,7 +96,7 @@
 
   <h1 id="Camunda_Orchestration_Sdk_TlsConfig" data-uid="Camunda.Orchestration.Sdk.TlsConfig" class="text-break">
     <span dir="auto">Class TlsConfig</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/CamundaConfig.cs/#L133"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/CamundaConfig.cs/#L145"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -197,13 +197,21 @@
     <dd><p>Path to PEM client private key file.</p>
 </dd>
   </dl>
+  <dl class="jumplist">
+    <dt><a class="xref" href="Camunda.Orchestration.Sdk.TlsConfig.RevocationMode.html#Camunda_Orchestration_Sdk_TlsConfig_RevocationMode">RevocationMode</a></dt>
+    <dd><p>Revocation checking for server chains validated against the custom CA.
+Defaults to <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.security.cryptography.x509certificates.x509revocationmode#system-security-cryptography-x509certificates-x509revocationmode-nocheck">NoCheck</a>
+so that private CAs without CRL/OCSP endpoints keep working. Opt in with
+<code>Online</code> or <code>Offline</code> via <code>CAMUNDA_MTLS_REVOCATION_MODE</code> (environment variable or <code>CamundaOptions.Config</code>).</p>
+</dd>
+  </dl>
 
 
 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/CamundaConfig.cs/#L133" class="edit-link">Edit this page</a>
+          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/CamundaConfig.cs/#L145" class="edit-link">Edit this page</a>
         </div>
 
 
