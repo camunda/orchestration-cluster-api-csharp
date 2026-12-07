@@ -1350,6 +1350,8 @@ public enum UserTaskSearchQuerySortRequestField
     Name = 5,
     [JsonPropertyName("businessId")]
     BusinessId = 6,
+    [JsonPropertyName("displayName")]
+    DisplayName = 7,
 }
 
 /// <summary>
@@ -30633,6 +30635,13 @@ public sealed class UserTaskFilter
     public StringFilterProperty? Name { get; set; }
 
     /// <summary>
+    /// The display name of the user task. User tasks without a display name, because the model defines none or its evaluation failed, and user tasks created before version 8.11 have no value to match and cannot be found.
+    /// 
+    /// </summary>
+    [JsonPropertyName("displayName")]
+    public StringFilterProperty? DisplayName { get; set; }
+
+    /// <summary>
     /// The candidate group for this user task.
     /// </summary>
     [JsonPropertyName("candidateGroup")]
@@ -30814,6 +30823,13 @@ public sealed class UserTaskFilterFields
     /// </summary>
     [JsonPropertyName("name")]
     public StringFilterProperty? Name { get; set; }
+
+    /// <summary>
+    /// The display name of the user task. User tasks without a display name, because the model defines none or its evaluation failed, and user tasks created before version 8.11 have no value to match and cannot be found.
+    /// 
+    /// </summary>
+    [JsonPropertyName("displayName")]
+    public StringFilterProperty? DisplayName { get; set; }
 
     /// <summary>
     /// The candidate group for this user task.
@@ -31098,6 +31114,15 @@ public sealed class UserTaskLookupResult
     public BusinessId? BusinessId { get; set; }
 
     /// <summary>
+    /// The display name of the user task, evaluated from the model when the user task was
+    /// created. This is `null` when the model defines no display name or when its evaluation
+    /// fails. An empty or failed evaluation leaves the field empty.
+    /// 
+    /// </summary>
+    [JsonPropertyName("displayName")]
+    public string? DisplayName { get; set; }
+
+    /// <summary>
     /// The creation date of the user task.
     /// </summary>
     [JsonPropertyName("creationDate")]
@@ -31213,6 +31238,16 @@ public sealed class UserTaskResult
     /// </summary>
     [JsonPropertyName("name")]
     public string? Name { get; set; }
+
+    /// <summary>
+    /// The display name of the user task, evaluated from the model when the user task was
+    /// created. This is `null` when the model defines no display name, when its evaluation
+    /// fails, and for user tasks created before version 8.11. An empty or failed evaluation
+    /// leaves the field empty.
+    /// 
+    /// </summary>
+    [JsonPropertyName("displayName")]
+    public string? DisplayName { get; set; }
 
     /// <summary>
     /// The state of the user task.
