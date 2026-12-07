@@ -49765,7 +49765,8 @@
               "dueDate",
               "priority",
               "name",
-              "businessId"
+              "businessId",
+              "displayName"
             ]
           },
           "order": {
@@ -49884,6 +49885,14 @@
               }
             ],
             "description": "The task name. This only works for data created with 8.8 and onwards. Instances from prior versions don't contain this data and cannot be found.\n"
+          },
+          "displayName": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StringFilterProperty"
+              }
+            ],
+            "description": "The display name of the user task. User tasks without a display name, because the model defines none or its evaluation failed, and user tasks created before version 8.11 have no value to match and cannot be found.\n"
           },
           "candidateGroup": {
             "allOf": [
@@ -50067,6 +50076,10 @@
           {
             "propertyName": "rootProcessInstanceKey",
             "addedInVersion": "8.11"
+          },
+          {
+            "propertyName": "displayName",
+            "addedInVersion": "8.11"
           }
         ]
       },
@@ -50101,6 +50114,7 @@
           "completionDate",
           "creationDate",
           "customHeaders",
+          "displayName",
           "dueDate",
           "elementId",
           "elementInstanceKey",
@@ -50126,6 +50140,12 @@
             "nullable": true,
             "type": "string",
             "description": "The name for this user task."
+          },
+          "displayName": {
+            "description": "The display name of the user task, evaluated from the model when the user task was\ncreated. This is `null` when the model defines no display name, when its evaluation\nfails, and for user tasks created before version 8.11. An empty or failed evaluation\nleaves the field empty.\n",
+            "nullable": true,
+            "type": "string",
+            "maxLength": 256
           },
           "state": {
             "$ref": "#/components/schemas/UserTaskStateEnum"
@@ -50391,6 +50411,10 @@
           {
             "propertyName": "tags",
             "addedInVersion": "8.9"
+          },
+          {
+            "propertyName": "displayName",
+            "addedInVersion": "8.11"
           }
         ]
       },
@@ -50661,6 +50685,7 @@
           "candidateUsers",
           "creationDate",
           "customHeaders",
+          "displayName",
           "dueDate",
           "elementId",
           "elementInstanceKey",
@@ -50817,6 +50842,12 @@
                 "$ref": "#/components/schemas/BusinessId"
               }
             ]
+          },
+          "displayName": {
+            "description": "The display name of the user task, evaluated from the model when the user task was\ncreated. This is `null` when the model defines no display name or when its evaluation\nfails. An empty or failed evaluation leaves the field empty.\n",
+            "nullable": true,
+            "type": "string",
+            "maxLength": 256
           },
           "creationDate": {
             "type": "string",

@@ -920,6 +920,7 @@
     "businessId": 6,
     "completionDate": 1,
     "creationDate": 0,
+    "displayName": 7,
     "dueDate": 3,
     "followUpDate": 2,
     "name": 5,
