@@ -224,6 +224,28 @@ public enum BatchOperationSearchQuerySortRequestField
 }
 
 /// <summary>
+/// The field to sort by.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum CaseSearchQuerySortRequestField
+{
+    [JsonPropertyName("caseKey")]
+    CaseKey = 0,
+    [JsonPropertyName("processInstanceKey")]
+    ProcessInstanceKey = 1,
+    [JsonPropertyName("processDefinitionId")]
+    ProcessDefinitionId = 2,
+    [JsonPropertyName("tenantId")]
+    TenantId = 3,
+    [JsonPropertyName("businessId")]
+    BusinessId = 4,
+    [JsonPropertyName("title")]
+    Title = 5,
+    [JsonPropertyName("state")]
+    State = 6,
+}
+
+/// <summary>
 /// The cluster&apos;s aggregate balance state as of the time of the request.
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -2180,6 +2202,105 @@ public sealed class AdvancedBatchOperationTypeFilter
     /// </summary>
     [JsonPropertyName("$like")]
     public LikeFilter? Like { get; set; }
+
+}
+
+/// <summary>
+/// Advanced CaseKey filter.
+/// </summary>
+public sealed class AdvancedCaseKeyFilter
+{
+    /// <summary>
+    /// Checks for equality with the provided value.
+    /// </summary>
+    [JsonPropertyName("$eq")]
+    public CaseKey? Eq { get; set; }
+
+    /// <summary>
+    /// Checks for inequality with the provided value.
+    /// </summary>
+    [JsonPropertyName("$neq")]
+    public CaseKey? Neq { get; set; }
+
+    /// <summary>
+    /// Checks if the current property exists.
+    /// </summary>
+    [JsonPropertyName("$exists")]
+    public bool? Exists { get; set; }
+
+    /// <summary>
+    /// Checks if the property matches any of the provided values.
+    /// </summary>
+    [JsonPropertyName("$in")]
+    public List<CaseKey>? In { get; set; }
+
+    /// <summary>
+    /// Checks if the property matches none of the provided values.
+    /// </summary>
+    [JsonPropertyName("$notIn")]
+    public List<CaseKey>? NotIn { get; set; }
+
+}
+
+/// <summary>
+/// Advanced CaseStageStateEnum filter.
+/// </summary>
+public sealed class AdvancedCaseStageStateFilter
+{
+    /// <summary>
+    /// Checks for equality with the provided value.
+    /// </summary>
+    [JsonPropertyName("$eq")]
+    public CaseStageStateEnum? Eq { get; set; }
+
+    /// <summary>
+    /// Checks for inequality with the provided value.
+    /// </summary>
+    [JsonPropertyName("$neq")]
+    public CaseStageStateEnum? Neq { get; set; }
+
+    /// <summary>
+    /// Checks if the current property exists.
+    /// </summary>
+    [JsonPropertyName("$exists")]
+    public bool? Exists { get; set; }
+
+    /// <summary>
+    /// Checks if the property matches any of the provided values.
+    /// </summary>
+    [JsonPropertyName("$in")]
+    public List<CaseStageStateEnum>? In { get; set; }
+
+}
+
+/// <summary>
+/// Advanced CaseStateEnum filter.
+/// </summary>
+public sealed class AdvancedCaseStateFilter
+{
+    /// <summary>
+    /// Checks for equality with the provided value.
+    /// </summary>
+    [JsonPropertyName("$eq")]
+    public CaseStateEnum? Eq { get; set; }
+
+    /// <summary>
+    /// Checks for inequality with the provided value.
+    /// </summary>
+    [JsonPropertyName("$neq")]
+    public CaseStateEnum? Neq { get; set; }
+
+    /// <summary>
+    /// Checks if the current property exists.
+    /// </summary>
+    [JsonPropertyName("$exists")]
+    public bool? Exists { get; set; }
+
+    /// <summary>
+    /// Checks if the property matches any of the provided values.
+    /// </summary>
+    [JsonPropertyName("$in")]
+    public List<CaseStateEnum>? In { get; set; }
 
 }
 
@@ -9840,6 +9961,705 @@ public sealed class CancelProcessInstanceRequest
     [JsonPropertyName("operationReference")]
     public OperationReference? OperationReference { get; set; }
 
+}
+
+/// <summary>
+/// Case search filter.
+/// </summary>
+public sealed class CaseFilter
+{
+    /// <summary>
+    /// The unique key of the case.
+    /// </summary>
+    [JsonPropertyName("caseKey")]
+    public CaseKeyFilterProperty? CaseKey { get; set; }
+
+    /// <summary>
+    /// The key of the process instance the case runs in.
+    /// </summary>
+    [JsonPropertyName("processInstanceKey")]
+    public ProcessInstanceKeyFilterProperty? ProcessInstanceKey { get; set; }
+
+    /// <summary>
+    /// The BPMN process id of the process definition the case belongs to.
+    /// </summary>
+    [JsonPropertyName("processDefinitionId")]
+    public ProcessDefinitionIdFilterProperty? ProcessDefinitionId { get; set; }
+
+    /// <summary>
+    /// The tenant ID of the case.
+    /// </summary>
+    [JsonPropertyName("tenantId")]
+    public StringFilterProperty? TenantId { get; set; }
+
+    /// <summary>
+    /// The business id of the case.
+    /// </summary>
+    [JsonPropertyName("businessId")]
+    public StringFilterProperty? BusinessId { get; set; }
+
+    /// <summary>
+    /// The title of the case.
+    /// </summary>
+    [JsonPropertyName("title")]
+    public StringFilterProperty? Title { get; set; }
+
+    /// <summary>
+    /// The state of the case.
+    /// </summary>
+    [JsonPropertyName("state")]
+    public CaseStateFilterProperty? State { get; set; }
+
+    /// <summary>
+    /// Filters cases by their stages. A case matches an entry when at least one of its
+    /// stages matches all properties of that entry. The case must match all entries.
+    /// 
+    /// </summary>
+    [JsonPropertyName("stages")]
+    public List<CaseStageFilter>? Stages { get; set; }
+
+}
+
+/// <summary>
+/// System-generated key for a case.
+/// </summary>
+public readonly record struct CaseKey : global::Camunda.Orchestration.Sdk.ICamundaKey
+{
+    /// <summary>The underlying string value.</summary>
+    public string Value { get; }
+
+    private CaseKey(string value) => Value = value;
+
+    /// <summary>
+    /// Creates a <see cref="CaseKey"/> from a raw string value.
+    /// Use this when side-loading values not received from an API call.
+    /// </summary>
+    public static CaseKey AssumeExists(string value)
+    {
+        global::Camunda.Orchestration.Sdk.CamundaKeyValidation.AssertConstraints(value, "CaseKey", pattern: "^-?[0-9]+$", minLength: 1, maxLength: 25);
+        return new CaseKey(value);
+    }
+
+    /// <summary>Returns true if the value satisfies this type's constraints.</summary>
+    public static bool IsValid(string value) =>
+        global::Camunda.Orchestration.Sdk.CamundaKeyValidation.CheckConstraints(value, pattern: "^-?[0-9]+$", minLength: 1, maxLength: 25);
+
+    /// <inheritdoc />
+    public override string ToString() => Value.ToString()!;
+}
+
+/// <summary>
+/// Matches the value exactly.
+/// </summary>
+public readonly record struct CaseKeyExactMatch : global::Camunda.Orchestration.Sdk.ICamundaKey
+{
+    /// <summary>The underlying string value.</summary>
+    public string Value { get; }
+
+    private CaseKeyExactMatch(string value) => Value = value;
+
+    /// <summary>
+    /// Creates a <see cref="CaseKeyExactMatch"/> from a raw string value.
+    /// Use this when side-loading values not received from an API call.
+    /// </summary>
+    public static CaseKeyExactMatch AssumeExists(string value)
+    {
+        global::Camunda.Orchestration.Sdk.CamundaKeyValidation.AssertConstraints(value, "CaseKeyExactMatch", pattern: "^-?[0-9]+$", minLength: 1, maxLength: 25);
+        return new CaseKeyExactMatch(value);
+    }
+
+    /// <summary>Returns true if the value satisfies this type's constraints.</summary>
+    public static bool IsValid(string value) =>
+        global::Camunda.Orchestration.Sdk.CamundaKeyValidation.CheckConstraints(value, pattern: "^-?[0-9]+$", minLength: 1, maxLength: 25);
+
+    /// <inheritdoc />
+    public override string ToString() => Value.ToString()!;
+}
+
+/// <summary>
+/// CaseKey property with full advanced search capabilities.
+/// </summary>
+[JsonConverter(typeof(CaseKeyFilterPropertyJsonConverter))]
+public sealed class CaseKeyFilterProperty
+{
+    /// <summary>
+    /// Matches the value exactly. Serialized as the bare value — the form
+    /// servers that predate advanced filtering on this field accept.
+    /// </summary>
+    public CaseKey? ExactMatch { get; set; }
+
+    /// <summary>
+    /// Checks for equality with the provided value.
+    /// </summary>
+    [JsonPropertyName("$eq")]
+    public CaseKey? Eq { get; set; }
+
+    /// <summary>
+    /// Checks for inequality with the provided value.
+    /// </summary>
+    [JsonPropertyName("$neq")]
+    public CaseKey? Neq { get; set; }
+
+    /// <summary>
+    /// Checks if the current property exists.
+    /// </summary>
+    [JsonPropertyName("$exists")]
+    public bool? Exists { get; set; }
+
+    /// <summary>
+    /// Checks if the property matches any of the provided values.
+    /// </summary>
+    [JsonPropertyName("$in")]
+    public List<CaseKey>? In { get; set; }
+
+    /// <summary>
+    /// Checks if the property matches none of the provided values.
+    /// </summary>
+    [JsonPropertyName("$notIn")]
+    public List<CaseKey>? NotIn { get; set; }
+
+    /// <summary>Wraps a bare value as an exact-match filter.</summary>
+    public static implicit operator CaseKeyFilterProperty(CaseKey value) => new() { ExactMatch = value };
+
+}
+
+/// <summary>Serializes <see cref="CaseKeyFilterProperty"/> as a bare exact-match value or an advanced filter object.</summary>
+internal sealed class CaseKeyFilterPropertyJsonConverter : global::System.Text.Json.Serialization.JsonConverter<CaseKeyFilterProperty>
+{
+    public override CaseKeyFilterProperty? Read(ref global::System.Text.Json.Utf8JsonReader reader, global::System.Type typeToConvert, global::System.Text.Json.JsonSerializerOptions options)
+    {
+        if (reader.TokenType == global::System.Text.Json.JsonTokenType.Null) return null;
+        if (reader.TokenType != global::System.Text.Json.JsonTokenType.StartObject)
+            return new CaseKeyFilterProperty { ExactMatch = global::System.Text.Json.JsonSerializer.Deserialize<CaseKey?>(ref reader, options) };
+        var result = new CaseKeyFilterProperty();
+        while (reader.Read())
+        {
+            if (reader.TokenType == global::System.Text.Json.JsonTokenType.EndObject) break;
+            var prop = reader.GetString();
+            reader.Read();
+            switch (prop)
+            {
+                case "$eq": result.Eq = global::System.Text.Json.JsonSerializer.Deserialize<CaseKey?>(ref reader, options); break;
+                case "$neq": result.Neq = global::System.Text.Json.JsonSerializer.Deserialize<CaseKey?>(ref reader, options); break;
+                case "$exists": result.Exists = global::System.Text.Json.JsonSerializer.Deserialize<bool?>(ref reader, options); break;
+                case "$in": result.In = global::System.Text.Json.JsonSerializer.Deserialize<List<CaseKey>?>(ref reader, options); break;
+                case "$notIn": result.NotIn = global::System.Text.Json.JsonSerializer.Deserialize<List<CaseKey>?>(ref reader, options); break;
+                default: reader.Skip(); break;
+            }
+        }
+        return result;
+    }
+
+    public override void Write(global::System.Text.Json.Utf8JsonWriter writer, CaseKeyFilterProperty value, global::System.Text.Json.JsonSerializerOptions options)
+    {
+        var hasAdvanced = value.Eq is not null || value.Neq is not null || value.Exists is not null || value.In is not null || value.NotIn is not null;
+        if (value.ExactMatch is not null && hasAdvanced)
+            throw new global::System.Text.Json.JsonException("CaseKeyFilterProperty: set either ExactMatch (a bare value) or advanced operators, not both.");
+        if (value.ExactMatch is not null)
+        {
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.ExactMatch, options);
+            return;
+        }
+        writer.WriteStartObject();
+        if (value.Eq is not null)
+        {
+            writer.WritePropertyName("$eq");
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.Eq, options);
+        }
+        if (value.Neq is not null)
+        {
+            writer.WritePropertyName("$neq");
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.Neq, options);
+        }
+        if (value.Exists is not null)
+        {
+            writer.WritePropertyName("$exists");
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.Exists, options);
+        }
+        if (value.In is not null)
+        {
+            writer.WritePropertyName("$in");
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.In, options);
+        }
+        if (value.NotIn is not null)
+        {
+            writer.WritePropertyName("$notIn");
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.NotIn, options);
+        }
+        writer.WriteEndObject();
+    }
+}
+
+/// <summary>
+/// CaseResult
+/// </summary>
+public sealed class CaseResult
+{
+    /// <summary>
+    /// The unique key of the case.
+    /// </summary>
+    [JsonPropertyName("caseKey")]
+    public CaseKey CaseKey { get; set; }
+
+    /// <summary>
+    /// The key of the process instance the case runs in.
+    /// </summary>
+    [JsonPropertyName("processInstanceKey")]
+    public ProcessInstanceKey ProcessInstanceKey { get; set; }
+
+    /// <summary>
+    /// The BPMN process id of the process definition the case belongs to.
+    /// </summary>
+    [JsonPropertyName("processDefinitionId")]
+    public ProcessDefinitionId ProcessDefinitionId { get; set; }
+
+    /// <summary>
+    /// The tenant ID of the case.
+    /// </summary>
+    [JsonPropertyName("tenantId")]
+    public TenantId TenantId { get; set; }
+
+    /// <summary>
+    /// The business id of the case, or `null` if none was provided.
+    /// </summary>
+    [JsonPropertyName("businessId")]
+    public BusinessId? BusinessId { get; set; }
+
+    /// <summary>
+    /// The title of the case, or `null` if it has none.
+    /// </summary>
+    [JsonPropertyName("title")]
+    public string? Title { get; set; }
+
+    /// <summary>
+    /// The state of the case.
+    /// </summary>
+    [JsonPropertyName("state")]
+    public CaseStateEnum State { get; set; }
+
+    /// <summary>
+    /// The stages of the case with their state and the stage graph.
+    /// </summary>
+    [JsonPropertyName("stages")]
+    public List<CaseStageResult> Stages { get; set; } = null!;
+
+}
+
+/// <summary>
+/// Case search request.
+/// </summary>
+public sealed class CaseSearchQuery
+{
+    /// <summary>
+    /// Sort field criteria.
+    /// </summary>
+    [JsonPropertyName("sort")]
+    public List<CaseSearchQuerySortRequest>? Sort { get; set; }
+
+    /// <summary>
+    /// The case search filters.
+    /// </summary>
+    [JsonPropertyName("filter")]
+    public CaseFilter? Filter { get; set; }
+
+    /// <summary>
+    /// Pagination criteria.
+    /// </summary>
+    [JsonPropertyName("page")]
+    public SearchQueryPageRequest? Page { get; set; }
+
+}
+
+/// <summary>
+/// Case search response.
+/// </summary>
+public sealed class CaseSearchQueryResult
+{
+    /// <summary>
+    /// The matching cases.
+    /// </summary>
+    [JsonPropertyName("items")]
+    public List<CaseResult> Items { get; set; } = null!;
+
+    /// <summary>
+    /// Pagination information about the search results.
+    /// </summary>
+    [JsonPropertyName("page")]
+    public SearchQueryPageResponse Page { get; set; } = null!;
+
+}
+
+/// <summary>
+/// CaseSearchQuerySortRequest
+/// </summary>
+public sealed class CaseSearchQuerySortRequest
+{
+    /// <summary>
+    /// The field to sort by.
+    /// </summary>
+    [JsonPropertyName("field")]
+    public CaseSearchQuerySortRequestField Field { get; set; }
+
+    /// <summary>
+    /// The order in which to sort the related field.
+    /// </summary>
+    [JsonPropertyName("order")]
+    public SortOrderEnum? Order { get; set; }
+
+}
+
+/// <summary>
+/// Case stage search filter.
+/// </summary>
+public sealed class CaseStageFilter
+{
+    /// <summary>
+    /// The BPMN element id of the stage.
+    /// </summary>
+    [JsonPropertyName("elementId")]
+    public ElementIdFilterProperty? ElementId { get; set; }
+
+    /// <summary>
+    /// The state of the stage.
+    /// </summary>
+    [JsonPropertyName("state")]
+    public CaseStageStateFilterProperty? State { get; set; }
+
+}
+
+/// <summary>
+/// A stage of a case.
+/// </summary>
+public sealed class CaseStageResult
+{
+    /// <summary>
+    /// The BPMN element id of the stage.
+    /// </summary>
+    [JsonPropertyName("elementId")]
+    public ElementId ElementId { get; set; }
+
+    /// <summary>
+    /// The name of the stage, or an empty string if it has none.
+    /// </summary>
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = null!;
+
+    /// <summary>
+    /// Whether the case can start with this stage.
+    /// </summary>
+    [JsonPropertyName("start")]
+    public bool Start { get; set; }
+
+    /// <summary>
+    /// Whether the stage is marked as alternative, that is, off the main path of the case.
+    /// </summary>
+    [JsonPropertyName("alternative")]
+    public bool Alternative { get; set; }
+
+    /// <summary>
+    /// The state of the stage.
+    /// </summary>
+    [JsonPropertyName("state")]
+    public CaseStageStateEnum State { get; set; }
+
+    /// <summary>
+    /// The element ids of the stages the case can enter directly after this stage.
+    /// </summary>
+    [JsonPropertyName("nextStageIds")]
+    public List<ElementId> NextStageIds { get; set; } = null!;
+
+}
+
+/// <summary>
+/// The state of a case stage.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum CaseStageStateEnum
+{
+    [JsonPropertyName("NOT_STARTED")]
+    NOTSTARTED = 0,
+    [JsonPropertyName("ACTIVE")]
+    ACTIVE = 1,
+    [JsonPropertyName("COMPLETED")]
+    COMPLETED = 2,
+    [JsonPropertyName("TERMINATED")]
+    TERMINATED = 3,
+}
+
+/// <summary>
+/// Matches the value exactly.
+/// </summary>
+public readonly record struct CaseStageStateExactMatch : global::Camunda.Orchestration.Sdk.ICamundaKey
+{
+    /// <summary>The underlying string value.</summary>
+    public string Value { get; }
+
+    private CaseStageStateExactMatch(string value) => Value = value;
+
+    /// <summary>
+    /// Creates a <see cref="CaseStageStateExactMatch"/> from a raw string value.
+    /// Use this when side-loading values not received from an API call.
+    /// </summary>
+    public static CaseStageStateExactMatch AssumeExists(string value)
+    {
+        global::Camunda.Orchestration.Sdk.CamundaKeyValidation.AssertConstraints(value, "CaseStageStateExactMatch");
+        return new CaseStageStateExactMatch(value);
+    }
+
+    /// <summary>Returns true if the value satisfies this type's constraints.</summary>
+    public static bool IsValid(string value) =>
+        global::Camunda.Orchestration.Sdk.CamundaKeyValidation.CheckConstraints(value);
+
+    /// <inheritdoc />
+    public override string ToString() => Value.ToString()!;
+}
+
+/// <summary>
+/// CaseStageStateEnum property with full advanced search capabilities.
+/// </summary>
+[JsonConverter(typeof(CaseStageStateFilterPropertyJsonConverter))]
+public sealed class CaseStageStateFilterProperty
+{
+    /// <summary>
+    /// Matches the value exactly. Serialized as the bare value — the form
+    /// servers that predate advanced filtering on this field accept.
+    /// </summary>
+    public CaseStageStateEnum? ExactMatch { get; set; }
+
+    /// <summary>
+    /// Checks for equality with the provided value.
+    /// </summary>
+    [JsonPropertyName("$eq")]
+    public CaseStageStateEnum? Eq { get; set; }
+
+    /// <summary>
+    /// Checks for inequality with the provided value.
+    /// </summary>
+    [JsonPropertyName("$neq")]
+    public CaseStageStateEnum? Neq { get; set; }
+
+    /// <summary>
+    /// Checks if the current property exists.
+    /// </summary>
+    [JsonPropertyName("$exists")]
+    public bool? Exists { get; set; }
+
+    /// <summary>
+    /// Checks if the property matches any of the provided values.
+    /// </summary>
+    [JsonPropertyName("$in")]
+    public List<CaseStageStateEnum>? In { get; set; }
+
+    /// <summary>Wraps a bare value as an exact-match filter.</summary>
+    public static implicit operator CaseStageStateFilterProperty(CaseStageStateEnum value) => new() { ExactMatch = value };
+
+}
+
+/// <summary>Serializes <see cref="CaseStageStateFilterProperty"/> as a bare exact-match value or an advanced filter object.</summary>
+internal sealed class CaseStageStateFilterPropertyJsonConverter : global::System.Text.Json.Serialization.JsonConverter<CaseStageStateFilterProperty>
+{
+    public override CaseStageStateFilterProperty? Read(ref global::System.Text.Json.Utf8JsonReader reader, global::System.Type typeToConvert, global::System.Text.Json.JsonSerializerOptions options)
+    {
+        if (reader.TokenType == global::System.Text.Json.JsonTokenType.Null) return null;
+        if (reader.TokenType != global::System.Text.Json.JsonTokenType.StartObject)
+            return new CaseStageStateFilterProperty { ExactMatch = global::System.Text.Json.JsonSerializer.Deserialize<CaseStageStateEnum?>(ref reader, options) };
+        var result = new CaseStageStateFilterProperty();
+        while (reader.Read())
+        {
+            if (reader.TokenType == global::System.Text.Json.JsonTokenType.EndObject) break;
+            var prop = reader.GetString();
+            reader.Read();
+            switch (prop)
+            {
+                case "$eq": result.Eq = global::System.Text.Json.JsonSerializer.Deserialize<CaseStageStateEnum?>(ref reader, options); break;
+                case "$neq": result.Neq = global::System.Text.Json.JsonSerializer.Deserialize<CaseStageStateEnum?>(ref reader, options); break;
+                case "$exists": result.Exists = global::System.Text.Json.JsonSerializer.Deserialize<bool?>(ref reader, options); break;
+                case "$in": result.In = global::System.Text.Json.JsonSerializer.Deserialize<List<CaseStageStateEnum>?>(ref reader, options); break;
+                default: reader.Skip(); break;
+            }
+        }
+        return result;
+    }
+
+    public override void Write(global::System.Text.Json.Utf8JsonWriter writer, CaseStageStateFilterProperty value, global::System.Text.Json.JsonSerializerOptions options)
+    {
+        var hasAdvanced = value.Eq is not null || value.Neq is not null || value.Exists is not null || value.In is not null;
+        if (value.ExactMatch is not null && hasAdvanced)
+            throw new global::System.Text.Json.JsonException("CaseStageStateFilterProperty: set either ExactMatch (a bare value) or advanced operators, not both.");
+        if (value.ExactMatch is not null)
+        {
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.ExactMatch, options);
+            return;
+        }
+        writer.WriteStartObject();
+        if (value.Eq is not null)
+        {
+            writer.WritePropertyName("$eq");
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.Eq, options);
+        }
+        if (value.Neq is not null)
+        {
+            writer.WritePropertyName("$neq");
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.Neq, options);
+        }
+        if (value.Exists is not null)
+        {
+            writer.WritePropertyName("$exists");
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.Exists, options);
+        }
+        if (value.In is not null)
+        {
+            writer.WritePropertyName("$in");
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.In, options);
+        }
+        writer.WriteEndObject();
+    }
+}
+
+/// <summary>
+/// The state of a case.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum CaseStateEnum
+{
+    [JsonPropertyName("ACTIVE")]
+    ACTIVE = 0,
+    [JsonPropertyName("SUSPENDED")]
+    SUSPENDED = 1,
+    [JsonPropertyName("COMPLETED")]
+    COMPLETED = 2,
+    [JsonPropertyName("TERMINATED")]
+    TERMINATED = 3,
+}
+
+/// <summary>
+/// Matches the value exactly.
+/// </summary>
+public readonly record struct CaseStateExactMatch : global::Camunda.Orchestration.Sdk.ICamundaKey
+{
+    /// <summary>The underlying string value.</summary>
+    public string Value { get; }
+
+    private CaseStateExactMatch(string value) => Value = value;
+
+    /// <summary>
+    /// Creates a <see cref="CaseStateExactMatch"/> from a raw string value.
+    /// Use this when side-loading values not received from an API call.
+    /// </summary>
+    public static CaseStateExactMatch AssumeExists(string value)
+    {
+        global::Camunda.Orchestration.Sdk.CamundaKeyValidation.AssertConstraints(value, "CaseStateExactMatch");
+        return new CaseStateExactMatch(value);
+    }
+
+    /// <summary>Returns true if the value satisfies this type's constraints.</summary>
+    public static bool IsValid(string value) =>
+        global::Camunda.Orchestration.Sdk.CamundaKeyValidation.CheckConstraints(value);
+
+    /// <inheritdoc />
+    public override string ToString() => Value.ToString()!;
+}
+
+/// <summary>
+/// CaseStateEnum property with full advanced search capabilities.
+/// </summary>
+[JsonConverter(typeof(CaseStateFilterPropertyJsonConverter))]
+public sealed class CaseStateFilterProperty
+{
+    /// <summary>
+    /// Matches the value exactly. Serialized as the bare value — the form
+    /// servers that predate advanced filtering on this field accept.
+    /// </summary>
+    public CaseStateEnum? ExactMatch { get; set; }
+
+    /// <summary>
+    /// Checks for equality with the provided value.
+    /// </summary>
+    [JsonPropertyName("$eq")]
+    public CaseStateEnum? Eq { get; set; }
+
+    /// <summary>
+    /// Checks for inequality with the provided value.
+    /// </summary>
+    [JsonPropertyName("$neq")]
+    public CaseStateEnum? Neq { get; set; }
+
+    /// <summary>
+    /// Checks if the current property exists.
+    /// </summary>
+    [JsonPropertyName("$exists")]
+    public bool? Exists { get; set; }
+
+    /// <summary>
+    /// Checks if the property matches any of the provided values.
+    /// </summary>
+    [JsonPropertyName("$in")]
+    public List<CaseStateEnum>? In { get; set; }
+
+    /// <summary>Wraps a bare value as an exact-match filter.</summary>
+    public static implicit operator CaseStateFilterProperty(CaseStateEnum value) => new() { ExactMatch = value };
+
+}
+
+/// <summary>Serializes <see cref="CaseStateFilterProperty"/> as a bare exact-match value or an advanced filter object.</summary>
+internal sealed class CaseStateFilterPropertyJsonConverter : global::System.Text.Json.Serialization.JsonConverter<CaseStateFilterProperty>
+{
+    public override CaseStateFilterProperty? Read(ref global::System.Text.Json.Utf8JsonReader reader, global::System.Type typeToConvert, global::System.Text.Json.JsonSerializerOptions options)
+    {
+        if (reader.TokenType == global::System.Text.Json.JsonTokenType.Null) return null;
+        if (reader.TokenType != global::System.Text.Json.JsonTokenType.StartObject)
+            return new CaseStateFilterProperty { ExactMatch = global::System.Text.Json.JsonSerializer.Deserialize<CaseStateEnum?>(ref reader, options) };
+        var result = new CaseStateFilterProperty();
+        while (reader.Read())
+        {
+            if (reader.TokenType == global::System.Text.Json.JsonTokenType.EndObject) break;
+            var prop = reader.GetString();
+            reader.Read();
+            switch (prop)
+            {
+                case "$eq": result.Eq = global::System.Text.Json.JsonSerializer.Deserialize<CaseStateEnum?>(ref reader, options); break;
+                case "$neq": result.Neq = global::System.Text.Json.JsonSerializer.Deserialize<CaseStateEnum?>(ref reader, options); break;
+                case "$exists": result.Exists = global::System.Text.Json.JsonSerializer.Deserialize<bool?>(ref reader, options); break;
+                case "$in": result.In = global::System.Text.Json.JsonSerializer.Deserialize<List<CaseStateEnum>?>(ref reader, options); break;
+                default: reader.Skip(); break;
+            }
+        }
+        return result;
+    }
+
+    public override void Write(global::System.Text.Json.Utf8JsonWriter writer, CaseStateFilterProperty value, global::System.Text.Json.JsonSerializerOptions options)
+    {
+        var hasAdvanced = value.Eq is not null || value.Neq is not null || value.Exists is not null || value.In is not null;
+        if (value.ExactMatch is not null && hasAdvanced)
+            throw new global::System.Text.Json.JsonException("CaseStateFilterProperty: set either ExactMatch (a bare value) or advanced operators, not both.");
+        if (value.ExactMatch is not null)
+        {
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.ExactMatch, options);
+            return;
+        }
+        writer.WriteStartObject();
+        if (value.Eq is not null)
+        {
+            writer.WritePropertyName("$eq");
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.Eq, options);
+        }
+        if (value.Neq is not null)
+        {
+            writer.WritePropertyName("$neq");
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.Neq, options);
+        }
+        if (value.Exists is not null)
+        {
+            writer.WritePropertyName("$exists");
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.Exists, options);
+        }
+        if (value.In is not null)
+        {
+            writer.WritePropertyName("$in");
+            global::System.Text.Json.JsonSerializer.Serialize(writer, value.In, options);
+        }
+        writer.WriteEndObject();
+    }
 }
 
 /// <summary>
@@ -32085,13 +32905,19 @@ public sealed class VariableHistoryItemFilter
     public ScopeKeyFilterProperty? ScopeKey { get; set; }
 
     /// <summary>
-    /// The model-defined id of the element that caused this change, if any.
+    /// The model-defined id of the element that caused this change, if any. This can
+    /// belong to a different process instance than the variable, for example the parent&apos;s
+    /// call activity for `CALL_ACTIVITY_INPUT`.
+    /// 
     /// </summary>
     [JsonPropertyName("elementId")]
     public ElementIdFilterProperty? ElementId { get; set; }
 
     /// <summary>
-    /// The key of the element instance that caused this change, if any.
+    /// The key of the element instance that caused this change, if any. This can belong to
+    /// a different process instance than the variable, for example the parent&apos;s call
+    /// activity for `CALL_ACTIVITY_INPUT`.
+    /// 
     /// </summary>
     [JsonPropertyName("elementInstanceKey")]
     public ElementInstanceKeyFilterProperty? ElementInstanceKey { get; set; }
@@ -32533,13 +33359,19 @@ public sealed class VariableHistoryItemResult
     public ScopeKey ScopeKey { get; set; }
 
     /// <summary>
-    /// The key of the element instance that caused this change, if any.
+    /// The key of the element instance that caused this change, if any. This can belong to
+    /// a different process instance than the variable, for example the parent&apos;s call
+    /// activity for `CALL_ACTIVITY_INPUT`.
+    /// 
     /// </summary>
     [JsonPropertyName("elementInstanceKey")]
     public ElementInstanceKey? ElementInstanceKey { get; set; }
 
     /// <summary>
-    /// The model-defined id of the element that caused this change, if any.
+    /// The model-defined id of the element that caused this change, if any. This can
+    /// belong to a different process instance than the variable, for example the parent&apos;s
+    /// call activity for `CALL_ACTIVITY_INPUT`.
+    /// 
     /// </summary>
     [JsonPropertyName("elementId")]
     public ElementId? ElementId { get; set; }
@@ -32657,13 +33489,19 @@ public sealed class VariableHistoryItemResultBase
     public ScopeKey ScopeKey { get; set; }
 
     /// <summary>
-    /// The key of the element instance that caused this change, if any.
+    /// The key of the element instance that caused this change, if any. This can belong to
+    /// a different process instance than the variable, for example the parent&apos;s call
+    /// activity for `CALL_ACTIVITY_INPUT`.
+    /// 
     /// </summary>
     [JsonPropertyName("elementInstanceKey")]
     public ElementInstanceKey? ElementInstanceKey { get; set; }
 
     /// <summary>
-    /// The model-defined id of the element that caused this change, if any.
+    /// The model-defined id of the element that caused this change, if any. This can
+    /// belong to a different process instance than the variable, for example the parent&apos;s
+    /// call activity for `CALL_ACTIVITY_INPUT`.
+    /// 
     /// </summary>
     [JsonPropertyName("elementId")]
     public ElementId? ElementId { get; set; }
@@ -32856,13 +33694,19 @@ public sealed class VariableHistoryItemSearchResult
     public ScopeKey ScopeKey { get; set; }
 
     /// <summary>
-    /// The key of the element instance that caused this change, if any.
+    /// The key of the element instance that caused this change, if any. This can belong to
+    /// a different process instance than the variable, for example the parent&apos;s call
+    /// activity for `CALL_ACTIVITY_INPUT`.
+    /// 
     /// </summary>
     [JsonPropertyName("elementInstanceKey")]
     public ElementInstanceKey? ElementInstanceKey { get; set; }
 
     /// <summary>
-    /// The model-defined id of the element that caused this change, if any.
+    /// The model-defined id of the element that caused this change, if any. This can
+    /// belong to a different process instance than the variable, for example the parent&apos;s
+    /// call activity for `CALL_ACTIVITY_INPUT`.
+    /// 
     /// </summary>
     [JsonPropertyName("elementId")]
     public ElementId? ElementId { get; set; }

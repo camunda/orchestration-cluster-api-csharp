@@ -8279,6 +8279,25 @@ public partial class CamundaClient
     }
 
     /// <summary>
+    /// Search cases
+    /// Search for cases based on given criteria. Each case is returned with its stages.
+    /// 
+    /// </summary>
+    /// <remarks>Operation: searchCases</remarks>
+    public async Task<CaseSearchQueryResult> SearchCasesAsync(CaseSearchQuery? body = null, ConsistencyOptions<CaseSearchQueryResult>? consistency = null, CancellationToken ct = default)
+    {
+        var path = $"/cases/search";
+        if (consistency != null && consistency.WaitUpToMs > 0)
+        {
+            return await EventualPoller.PollAsync("searchCases", false,
+                () => InvokeWithRetryAsync(() => SendAsync<CaseSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchCases", false, ct),
+                consistency!, _logger, _timeProvider, ct);
+        }
+
+        return await InvokeWithRetryAsync(() => SendAsync<CaseSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchCases", false, ct);
+    }
+
+    /// <summary>
     /// Search group clients
     /// Search clients assigned to a group.
     /// </summary>

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "2.1.0",
-  "specHash": "sha256:69e14dbb0574f527dc2da8359b7c2e37e253295e54d98b08211e638bca6fbb29",
+  "specHash": "sha256:1e631416ee8ff0fb3e9248e9850f4a49641f704a097f65f3661732474441af51",
   "semanticKeys": [
     {
       "name": "AgentDefinitionKey",
@@ -231,6 +231,36 @@
         "deprecated": false
       },
       "stableId": "business-id"
+    },
+    {
+      "name": "CaseKey",
+      "semanticType": "CaseKey",
+      "category": "system-key",
+      "description": "System-generated key for a case.",
+      "composition": {
+        "schemaKind": "allOf",
+        "refs": [
+          "LongKey"
+        ],
+        "inlineFragments": 0
+      },
+      "constraints": {
+        "pattern": "^-?[0-9]+$",
+        "minLength": 1,
+        "maxLength": 25
+      },
+      "examples": [
+        "2251799813690746"
+      ],
+      "extensions": {
+        "x-semantic-type": "CaseKey"
+      },
+      "flags": {
+        "semanticKey": true,
+        "includesLongKeyRef": true,
+        "deprecated": false
+      },
+      "stableId": "case-key"
     },
     {
       "name": "ClientId",
@@ -1652,6 +1682,54 @@
       "stableId": "batch-operation-type-filter-property"
     },
     {
+      "name": "CaseKeyFilterProperty",
+      "kind": "union-wrapper",
+      "description": "CaseKey property with full advanced search capabilities.",
+      "branches": [
+        {
+          "branchType": "ref",
+          "ref": "CaseKeyExactMatch"
+        },
+        {
+          "branchType": "ref",
+          "ref": "AdvancedCaseKeyFilter"
+        }
+      ],
+      "stableId": "case-key-filter-property"
+    },
+    {
+      "name": "CaseStageStateFilterProperty",
+      "kind": "union-wrapper",
+      "description": "CaseStageStateEnum property with full advanced search capabilities.",
+      "branches": [
+        {
+          "branchType": "ref",
+          "ref": "CaseStageStateExactMatch"
+        },
+        {
+          "branchType": "ref",
+          "ref": "AdvancedCaseStageStateFilter"
+        }
+      ],
+      "stableId": "case-stage-state-filter-property"
+    },
+    {
+      "name": "CaseStateFilterProperty",
+      "kind": "union-wrapper",
+      "description": "CaseStateEnum property with full advanced search capabilities.",
+      "branches": [
+        {
+          "branchType": "ref",
+          "ref": "CaseStateExactMatch"
+        },
+        {
+          "branchType": "ref",
+          "ref": "AdvancedCaseStateFilter"
+        }
+      ],
+      "stableId": "case-state-filter-property"
+    },
+    {
       "name": "CategoryFilterProperty",
       "kind": "union-wrapper",
       "description": "AuditLogCategoryEnum property with full advanced search capabilities.",
@@ -2773,6 +2851,14 @@
       "method": "get",
       "tags": [
         "Batch operation"
+      ]
+    },
+    {
+      "operationId": "searchCases",
+      "path": "/cases/search",
+      "method": "post",
+      "tags": [
+        "Case"
       ]
     },
     {
@@ -5083,6 +5169,56 @@
         "positional": [
           "batchOperationKey"
         ]
+      }
+    },
+    {
+      "operationId": "searchCases",
+      "path": "/cases/search",
+      "method": "post",
+      "tags": [
+        "Case"
+      ],
+      "summary": "Search cases",
+      "description": "Search for cases based on given criteria. Each case is returned with its stages.\n",
+      "eventuallyConsistent": true,
+      "hasRequestBody": true,
+      "requestBodyUnion": false,
+      "bodyOnly": true,
+      "pathParams": [],
+      "queryParams": [],
+      "requestBodyUnionRefs": [],
+      "optionalTenantIdInBody": false,
+      "optionalTenantIdInBodyVariants": [],
+      "optionalTenantIdsInBody": false,
+      "sourceFile": "cases.yaml",
+      "requestBodyContentTypes": [
+        "application/json"
+      ],
+      "requestBodySchemaRef": "CaseSearchQuery",
+      "successResponseSchemaRef": "CaseSearchQueryResult",
+      "successStatus": 200,
+      "vendorExtensions": {
+        "x-eventually-consistent": true,
+        "x-permission-enforcement": "filter",
+        "x-required-permissions": [
+          {
+            "resourceType": "PROCESS_DEFINITION",
+            "permissionType": "READ_PROCESS_INSTANCE"
+          }
+        ],
+        "x-added-in-version": "8.11",
+        "x-scope": "physical-tenant"
+      },
+      "cli": {
+        "resource": "cases",
+        "verb": "search",
+        "command": [
+          "cases",
+          "search"
+        ],
+        "aliases": [],
+        "audience": "public",
+        "positional": []
       }
     },
     {
@@ -17432,10 +17568,10 @@
     }
   ],
   "integrity": {
-    "totalSemanticKeys": 47,
-    "totalUnions": 78,
-    "totalOperations": 254,
-    "totalEventuallyConsistent": 97,
+    "totalSemanticKeys": 48,
+    "totalUnions": 81,
+    "totalOperations": 255,
+    "totalEventuallyConsistent": 98,
     "totalDeprecatedEnumSchemas": 2,
     "totalSemanticProviders": 23
   }
