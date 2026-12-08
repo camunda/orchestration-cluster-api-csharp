@@ -4988,7 +4988,8 @@ not be read. Whether the secret exists is not implied.</li>
       <dt><a class="xref" href="Camunda.Orchestration.Sdk.SecretStatusEnum.html">SecretStatusEnum</a></dt>
       <dd><p>The state a secret store reports for a secret.</p>
 <ul>
-<li><code>ACTIVE</code>: the store reports the secret as usable.</li>
+<li><code>ACTIVE</code>: the store does not report the secret as disabled, expired or not yet active.
+This does not guarantee that its value resolves.</li>
 <li><code>DISABLED</code>: the secret was disabled in its store.</li>
 <li><code>EXPIRED</code>: the secret's expiry date has passed.</li>
 <li><code>NOT_YET_ACTIVE</code>: the secret's activation date is in the future.</li>
@@ -4996,7 +4997,9 @@ not be read. Whether the secret exists is not implied.</li>
 <p>A secret has exactly one status. When several apply, <code>DISABLED</code> wins over <code>EXPIRED</code>, and
 <code>EXPIRED</code> over <code>NOT_YET_ACTIVE</code>: a secret that is both disabled and expired is listed only
 as <code>DISABLED</code>, so an <code>EXPIRED</code> filter skips it.</p>
-<p>A store that cannot report states reports every secret as <code>ACTIVE</code>.</p>
+<p>A store that cannot report states reports every secret as <code>ACTIVE</code>. A store that keeps
+every secret as a field of one container secret may list no fields at all while that
+container secret is disabled, so a <code>DISABLED</code> filter returns nothing for it.</p>
 </dd>
     </dl>
     <dl class="jumplist">
