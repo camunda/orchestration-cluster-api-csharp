@@ -39,11 +39,8 @@ jobs:
       id-token: write   # Vault login in the gate's read-only collect job
     uses: camunda/sdk-infra/.github/workflows/sdk-security-gate.yml@v1
     with:
-      # Report-only during rollout: findings and gate errors are warnings.
-      # Switch to enforce (remove this line) once existing alerts are triaged and the
-      # camunda-sdk-automation App has Dependabot/secret scanning read access.
       # Keep SECURITY_GATE_MODE on the publish job in step with this.
-      mode: report
+      mode: enforce
       override-reason: ${{ vars.SECURITY_GATE_OVERRIDE_REASON }}
       override-expires: ${{ vars.SECURITY_GATE_OVERRIDE_EXPIRES }}
     secrets:
@@ -245,7 +242,7 @@ jobs:
       GATED_SHA: ${{ github.sha }}
       # The only commit this run adds on top of GATED_SHA before semantic-release.
       ALLOWED_SHAS: ${{ needs.generate.outputs.regen-sha }}
-      SECURITY_GATE_MODE: report   # keep in step with the security-gate job's `mode`
+      SECURITY_GATE_MODE: enforce   # keep in step with the security-gate job's `mode`
     steps:
       # semantic-release commits and pushes to a ruleset-protected branch; GITHUB_TOKEN
       # cannot bypass a ruleset, so it runs as camunda-sdk-automation instead.
