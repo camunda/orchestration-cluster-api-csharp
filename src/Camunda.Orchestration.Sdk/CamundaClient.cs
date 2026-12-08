@@ -422,10 +422,10 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         jobCommand?.EnsureBeforeCutoff(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
         if (IsJobCommandPath(method, path))
         {
-            var target = JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
+            var sentTo = JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
                 _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), JobCommandAttempt.LeaseToken(body), LiveActivations);
-            if (JobCommandAttempt.Ambient is { } sending && target is not null)
-                sending.Target = target;
+            if (JobCommandAttempt.Ambient is { } sending && sentTo is not null)
+                sending.Target = sentTo;
         }
         // The activation a timeout update was issued for is fixed before it is sent; the
         // transport anchors and revalidates it after authentication (#606).
