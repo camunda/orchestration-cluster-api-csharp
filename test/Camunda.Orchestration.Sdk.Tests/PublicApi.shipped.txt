@@ -176,6 +176,28 @@ TYPE Camunda.Orchestration.Sdk.AdvancedBatchOperationTypeFilter : sealed class
   PROP System.Boolean? Exists { get; set; } [JsonPropertyName("$exists")]
   PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.BatchOperationTypeEnum>? In { get; set; } [JsonPropertyName("$in")]
 
+TYPE Camunda.Orchestration.Sdk.AdvancedCaseKeyFilter : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.CaseKey? Eq { get; set; } [JsonPropertyName("$eq")]
+  PROP Camunda.Orchestration.Sdk.CaseKey? Neq { get; set; } [JsonPropertyName("$neq")]
+  PROP System.Boolean? Exists { get; set; } [JsonPropertyName("$exists")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.CaseKey>? In { get; set; } [JsonPropertyName("$in")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.CaseKey>? NotIn { get; set; } [JsonPropertyName("$notIn")]
+
+TYPE Camunda.Orchestration.Sdk.AdvancedCaseStageStateFilter : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.CaseStageStateEnum? Eq { get; set; } [JsonPropertyName("$eq")]
+  PROP Camunda.Orchestration.Sdk.CaseStageStateEnum? Neq { get; set; } [JsonPropertyName("$neq")]
+  PROP System.Boolean? Exists { get; set; } [JsonPropertyName("$exists")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.CaseStageStateEnum>? In { get; set; } [JsonPropertyName("$in")]
+
+TYPE Camunda.Orchestration.Sdk.AdvancedCaseStateFilter : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.CaseStateEnum? Eq { get; set; } [JsonPropertyName("$eq")]
+  PROP Camunda.Orchestration.Sdk.CaseStateEnum? Neq { get; set; } [JsonPropertyName("$neq")]
+  PROP System.Boolean? Exists { get; set; } [JsonPropertyName("$exists")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.CaseStateEnum>? In { get; set; } [JsonPropertyName("$in")]
+
 TYPE Camunda.Orchestration.Sdk.AdvancedCategoryFilter : sealed class
   CTOR ()
   PROP Camunda.Orchestration.Sdk.AuditLogCategoryEnum? Eq { get; set; } [JsonPropertyName("$eq")]
@@ -1923,6 +1945,7 @@ TYPE Camunda.Orchestration.Sdk.CamundaClient : class interfaces=[Camunda.Orchest
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.BatchOperationResponse> GetBatchOperationAsync(Camunda.Orchestration.Sdk.BatchOperationKey batchOperationKey, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.BatchOperationResponse>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.BatchOperationSearchQueryResult> SearchBatchOperationsAsync(Camunda.Orchestration.Sdk.BatchOperationSearchQuery? body = null, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.BatchOperationSearchQueryResult>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.CamundaUserResult> GetAuthenticationAsync(System.Threading.CancellationToken ct = null)
+  METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.CaseSearchQueryResult> SearchCasesAsync(Camunda.Orchestration.Sdk.CaseSearchQuery? body = null, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.CaseSearchQueryResult>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.ClockResult> AddClockAsync(Camunda.Orchestration.Sdk.ClockAddRequest body, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.ClockResult> GetClockAsync(System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.ClusterBalanceResponse> GetClusterRebalanceAsync(System.Threading.CancellationToken ct = null)
@@ -2174,6 +2197,149 @@ TYPE Camunda.Orchestration.Sdk.CancelProcessInstanceRequest : sealed class
 
 TYPE Camunda.Orchestration.Sdk.CancelSdkException : sealed class base=Camunda.Orchestration.Sdk.CamundaSdkException interfaces=[System.Runtime.Serialization.ISerializable]
   CTOR ()
+
+TYPE Camunda.Orchestration.Sdk.CaseFilter : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.CaseKeyFilterProperty? CaseKey { get; set; } [JsonPropertyName("caseKey")]
+  PROP Camunda.Orchestration.Sdk.CaseStateFilterProperty? State { get; set; } [JsonPropertyName("state")]
+  PROP Camunda.Orchestration.Sdk.ProcessDefinitionIdFilterProperty? ProcessDefinitionId { get; set; } [JsonPropertyName("processDefinitionId")]
+  PROP Camunda.Orchestration.Sdk.ProcessInstanceKeyFilterProperty? ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
+  PROP Camunda.Orchestration.Sdk.StringFilterProperty? BusinessId { get; set; } [JsonPropertyName("businessId")]
+  PROP Camunda.Orchestration.Sdk.StringFilterProperty? TenantId { get; set; } [JsonPropertyName("tenantId")]
+  PROP Camunda.Orchestration.Sdk.StringFilterProperty? Title { get; set; } [JsonPropertyName("title")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.CaseStageFilter>? Stages { get; set; } [JsonPropertyName("stages")]
+
+TYPE Camunda.Orchestration.Sdk.CaseKey : struct interfaces=[Camunda.Orchestration.Sdk.ICamundaKey,System.IEquatable<Camunda.Orchestration.Sdk.CaseKey>]
+  PROP System.String Value { get; }
+  METHOD System.Boolean Equals(Camunda.Orchestration.Sdk.CaseKey other)
+  METHOD static Camunda.Orchestration.Sdk.CaseKey AssumeExists(System.String value)
+  METHOD static System.Boolean IsValid(System.String value)
+  METHOD virtual System.Boolean Equals(System.Object obj)
+  METHOD virtual System.Int32 GetHashCode()
+  METHOD virtual System.String ToString()
+
+TYPE Camunda.Orchestration.Sdk.CaseKeyExactMatch : struct interfaces=[Camunda.Orchestration.Sdk.ICamundaKey,System.IEquatable<Camunda.Orchestration.Sdk.CaseKeyExactMatch>]
+  PROP System.String Value { get; }
+  METHOD System.Boolean Equals(Camunda.Orchestration.Sdk.CaseKeyExactMatch other)
+  METHOD static Camunda.Orchestration.Sdk.CaseKeyExactMatch AssumeExists(System.String value)
+  METHOD static System.Boolean IsValid(System.String value)
+  METHOD virtual System.Boolean Equals(System.Object obj)
+  METHOD virtual System.Int32 GetHashCode()
+  METHOD virtual System.String ToString()
+
+TYPE Camunda.Orchestration.Sdk.CaseKeyFilterProperty : sealed class
+  ATTR JsonConverter Camunda.Orchestration.Sdk.CaseKeyFilterPropertyJsonConverter
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.CaseKey? Eq { get; set; } [JsonPropertyName("$eq")]
+  PROP Camunda.Orchestration.Sdk.CaseKey? ExactMatch { get; set; }
+  PROP Camunda.Orchestration.Sdk.CaseKey? Neq { get; set; } [JsonPropertyName("$neq")]
+  PROP System.Boolean? Exists { get; set; } [JsonPropertyName("$exists")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.CaseKey>? In { get; set; } [JsonPropertyName("$in")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.CaseKey>? NotIn { get; set; } [JsonPropertyName("$notIn")]
+
+TYPE Camunda.Orchestration.Sdk.CaseResult : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.BusinessId? BusinessId { get; set; } [JsonPropertyName("businessId")]
+  PROP Camunda.Orchestration.Sdk.CaseKey CaseKey { get; set; } [JsonPropertyName("caseKey")]
+  PROP Camunda.Orchestration.Sdk.CaseStateEnum State { get; set; } [JsonPropertyName("state")]
+  PROP Camunda.Orchestration.Sdk.ProcessDefinitionId ProcessDefinitionId { get; set; } [JsonPropertyName("processDefinitionId")]
+  PROP Camunda.Orchestration.Sdk.ProcessInstanceKey ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
+  PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.CaseStageResult> Stages { get; set; } [JsonPropertyName("stages")]
+  PROP System.String? Title { get; set; } [JsonPropertyName("title")]
+
+TYPE Camunda.Orchestration.Sdk.CaseSearchQuery : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.CaseFilter? Filter { get; set; } [JsonPropertyName("filter")]
+  PROP Camunda.Orchestration.Sdk.SearchQueryPageRequest? Page { get; set; } [JsonPropertyName("page")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.CaseSearchQuerySortRequest>? Sort { get; set; } [JsonPropertyName("sort")]
+
+TYPE Camunda.Orchestration.Sdk.CaseSearchQueryResult : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.SearchQueryPageResponse Page { get; set; } [JsonPropertyName("page")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.CaseResult> Items { get; set; } [JsonPropertyName("items")]
+
+TYPE Camunda.Orchestration.Sdk.CaseSearchQuerySortRequest : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.CaseSearchQuerySortRequestField Field { get; set; } [JsonPropertyName("field")]
+  PROP Camunda.Orchestration.Sdk.SortOrderEnum? Order { get; set; } [JsonPropertyName("order")]
+
+TYPE Camunda.Orchestration.Sdk.CaseSearchQuerySortRequestField : enum interfaces=[System.IComparable,System.IConvertible,System.IFormattable,System.ISpanFormattable]
+  ATTR JsonConverter System.Text.Json.Serialization.JsonStringEnumConverter
+  underlying=System.Int32
+  MEMBER CaseKey = 0 json="caseKey"
+  MEMBER ProcessInstanceKey = 1 json="processInstanceKey"
+  MEMBER ProcessDefinitionId = 2 json="processDefinitionId"
+  MEMBER TenantId = 3 json="tenantId"
+  MEMBER BusinessId = 4 json="businessId"
+  MEMBER Title = 5 json="title"
+  MEMBER State = 6 json="state"
+
+TYPE Camunda.Orchestration.Sdk.CaseStageFilter : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.CaseStageStateFilterProperty? State { get; set; } [JsonPropertyName("state")]
+  PROP Camunda.Orchestration.Sdk.ElementIdFilterProperty? ElementId { get; set; } [JsonPropertyName("elementId")]
+
+TYPE Camunda.Orchestration.Sdk.CaseStageResult : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.CaseStageStateEnum State { get; set; } [JsonPropertyName("state")]
+  PROP Camunda.Orchestration.Sdk.ElementId ElementId { get; set; } [JsonPropertyName("elementId")]
+  PROP System.Boolean Alternative { get; set; } [JsonPropertyName("alternative")]
+  PROP System.Boolean Start { get; set; } [JsonPropertyName("start")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.ElementId> NextStageIds { get; set; } [JsonPropertyName("nextStageIds")]
+  PROP System.String Name { get; set; } [JsonPropertyName("name")]
+
+TYPE Camunda.Orchestration.Sdk.CaseStageStateEnum : enum interfaces=[System.IComparable,System.IConvertible,System.IFormattable,System.ISpanFormattable]
+  ATTR JsonConverter System.Text.Json.Serialization.JsonStringEnumConverter
+  underlying=System.Int32
+  MEMBER NOTSTARTED = 0 json="NOT_STARTED"
+  MEMBER ACTIVE = 1 json="ACTIVE"
+  MEMBER COMPLETED = 2 json="COMPLETED"
+  MEMBER TERMINATED = 3 json="TERMINATED"
+
+TYPE Camunda.Orchestration.Sdk.CaseStageStateExactMatch : struct interfaces=[Camunda.Orchestration.Sdk.ICamundaKey,System.IEquatable<Camunda.Orchestration.Sdk.CaseStageStateExactMatch>]
+  PROP System.String Value { get; }
+  METHOD System.Boolean Equals(Camunda.Orchestration.Sdk.CaseStageStateExactMatch other)
+  METHOD static Camunda.Orchestration.Sdk.CaseStageStateExactMatch AssumeExists(System.String value)
+  METHOD static System.Boolean IsValid(System.String value)
+  METHOD virtual System.Boolean Equals(System.Object obj)
+  METHOD virtual System.Int32 GetHashCode()
+  METHOD virtual System.String ToString()
+
+TYPE Camunda.Orchestration.Sdk.CaseStageStateFilterProperty : sealed class
+  ATTR JsonConverter Camunda.Orchestration.Sdk.CaseStageStateFilterPropertyJsonConverter
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.CaseStageStateEnum? Eq { get; set; } [JsonPropertyName("$eq")]
+  PROP Camunda.Orchestration.Sdk.CaseStageStateEnum? ExactMatch { get; set; }
+  PROP Camunda.Orchestration.Sdk.CaseStageStateEnum? Neq { get; set; } [JsonPropertyName("$neq")]
+  PROP System.Boolean? Exists { get; set; } [JsonPropertyName("$exists")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.CaseStageStateEnum>? In { get; set; } [JsonPropertyName("$in")]
+
+TYPE Camunda.Orchestration.Sdk.CaseStateEnum : enum interfaces=[System.IComparable,System.IConvertible,System.IFormattable,System.ISpanFormattable]
+  ATTR JsonConverter System.Text.Json.Serialization.JsonStringEnumConverter
+  underlying=System.Int32
+  MEMBER ACTIVE = 0 json="ACTIVE"
+  MEMBER SUSPENDED = 1 json="SUSPENDED"
+  MEMBER COMPLETED = 2 json="COMPLETED"
+  MEMBER TERMINATED = 3 json="TERMINATED"
+
+TYPE Camunda.Orchestration.Sdk.CaseStateExactMatch : struct interfaces=[Camunda.Orchestration.Sdk.ICamundaKey,System.IEquatable<Camunda.Orchestration.Sdk.CaseStateExactMatch>]
+  PROP System.String Value { get; }
+  METHOD System.Boolean Equals(Camunda.Orchestration.Sdk.CaseStateExactMatch other)
+  METHOD static Camunda.Orchestration.Sdk.CaseStateExactMatch AssumeExists(System.String value)
+  METHOD static System.Boolean IsValid(System.String value)
+  METHOD virtual System.Boolean Equals(System.Object obj)
+  METHOD virtual System.Int32 GetHashCode()
+  METHOD virtual System.String ToString()
+
+TYPE Camunda.Orchestration.Sdk.CaseStateFilterProperty : sealed class
+  ATTR JsonConverter Camunda.Orchestration.Sdk.CaseStateFilterPropertyJsonConverter
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.CaseStateEnum? Eq { get; set; } [JsonPropertyName("$eq")]
+  PROP Camunda.Orchestration.Sdk.CaseStateEnum? ExactMatch { get; set; }
+  PROP Camunda.Orchestration.Sdk.CaseStateEnum? Neq { get; set; } [JsonPropertyName("$neq")]
+  PROP System.Boolean? Exists { get; set; } [JsonPropertyName("$exists")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.CaseStateEnum>? In { get; set; } [JsonPropertyName("$in")]
 
 TYPE Camunda.Orchestration.Sdk.CategoryExactMatch : struct interfaces=[Camunda.Orchestration.Sdk.ICamundaKey,System.IEquatable<Camunda.Orchestration.Sdk.CategoryExactMatch>]
   PROP System.String Value { get; }

@@ -208,6 +208,27 @@
     "UPDATE_JOB": 11,
     "UPDATE_VARIABLE": 12
   },
+  "CaseSearchQuerySortRequestField": {
+    "businessId": 4,
+    "caseKey": 0,
+    "processDefinitionId": 2,
+    "processInstanceKey": 1,
+    "state": 6,
+    "tenantId": 3,
+    "title": 5
+  },
+  "CaseStageStateEnum": {
+    "ACTIVE": 1,
+    "COMPLETED": 2,
+    "NOT_STARTED": 0,
+    "TERMINATED": 3
+  },
+  "CaseStateEnum": {
+    "ACTIVE": 0,
+    "COMPLETED": 2,
+    "SUSPENDED": 1,
+    "TERMINATED": 3
+  },
   "CheckpointType": {
     "MANUAL_BACKUP": 2,
     "MARKER": 0,

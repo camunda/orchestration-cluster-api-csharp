@@ -8279,6 +8279,79 @@ public partial class CamundaClient
     }
 
     /// <summary>
+    /// Search cases
+    /// Search for cases based on given criteria. Each case is returned with its stages.
+    /// 
+    /// </summary>
+    /// <remarks>
+    /// Operation: searchCases
+    /// <para><b>Example:</b></para>
+    /// <code>
+    /// public static async Task SearchCasesExample()
+    /// {
+    ///     using var client = CamundaClient.Create();
+    /// 
+    ///     var result = await client.SearchCasesAsync(new CaseSearchQuery
+    ///     {
+    ///         Filter = new CaseFilter
+    ///         {
+    ///             State = CaseStateEnum.ACTIVE,
+    ///         },
+    ///         Page = new LimitPagination
+    ///         {
+    ///             Limit = 50,
+    ///         },
+    ///     });
+    /// 
+    ///     foreach (var caseResult in result.Items)
+    ///     {
+    ///         Console.WriteLine(
+    ///             $&quot;Case: {caseResult.CaseKey}, title: {caseResult.Title}, state: {caseResult.State}&quot;);
+    ///     }
+    /// }
+    /// </code>
+    /// </remarks>
+    /// <example>
+    /// <para><b>Example:</b></para>
+    /// <code>
+    /// public static async Task SearchCasesExample()
+    /// {
+    ///     using var client = CamundaClient.Create();
+    /// 
+    ///     var result = await client.SearchCasesAsync(new CaseSearchQuery
+    ///     {
+    ///         Filter = new CaseFilter
+    ///         {
+    ///             State = CaseStateEnum.ACTIVE,
+    ///         },
+    ///         Page = new LimitPagination
+    ///         {
+    ///             Limit = 50,
+    ///         },
+    ///     });
+    /// 
+    ///     foreach (var caseResult in result.Items)
+    ///     {
+    ///         Console.WriteLine(
+    ///             $&quot;Case: {caseResult.CaseKey}, title: {caseResult.Title}, state: {caseResult.State}&quot;);
+    ///     }
+    /// }
+    /// </code>
+    /// </example>
+    public async Task<CaseSearchQueryResult> SearchCasesAsync(CaseSearchQuery? body = null, ConsistencyOptions<CaseSearchQueryResult>? consistency = null, CancellationToken ct = default)
+    {
+        var path = $"/cases/search";
+        if (consistency != null && consistency.WaitUpToMs > 0)
+        {
+            return await EventualPoller.PollAsync("searchCases", false,
+                () => InvokeWithRetryAsync(() => SendAsync<CaseSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchCases", false, ct),
+                consistency!, _logger, _timeProvider, ct);
+        }
+
+        return await InvokeWithRetryAsync(() => SendAsync<CaseSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchCases", false, ct);
+    }
+
+    /// <summary>
     /// Search group clients
     /// Search clients assigned to a group.
     /// </summary>
