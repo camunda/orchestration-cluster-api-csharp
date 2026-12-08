@@ -80,6 +80,19 @@ public class JobLeaseOrderingTests
         Assert.Same(b, registry["1"]);
     }
 
+    [Theory]
+    [InlineData("lease-a")]
+    [InlineData(null)]
+    public void Out_of_context_command_targets_only_an_activation_it_actually_settles(string? token)
+    {
+        // A ledger that this command does not settle (already settled, or lost) must not be
+        // returned as its confirmation target, or a later command would confirm it.
+        var registry = JobCommandLedger.NewRegistry();
+        var a = JobCommandLedger.Register("1", Start + 600_000, registry, Start, token);
+        Assert.Same(a, JobCommandLedger.RecordSent("1", Attempt("1", token is not null), Start, token, registry));
+        Assert.Null(JobCommandLedger.RecordSent("1", Attempt("1", token is not null), Start, token, registry));
+    }
+
     [Fact]
     public void Lease_token_is_read_from_every_settling_command()
     {

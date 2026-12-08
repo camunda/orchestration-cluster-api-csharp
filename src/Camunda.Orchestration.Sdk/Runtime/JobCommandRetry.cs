@@ -758,8 +758,11 @@ internal sealed class JobCommandLedger
             return null;
         lock (ledger._lock)
         {
-            if (Kernel.Settle(ref ledger._lease))
-                ledger._owner = null;
+            // Only an activation this command actually settles is its target: a lost or
+            // already settled ledger must not be confirmed by it.
+            if (!Kernel.Settle(ref ledger._lease))
+                return null;
+            ledger._owner = null;
         }
         return ledger;
     }
@@ -839,6 +842,12 @@ internal sealed class JobCommandAttempt
     /// activation's async context), so a server confirmation is recorded on that same activation.
     /// </summary>
     public JobCommandLedger? Target { get; set; }
+
+    /// <summary>
+    /// Whether <see cref="Target"/> was resolved by the first send. Retries keep that result,
+    /// including a <c>null</c> target, so an activation registered between attempts is never adopted.
+    /// </summary>
+    public bool TargetResolved { get; set; }
 
     /// <summary>The live-activation registry of the client sending the command.</summary>
     public ConcurrentDictionary<string, JobCommandLedger>? Registry { get; set; }
