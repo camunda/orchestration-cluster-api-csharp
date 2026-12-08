@@ -101,7 +101,7 @@ public class JobWorkerSettleTests
                         {
                             Task send;
                             using (ExecutionContext.SuppressFlow())
-                                send = Task.Run(() => client.CompleteJobAsync(job.JobKey, new JobCompletionRequest(), ct: jobCt));
+                                send = Task.Run(() => client.CompleteJobAsync(job.JobKey, new JobCompletionRequest(), ct: jobCt), jobCt);
                             await send;
                         }
                     }

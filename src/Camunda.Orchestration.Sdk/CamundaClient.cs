@@ -424,8 +424,10 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         {
             var sentTo = JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
                 _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), JobCommandAttempt.LeaseToken(body), LiveActivations);
+            // First send wins: a retry that resolves a replacement activation of the same job
+            // must not redirect the confirmation away from the activation originally targeted.
             if (JobCommandAttempt.Ambient is { } sending && sentTo is not null)
-                sending.Target = sentTo;
+                sending.Target ??= sentTo;
         }
         // The activation a timeout update was issued for is fixed before it is sent; the
         // transport anchors and revalidates it after authentication (#606).
