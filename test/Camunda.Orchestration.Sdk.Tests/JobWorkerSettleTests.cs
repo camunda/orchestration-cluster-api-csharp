@@ -59,6 +59,8 @@ public class JobWorkerSettleTests
         Fail,
         ThrowBpmnError,
         SendOwnComplete,
+        // The handler completes its job from a task that does not flow its async context.
+        SendOwnCompleteOutOfContext,
     }
 
     private static Task<(JobWorker Worker, Server Server, CamundaClient Client)> RunOneJobAsync(
@@ -87,11 +89,21 @@ public class JobWorkerSettleTests
             async (job, jobCt) =>
             {
                 handled.TrySetResult();
-                if (behaviour == HandlerBehaviour.SendOwnComplete)
+                if (behaviour is HandlerBehaviour.SendOwnComplete or HandlerBehaviour.SendOwnCompleteOutOfContext)
                 {
                     try
                     {
-                        await client.CompleteJobAsync(job.JobKey, new JobCompletionRequest(), ct: jobCt);
+                        if (behaviour == HandlerBehaviour.SendOwnComplete)
+                        {
+                            await client.CompleteJobAsync(job.JobKey, new JobCompletionRequest(), ct: jobCt);
+                        }
+                        else
+                        {
+                            Task send;
+                            using (ExecutionContext.SuppressFlow())
+                                send = Task.Run(() => client.CompleteJobAsync(job.JobKey, new JobCompletionRequest(), ct: jobCt));
+                            await send;
+                        }
                     }
                     catch (Exception)
                     {
@@ -168,7 +180,7 @@ public class JobWorkerSettleTests
             (new[] { HttpStatusCode.GatewayTimeout, HttpStatusCode.NotFound }, true),
             (new[] { HttpStatusCode.InternalServerError, HttpStatusCode.NotFound }, true),
         };
-        foreach (var behaviour in new[] { HandlerBehaviour.Complete, HandlerBehaviour.SendOwnComplete })
+        foreach (var behaviour in new[] { HandlerBehaviour.Complete, HandlerBehaviour.SendOwnComplete, HandlerBehaviour.SendOwnCompleteOutOfContext })
             foreach (var (statuses, confirmed) in sequences)
                 yield return new object[] { behaviour, statuses.Select(s => (int)s).ToArray(), confirmed };
     }

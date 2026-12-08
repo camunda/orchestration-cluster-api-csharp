@@ -223,10 +223,11 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 _randomSource,
                 job: job,
                 ct: ct);
-            // The server confirmed the command: record it on the activation, so the worker counts
-            // it as completed also when the handler sent it.
+            // The server confirmed the command: record it on the activation it targeted when it
+            // was sent (also outside the handler's async context), so the worker counts it as
+            // completed also when the handler sent it.
             if (!doneUnconfirmed)
-                JobCommandLedger.AmbientFor(attempt.JobKey, LiveActivations)?.RecordConfirmed();
+                attempt.Target?.RecordConfirmed();
             return result;
         }
         catch (JobCommandCutoffException cutoff) when (previousError is not null)
@@ -420,8 +421,12 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         // Nor must a retry past its lease cutoff (#584).
         jobCommand?.EnsureBeforeCutoff(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
         if (IsJobCommandPath(method, path))
-            JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
+        {
+            var target = JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
                 _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), JobCommandAttempt.LeaseToken(body), LiveActivations);
+            if (JobCommandAttempt.Ambient is { } sending && target is not null)
+                sending.Target = target;
+        }
         // The activation a timeout update was issued for is fixed before it is sent; the
         // transport anchors and revalidates it after authentication (#606).
         var updated = method == HttpMethod.Patch && body is JobUpdateRequest { Changeset.Timeout: { } timeout } update

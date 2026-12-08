@@ -699,14 +699,16 @@ internal sealed class JobCommandLedger
     /// lease token is refused once the lease has expired or been superseded.
     /// </summary>
     /// <exception cref="InvalidOperationException">The lease was settled by another command, or lost.</exception>
-    public static void RecordSent(string? jobKey, object? command, long nowMs = long.MinValue,
+    /// <returns>
+    /// The activation the command targets (the ambient one, or the registered activation an
+    /// out-of-context command settles), or <c>null</c> if it targets none; the caller confirms
+    /// this same activation when the server accepts the command.
+    /// </returns>
+    public static JobCommandLedger? RecordSent(string? jobKey, object? command, long nowMs = long.MinValue,
         string? leaseToken = null, ConcurrentDictionary<string, JobCommandLedger>? registry = null)
     {
         if (AmbientFor(jobKey, registry) is not { } ledger)
-        {
-            SettleOutOfContext(jobKey, leaseToken, registry);
-            return;
-        }
+            return SettleOutOfContext(jobKey, leaseToken, registry);
         lock (ledger._lock)
         {
             // A deferred activation may only send commands fenced by its own lease token (#611).
@@ -719,7 +721,7 @@ internal sealed class JobCommandLedger
             if (Kernel.Settle(ref ledger._lease))
             {
                 ledger._owner = command;
-                return;
+                return ledger;
             }
             if (ledger._lease == LeaseState.Settled && command is not null && ReferenceEquals(ledger._owner, command))
             {
@@ -727,7 +729,7 @@ internal sealed class JobCommandLedger
                 // server's lease token; an unfenced one must still hold the lease locally.
                 if (stale && command is not JobCommandAttempt { Fenced: true })
                     throw new JobLeaseLostException(jobKey!);
-                return;
+                return ledger;
             }
             if (ledger._lease == LeaseState.Lost)
                 throw new JobLeaseLostException(jobKey!);
@@ -744,21 +746,22 @@ internal sealed class JobCommandLedger
     /// then no longer holds the job: the server may make the job activatable again (a failure
     /// with retries left), so it must not keep local ownership and outrank a re-activation (#609).
     /// </summary>
-    private static void SettleOutOfContext(string? jobKey, string? leaseToken,
+    private static JobCommandLedger? SettleOutOfContext(string? jobKey, string? leaseToken,
         ConcurrentDictionary<string, JobCommandLedger>? registry)
     {
         if (Resolve(jobKey, leaseToken, registry) is not { } ledger)
-            return;
+            return null;
         // The server fences a leased activation by its token: a command whose token differs
         // (including a tokenless command against a token-bearing activation) is rejected and
         // must not settle it. Tokenless activations match only tokenless commands.
         if (!string.Equals(ledger.LeaseToken, leaseToken, StringComparison.Ordinal))
-            return;
+            return null;
         lock (ledger._lock)
         {
             if (Kernel.Settle(ref ledger._lease))
                 ledger._owner = null;
         }
+        return ledger;
     }
 
     /// <summary>
@@ -830,6 +833,12 @@ internal sealed class JobCommandAttempt
 
     /// <summary>Whether the request carried a job lease token.</summary>
     public bool Fenced { get; set; }
+
+    /// <summary>
+    /// The activation this command targets, captured when it is sent (also out of the
+    /// activation's async context), so a server confirmation is recorded on that same activation.
+    /// </summary>
+    public JobCommandLedger? Target { get; set; }
 
     /// <summary>The live-activation registry of the client sending the command.</summary>
     public ConcurrentDictionary<string, JobCommandLedger>? Registry { get; set; }
