@@ -1,11 +1,11 @@
 # Camunda_Contract golden traces (vendored)
 
 Copied unchanged from
-https://github.com/camunda/orchestration-cluster-api-ada/tree/ffcb5129e6e218172437d583b5a4e9eae2cbda5c/spec
-(`spec/traces/*.json` and `spec/schema.json`), the `main` commit that merged
-https://github.com/camunda/orchestration-cluster-api-ada/pull/26 (an
-`http_gate` acquire returns its token, and every release event carries the
-token's `counted` and `generation`).
+https://github.com/camunda/orchestration-cluster-api-ada/tree/d9f9bb04f4169495fab79ff06b3e465b7def2b3b/spec
+(every `spec/traces/*.json` and `spec/schema.json`): the eight machines `slots`,
+`backpressure`, `lease`, `rpc_gate`, `retry`, `http_gate`, `settle` (the REST /
+Falcon job-command settle lifecycle,
+https://github.com/camunda/orchestration-cluster-api-ada/issues/62) and `handler`.
 
 Do not edit the files by hand: they are generated from the SPARK-proved
 `Camunda_Contract` package. To update, run

@@ -21,7 +21,9 @@
         "retry",
         "lease",
         "rpcGate",
-        "httpGate"
+        "httpGate",
+        "handler",
+        "settle"
       ]
     },
     "cases": {
@@ -321,6 +323,9 @@
                     },
                     "recoveryWindow": {
                       "$ref": "#/$defs/window"
+                    },
+                    "observeOnly": {
+                      "type": "boolean"
                     }
                   }
                 },
@@ -944,6 +949,9 @@
                     },
                     "recoveryWindow": {
                       "$ref": "#/$defs/window"
+                    },
+                    "observeOnly": {
+                      "type": "boolean"
                     }
                   }
                 },
@@ -1403,6 +1411,287 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "machine": {
+            "const": "handler"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "initial",
+                "name",
+                "steps"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "initial": {
+                  "description": "Handler settlement is stateless.",
+                  "type": "object",
+                  "maxProperties": 0
+                },
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "event",
+                      "output",
+                      "state"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "event": {
+                        "type": "object",
+                        "required": [
+                          "askedRetries",
+                          "jobRetries",
+                          "kind",
+                          "ledgerTerminal",
+                          "outcome",
+                          "type"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "decide"
+                          },
+                          "outcome": {
+                            "enum": [
+                              "returned",
+                              "raised",
+                              "commandError"
+                            ]
+                          },
+                          "kind": {
+                            "enum": [
+                              "complete",
+                              "leave",
+                              "fail",
+                              "throw"
+                            ]
+                          },
+                          "ledgerTerminal": {
+                            "type": "boolean"
+                          },
+                          "jobRetries": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "askedRetries": {
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "output": {
+                        "type": "object",
+                        "required": [
+                          "command",
+                          "reason",
+                          "retries",
+                          "suppressed"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "command": {
+                            "enum": [
+                              "none",
+                              "complete",
+                              "fail",
+                              "throw"
+                            ]
+                          },
+                          "retries": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "reason": {
+                            "enum": [
+                              "apply",
+                              "leave",
+                              "skipLedger",
+                              "commandError"
+                            ]
+                          },
+                          "suppressed": {
+                            "enum": [
+                              "none",
+                              "complete",
+                              "fail",
+                              "throw"
+                            ]
+                          }
+                        }
+                      },
+                      "state": {
+                        "$ref": "#/$defs/handlerState"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "machine": {
+            "const": "settle"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "initial",
+                "name",
+                "steps"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "initial": {
+                  "type": "object",
+                  "required": [
+                    "ackTimeoutMs",
+                    "transport"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "transport": {
+                      "$ref": "#/$defs/settleTransport"
+                    },
+                    "ackTimeoutMs": {
+                      "$ref": "#/$defs/positiveMs"
+                    }
+                  }
+                },
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "event",
+                      "output",
+                      "state"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "event": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "enum": [
+                                  "send",
+                                  "ackOk",
+                                  "ackRejected",
+                                  "ackNotApplied",
+                                  "errorBeforeSend",
+                                  "errorAfterSend",
+                                  "duplicateAck",
+                                  "ackForUnknownCommand",
+                                  "fallbackToRest",
+                                  "abandon"
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "elapsedMs",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "tick"
+                              },
+                              "elapsedMs": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "output": {
+                        "type": "object",
+                        "required": [
+                          "countCompleted",
+                          "countsAsCompleted",
+                          "ignored",
+                          "mayReleaseSlot",
+                          "mayRetry",
+                          "maySend",
+                          "releaseSlot"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "releaseSlot": {
+                            "type": "boolean"
+                          },
+                          "countCompleted": {
+                            "type": "boolean"
+                          },
+                          "ignored": {
+                            "type": "boolean"
+                          },
+                          "countsAsCompleted": {
+                            "type": "boolean"
+                          },
+                          "mayReleaseSlot": {
+                            "type": "boolean"
+                          },
+                          "maySend": {
+                            "type": "boolean"
+                          },
+                          "mayRetry": {
+                            "type": "boolean"
+                          }
+                        }
+                      },
+                      "state": {
+                        "$ref": "#/$defs/settleState"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "$defs": {
@@ -1453,6 +1742,7 @@
         "healthyStreak",
         "maxLimit",
         "minLimit",
+        "observeOnly",
         "recoveryWindow"
       ],
       "additionalProperties": false,
@@ -1472,11 +1762,59 @@
         },
         "recoveryWindow": {
           "$ref": "#/$defs/window"
+        },
+        "observeOnly": {
+          "type": "boolean"
         }
       }
     },
     "retryState": {
       "description": "The retry machine is stateless.",
+      "type": "object",
+      "maxProperties": 0
+    },
+    "settleTransport": {
+      "enum": [
+        "rest",
+        "falcon"
+      ]
+    },
+    "settleState": {
+      "type": "object",
+      "required": [
+        "attempted",
+        "completed",
+        "phase",
+        "released",
+        "transport"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "phase": {
+          "enum": [
+            "pending",
+            "sent",
+            "confirmed",
+            "rejected",
+            "unknown"
+          ]
+        },
+        "transport": {
+          "$ref": "#/$defs/settleTransport"
+        },
+        "attempted": {
+          "type": "boolean"
+        },
+        "released": {
+          "type": "boolean"
+        },
+        "completed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "handlerState": {
+      "description": "Handler settlement is stateless.",
       "type": "object",
       "maxProperties": 0
     },

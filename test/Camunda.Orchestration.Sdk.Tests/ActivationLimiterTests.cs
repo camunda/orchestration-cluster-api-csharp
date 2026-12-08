@@ -69,7 +69,7 @@ public class ActivationLimiterTests
         var l = ActivationLimiter.Make(8, observeOnly: true);
         for (var i = 0; i < 100; i++)
             l.OnBackpressure();
-        Assert.Equal(2, l.CurrentLimit);
+        Assert.Equal(8, l.CurrentLimit);
         Assert.Equal(8, l.EffectiveLimit);
         Assert.True(l.Admits(7));
         Assert.False(l.Admits(8));

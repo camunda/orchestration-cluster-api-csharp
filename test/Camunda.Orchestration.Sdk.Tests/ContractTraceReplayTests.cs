@@ -26,6 +26,8 @@ public class ContractTraceReplayTests
     public static IEnumerable<object[]> RpcGateCases() => Cases("rpc_gate");
     public static IEnumerable<object[]> RetryCases() => Cases("retry");
     public static IEnumerable<object[]> HttpGateCases() => Cases("http_gate");
+    public static IEnumerable<object[]> SettleCases() => Cases("settle");
+    public static IEnumerable<object[]> HandlerCases() => Cases("handler");
 
     [Fact]
     public void EveryTraceFileHasCasesAndNamesTheExpectedMachine()
@@ -38,6 +40,8 @@ public class ContractTraceReplayTests
             ["rpc_gate"] = "rpcGate",
             ["retry"] = "retry",
             ["http_gate"] = "httpGate",
+            ["settle"] = "settle",
+            ["handler"] = "handler",
         };
         foreach (var (file, machine) in machines)
         {
@@ -45,6 +49,13 @@ public class ContractTraceReplayTests
             Assert.Equal(machine, root["machine"]!.GetValue<string>());
             Assert.NotEmpty(root["cases"]!.AsArray());
         }
+
+        // Every vendored trace file is replayed: a newly vendored machine fails here until it has a replay.
+        var vendored = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "ContractTraces"), "*.json")
+            .Select(Path.GetFileNameWithoutExtension)
+            .Where(f => f != "schema")
+            .OrderBy(f => f, StringComparer.Ordinal);
+        Assert.Equal(machines.Keys.OrderBy(f => f, StringComparer.Ordinal), vendored);
     }
 
     [Theory]
@@ -98,7 +109,9 @@ public class ContractTraceReplayTests
     {
         var c = Case(file, name);
         var init = c["initial"]!;
-        var b = AimdState.Make(Long(init, "minLimit"), Long(init, "maxLimit"), Long(init, "recoveryWindow"));
+        var b = AimdState.Make(
+            Long(init, "minLimit"), Long(init, "maxLimit"), Long(init, "recoveryWindow"),
+            init["observeOnly"]?.GetValue<bool>() ?? false);
         Replay(c, ev =>
         {
             var output = new JsonObject();
@@ -127,6 +140,7 @@ public class ContractTraceReplayTests
                 ["currentLimit"] = b.CurrentLimit,
                 ["healthyStreak"] = b.HealthyStreak,
                 ["recoveryWindow"] = b.RecoveryWindow,
+                ["observeOnly"] = b.ObserveOnly,
             });
         });
     }
@@ -286,6 +300,73 @@ public class ContractTraceReplayTests
             });
         });
     }
+
+    [Theory]
+    [MemberData(nameof(SettleCases))]
+    public void Settle(string name)
+    {
+        var c = Case("settle", name);
+        var init = c["initial"]!;
+        var cmd = CommandSettle.Make(ParseTransport(Str(init, "transport")), Long(init, "ackTimeoutMs"));
+        Replay(c, ev =>
+        {
+            var o = cmd.Step(ParseSettleEvent(Str(ev, "type")), ev["elapsedMs"]?.GetValue<long>() ?? 0);
+            return (new JsonObject
+            {
+                ["releaseSlot"] = o.ReleaseSlot,
+                ["countCompleted"] = o.CountCompleted,
+                ["ignored"] = o.Ignored,
+                ["countsAsCompleted"] = cmd.CountsAsCompleted,
+                ["mayReleaseSlot"] = cmd.MayReleaseSlot,
+                ["maySend"] = cmd.MaySend,
+                ["mayRetry"] = cmd.MayRetry,
+            }, new JsonObject
+            {
+                ["phase"] = JsonNamingPolicy.CamelCase.ConvertName(cmd.Phase.ToString()),
+                ["transport"] = JsonNamingPolicy.CamelCase.ConvertName(cmd.Transport.ToString()),
+                ["attempted"] = cmd.Attempted,
+                ["released"] = cmd.Released,
+                ["completed"] = cmd.Completed,
+            });
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(HandlerCases))]
+    public void Handler(string name)
+    {
+        var c = Case("handler", name);
+        Replay(c, ev =>
+        {
+            if (Type(ev) != "decide")
+                throw Unknown(ev);
+            var d = HandlerKernel.Decide(
+                ParseEnum<HandlerOutcome>(Str(ev, "outcome")),
+                ParseEnum<SettlementKind>(Str(ev, "kind")),
+                Bool(ev, "ledgerTerminal"),
+                Long(ev, "jobRetries"),
+                Long(ev, "askedRetries"));
+            return (new JsonObject
+            {
+                ["command"] = JsonNamingPolicy.CamelCase.ConvertName(d.Command.ToString()),
+                ["retries"] = d.Retries,
+                ["reason"] = JsonNamingPolicy.CamelCase.ConvertName(d.Reason.ToString()),
+                ["suppressed"] = JsonNamingPolicy.CamelCase.ConvertName(d.Suppressed.ToString()),
+            }, new JsonObject());
+        });
+    }
+
+    private static SettleTransport ParseTransport(string s) => ParseEnum<SettleTransport>(s);
+
+    private static SettleEvent ParseSettleEvent(string s) => ParseEnum<SettleEvent>(s);
+
+    // Trace values are the camelCase of the enum member names; parse strictly (no numbers, exact case).
+    private static T ParseEnum<T>(string s)
+        where T : struct, Enum =>
+        Enum.GetValues<T>().SingleOrDefault(v => JsonNamingPolicy.CamelCase.ConvertName(v.ToString()) == s) is var v
+            && JsonNamingPolicy.CamelCase.ConvertName(v.ToString()) == s
+            ? v
+            : throw new InvalidOperationException($"unknown {typeof(T).Name} {s}");
 
     // ---- replay plumbing ----
 
