@@ -477,7 +477,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     /// to. The exception is rethrown for the caller's logging. A command that was not applied
     /// returns to Pending; the job's final settle (<see cref="FinishSettlement"/>) abandons it.
     /// </summary>
-    private async Task SendJobCommandAsync(JobSettlement settlement, Func<Task> send)
+    private async Task SendJobCommandAsync(JobSettlement settlement, JobCommandLedger ledger, Func<Task> send)
     {
         if (!settlement.Command.MaySend)
             return;
@@ -491,7 +491,9 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
             SettleStep(settlement, SettleOutcome(ex));
             throw;
         }
-        SettleStep(settlement, SettleEvent.AckOk);
+        // A retry the kernel called done is not necessarily a confirmation (e.g. 429 then 404:
+        // the job is gone; or a fenced 409: superseded). Only a confirmed command counts.
+        SettleStep(settlement, ledger.CommandConfirmed ? SettleEvent.AckOk : SettleEvent.AckRejected);
     }
 
     private static SettleEvent SettleOutcome(Exception ex)
@@ -512,10 +514,18 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     /// Ends the job's settle: a command never sent (no command, the handler sent its own, or it
     /// was not applied) is abandoned; one still in flight has an unknown outcome. Both free the slot.
     /// </summary>
-    private void FinishSettlement(JobSettlement settlement)
+    private void FinishSettlement(JobSettlement settlement, JobCommandLedger ledger)
     {
         if (settlement.Command.IsFinal)
             return;
+        // The handler sent the job command itself and the server confirmed it: settle it as
+        // the activation's command, so it counts as completed.
+        if (settlement.Command.Phase == SettlePhase.Pending && ledger.CommandConfirmed && settlement.Command.MaySend)
+        {
+            SettleStep(settlement, SettleEvent.Send);
+            SettleStep(settlement, SettleEvent.AckOk);
+            return;
+        }
         SettleStep(settlement, settlement.Command.Phase == SettlePhase.Sent ? SettleEvent.ErrorAfterSend : SettleEvent.Abandon);
     }
 
@@ -867,7 +877,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
             try
             {
                 using (JobCommandScope.Enter(job.Deadline, _jobCommandRetry))
-                    await SendJobCommandAsync(settlement, () => _client.CompleteJobAsync(job.JobKey, completionRequest, ct: ct)).ConfigureAwait(false);
+                    await SendJobCommandAsync(settlement, ledger, () => _client.CompleteJobAsync(job.JobKey, completionRequest, ct: ct)).ConfigureAwait(false);
             }
             catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested)
                 && TryLogUnappliedJobCommand(ex, job, "complete"))
@@ -913,11 +923,11 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         }
         catch (BpmnErrorException ex)
         {
-            await SafeThrowErrorAsync(job, ex.Request, settlement);
+            await SafeThrowErrorAsync(job, ex.Request, settlement, ledger);
         }
         catch (JobFailureException ex)
         {
-            await SafeFailAsync(job, ex.Request, settlement);
+            await SafeFailAsync(job, ex.Request, settlement, ledger);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -938,11 +948,11 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "JobWorker '{Name}': handler failed for job {JobKey}", _name, job.JobKey);
-            await SafeFailAsync(job, new JobFailRequest { ErrorMessage = ex.Message, Retries = Math.Max(0, job.Retries - 1) }, settlement);
+            await SafeFailAsync(job, new JobFailRequest { ErrorMessage = ex.Message, Retries = Math.Max(0, job.Retries - 1) }, settlement, ledger);
         }
         finally
         {
-            FinishSettlement(settlement);
+            FinishSettlement(settlement, ledger);
         }
     }
 
@@ -969,13 +979,13 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     }
 
     // `request` is a worker-owned copy; the runtime only injects what it owns (the lease token).
-    private async Task SafeFailAsync(ActivatedJob job, JobFailRequest request, JobSettlement settlement)
+    private async Task SafeFailAsync(ActivatedJob job, JobFailRequest request, JobSettlement settlement, JobCommandLedger ledger)
     {
         try
         {
             using var scope = JobCommandScope.Enter(job.Deadline, _jobCommandRetry);
             request.JobLeaseToken = job.JobLeaseToken;
-            await SendJobCommandAsync(settlement, () => _client.FailJobAsync(job.JobKey, request, ct: CancellationToken.None)).ConfigureAwait(false);
+            await SendJobCommandAsync(settlement, ledger, () => _client.FailJobAsync(job.JobKey, request, ct: CancellationToken.None)).ConfigureAwait(false);
         }
         catch (Exception ex) when (TryLogUnappliedJobCommand(ex, job, "fail"))
         {
@@ -1000,13 +1010,13 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     }
 
     // `request` is a worker-owned copy; the runtime only injects what it owns (the lease token).
-    private async Task SafeThrowErrorAsync(ActivatedJob job, JobErrorRequest request, JobSettlement settlement)
+    private async Task SafeThrowErrorAsync(ActivatedJob job, JobErrorRequest request, JobSettlement settlement, JobCommandLedger ledger)
     {
         try
         {
             using var scope = JobCommandScope.Enter(job.Deadline, _jobCommandRetry);
             request.JobLeaseToken = job.JobLeaseToken;
-            await SendJobCommandAsync(settlement, () => _client.ThrowJobErrorAsync(job.JobKey, request, ct: CancellationToken.None)).ConfigureAwait(false);
+            await SendJobCommandAsync(settlement, ledger, () => _client.ThrowJobErrorAsync(job.JobKey, request, ct: CancellationToken.None)).ConfigureAwait(false);
         }
         catch (Exception ex) when (TryLogUnappliedJobCommand(ex, job, "throwError"))
         {

@@ -20,9 +20,10 @@ public class JobWorkerSettleTests
         """;
 
     /// <summary>One job on the first activation, then none; job commands answer <paramref name="commandStatus"/>.</summary>
-    private sealed class Server(HttpStatusCode commandStatus) : HttpMessageHandler
+    private sealed class Server(params HttpStatusCode[] commandStatuses) : HttpMessageHandler
     {
         private int _activations;
+        private int _commands;
         public ConcurrentQueue<string> Commands { get; } = new();
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -37,6 +38,9 @@ public class JobWorkerSettleTests
                 });
             }
             Commands.Enqueue(path);
+            // Each command attempt answers the next status; the last one repeats.
+            var n = Interlocked.Increment(ref _commands) - 1;
+            var commandStatus = commandStatuses[Math.Min(n, commandStatuses.Length - 1)];
             if (commandStatus == HttpStatusCode.NoContent)
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
             return Task.FromResult(new HttpResponseMessage(commandStatus)
@@ -54,35 +58,54 @@ public class JobWorkerSettleTests
         Raise,
         Fail,
         ThrowBpmnError,
+        SendOwnComplete,
     }
 
+    private static Task<(JobWorker Worker, Server Server, CamundaClient Client)> RunOneJobAsync(
+        HttpStatusCode commandStatus, HandlerBehaviour behaviour) =>
+        RunOneJobAsync(new[] { commandStatus }, behaviour, maxAttempts: 1);
+
     private static async Task<(JobWorker Worker, Server Server, CamundaClient Client)> RunOneJobAsync(
-        HttpStatusCode commandStatus, HandlerBehaviour behaviour)
+        HttpStatusCode[] commandStatuses, HandlerBehaviour behaviour, int maxAttempts)
     {
-        var server = new Server(commandStatus);
+        var server = new Server(commandStatuses);
         var client = new CamundaClient(new CamundaOptions
         {
             Config = new Dictionary<string, string>
             {
                 ["CAMUNDA_REST_ADDRESS"] = "https://mock.local",
                 ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
-                ["CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS"] = "1",
+                ["CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS"] = maxAttempts.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["CAMUNDA_SDK_HTTP_RETRY_BASE_DELAY_MS"] = "1",
+                ["CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS"] = "2",
             },
             HttpMessageHandler = server,
         });
         var handled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var worker = client.CreateJobWorker(
             new JobWorkerConfig { JobType = "t", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1, PollIntervalMs = 10, AutoStart = false },
-            (_, _) =>
+            async (job, jobCt) =>
             {
                 handled.TrySetResult();
-                return behaviour switch
+                if (behaviour == HandlerBehaviour.SendOwnComplete)
+                {
+                    try
+                    {
+                        await client.CompleteJobAsync(job.JobKey, new JobCompletionRequest(), ct: jobCt);
+                    }
+                    catch (Exception)
+                    {
+                        // The worker sees the handler's own command through the job's ledger.
+                    }
+                    return null;
+                }
+                return await (behaviour switch
                 {
                     HandlerBehaviour.Raise => throw new InvalidOperationException("boom"),
                     HandlerBehaviour.Fail => throw new JobFailureException("nope", retries: 1),
                     HandlerBehaviour.ThrowBpmnError => throw new BpmnErrorException("E1", "bpmn"),
                     _ => Task.FromResult<object?>(null),
-                };
+                });
             });
         worker.Start();
         await handled.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -129,6 +152,40 @@ public class JobWorkerSettleTests
             Assert.Equal(confirmed ? 1 : 0, worker.CompletedJobs);
             // One command per job: an unknown, rejected or unapplied outcome is never followed up.
             Assert.Single(server.Commands);
+        }
+    }
+
+    public static IEnumerable<object[]> RetrySequences()
+    {
+        // A retry the kernel calls done is a confirmation only when an earlier attempt may have
+        // landed (an unknown outcome, then 404). After attempts proven not applied a 404 means the
+        // job is gone; a 409 is superseded.
+        var sequences = new (HttpStatusCode[] Statuses, bool Confirmed)[]
+        {
+            (new[] { HttpStatusCode.TooManyRequests, HttpStatusCode.NoContent }, true),
+            (new[] { HttpStatusCode.TooManyRequests, HttpStatusCode.NotFound }, false),
+            (new[] { HttpStatusCode.ServiceUnavailable, HttpStatusCode.NotFound }, false),
+            (new[] { HttpStatusCode.GatewayTimeout, HttpStatusCode.NotFound }, true),
+            (new[] { HttpStatusCode.InternalServerError, HttpStatusCode.NotFound }, true),
+        };
+        foreach (var behaviour in new[] { HandlerBehaviour.Complete, HandlerBehaviour.SendOwnComplete })
+            foreach (var (statuses, confirmed) in sequences)
+                yield return new object[] { behaviour, statuses.Select(s => (int)s).ToArray(), confirmed };
+    }
+
+    [Theory]
+    [MemberData(nameof(RetrySequences))]
+    public async Task Retried_complete_counts_only_when_the_terminal_response_confirms_it(
+        HandlerBehaviour behaviour, int[] statuses, bool confirmed)
+    {
+        var (worker, server, client) = await RunOneJobAsync(
+            statuses.Select(s => (HttpStatusCode)s).ToArray(), behaviour, maxAttempts: 3);
+        await using (worker)
+        using (client)
+        {
+            Assert.Equal(0, worker.ActiveJobs);
+            Assert.Equal(confirmed ? 1 : 0, worker.CompletedJobs);
+            Assert.Equal(statuses.Length, server.Commands.Count);
         }
     }
 }

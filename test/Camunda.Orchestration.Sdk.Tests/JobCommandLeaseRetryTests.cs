@@ -908,7 +908,7 @@ public class JobCommandLeaseRetryTests
             RetryCommand.Fail,
             fenced: () => false,
             withinCutoff: delayMs => { checks.Add(delayMs); return delayMs > 0; },
-            onDoneOnRetry: _ => { });
+            onDoneOnRetry: (_, _) => { });
         await Assert.ThrowsAsync<HttpSdkException>(() => HttpRetryExecutor.ExecuteWithRetryAsync<int>(
             () => { attempts++; throw new HttpSdkException("x", 504); },
             config,

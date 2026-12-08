@@ -188,6 +188,28 @@ internal sealed class JobCommandLedger
         init => _deadlineMs = value;
     }
 
+    private bool _confirmed;
+
+    /// <summary>
+    /// Whether the server confirmed the job command sent for this activation (by the worker or
+    /// its handler): a 2xx, or a retry's 404 after an attempt that may have landed.
+    /// </summary>
+    public bool CommandConfirmed
+    {
+        get
+        {
+            lock (_lock)
+                return _confirmed;
+        }
+    }
+
+    /// <summary>Records that the server confirmed this activation's job command.</summary>
+    public void RecordConfirmed()
+    {
+        lock (_lock)
+            _confirmed = true;
+    }
+
     /// <summary>Whether the lease may no longer be settled: a command was sent, or the lease was lost.</summary>
     public bool CommandSent
     {

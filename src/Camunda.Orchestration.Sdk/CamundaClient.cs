@@ -188,14 +188,18 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             }
         }
 
+        var doneUnconfirmed = false;
         var job = new JobRetryContext(
             JobCommandRetryPolicy.KernelCommand(operationId),
             fenced: () => attempt.Fenced,
             withinCutoff: delayMs => JobCommandRetryPolicy.WithinCutoff(
                 JobCommandRetryPolicy.EffectiveScope(scope, attempt.JobKey, LiveActivations), _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), delayMs,
                 JobCommandRetryPolicy.CurrentDeadline(attempt.JobKey, LiveActivations)),
-            onDoneOnRetry: ex =>
+            onDoneOnRetry: (ex, sawUnknown) =>
             {
+                // Only a 404 after an attempt that may have landed confirms the command; a 404
+                // after attempts proven not applied means the job is gone, and a 409 is superseded.
+                doneUnconfirmed = !(sawUnknown && IsStatus(ex, 404));
                 if (IsStatus(ex, 409))
                 {
                     if (_logger.IsEnabled(LogLevel.Information))
@@ -211,7 +215,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
 
         try
         {
-            return await HttpRetryExecutor.ExecuteWithRetryAsync(
+            var result = await HttpRetryExecutor.ExecuteWithRetryAsync(
                 Attempt,
                 _config.HttpRetry,
                 _logger,
@@ -219,6 +223,11 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 _randomSource,
                 job: job,
                 ct: ct);
+            // The server confirmed the command: record it on the activation, so the worker counts
+            // it as completed also when the handler sent it.
+            if (!doneUnconfirmed)
+                JobCommandLedger.AmbientFor(attempt.JobKey, LiveActivations)?.RecordConfirmed();
+            return result;
         }
         catch (JobCommandCutoffException cutoff) when (previousError is not null)
         {

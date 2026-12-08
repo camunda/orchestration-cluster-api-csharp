@@ -71,7 +71,7 @@ internal static class HttpRetryExecutor
                     unfencedUnknown = sawUnknown && !fenced && job.Command != RetryCommand.Complete;
                     if (decision.Action == RetryAction.Done)
                     {
-                        job.OnDoneOnRetry(ex);
+                        job.OnDoneOnRetry(ex, sawUnknown);
                         return default!;
                     }
                 }
@@ -205,9 +205,9 @@ internal sealed class JobRetryContext
 {
     private readonly Func<bool> _fenced;
     private readonly Func<long, bool> _withinCutoff;
-    private readonly Action<Exception> _onDoneOnRetry;
+    private readonly Action<Exception, bool> _onDoneOnRetry;
 
-    public JobRetryContext(RetryCommand command, Func<bool> fenced, Func<long, bool> withinCutoff, Action<Exception> onDoneOnRetry)
+    public JobRetryContext(RetryCommand command, Func<bool> fenced, Func<long, bool> withinCutoff, Action<Exception, bool> onDoneOnRetry)
     {
         Command = command;
         _fenced = fenced;
@@ -221,7 +221,11 @@ internal sealed class JobRetryContext
 
     public bool WithinCutoff(long delayMs) => _withinCutoff(delayMs);
 
-    public void OnDoneOnRetry(Exception ex) => _onDoneOnRetry(ex);
+    /// <summary>
+    /// Called when the kernel calls a retry done. <c>sawUnknown</c> is whether an earlier attempt
+    /// had an unknown outcome, so may have landed.
+    /// </summary>
+    public void OnDoneOnRetry(Exception ex, bool sawUnknown) => _onDoneOnRetry(ex, sawUnknown);
 }
 
 /// <summary>A retry classification: whether a failure is retryable, and why.</summary>
