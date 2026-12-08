@@ -90,7 +90,9 @@ public class JobCommandLeaseRetryTests
             {
                 late = JobCommandLedger.Register("1", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 600_000,
                     client!.LiveActivations, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-                return Status(504);
+                // 429 is retryable for every command even without a lease; a 504 is an
+                // unknown outcome that unleased failure/error never retry.
+                return Status(429);
             }
             return new HttpResponseMessage(HttpStatusCode.NoContent);
         });
