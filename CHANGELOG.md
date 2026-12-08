@@ -1,3 +1,10 @@
+# [11.0.0-alpha.36](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.35...v11.0.0-alpha.36) (2026-12-08)
+
+
+### Features
+
+* settle and handler contract machines, kernel-routed worker settle ([#653](https://github.com/camunda/orchestration-cluster-api-csharp/issues/653)) ([d20755d](https://github.com/camunda/orchestration-cluster-api-csharp/commit/d20755ddd38f12a72f93badda2d5425b32eaec8e)), closes [#652](https://github.com/camunda/orchestration-cluster-api-csharp/issues/652) [#652](https://github.com/camunda/orchestration-cluster-api-csharp/issues/652)
+
 # [11.0.0-alpha.35](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.34...v11.0.0-alpha.35) (2026-12-08)
 
 
