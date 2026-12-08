@@ -1913,6 +1913,16 @@ example:
 
 
 ---
+uid: Camunda.Orchestration.Sdk.CamundaClient.SearchCasesAsync(Camunda.Orchestration.Sdk.CaseSearchQuery,Camunda.Orchestration.Sdk.ConsistencyOptions{Camunda.Orchestration.Sdk.CaseSearchQueryResult},System.Threading.CancellationToken)
+example:
+- *content
+---
+
+
+[!code-csharp[](../../examples/Case.cs#SearchCases)]
+
+
+---
 uid: Camunda.Orchestration.Sdk.CamundaClient.SearchClientsForGroupAsync(System.String,Camunda.Orchestration.Sdk.SearchClientsForGroupRequest,Camunda.Orchestration.Sdk.ConsistencyOptions{Camunda.Orchestration.Sdk.SearchClientsForGroupResponse},System.Threading.CancellationToken)
 example:
 - *content
