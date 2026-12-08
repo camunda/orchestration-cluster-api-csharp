@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "machine": "settle",
+  "cases": [
+    {
+      "name": "ack-ok-confirms-and-releases-once",
+      "initial": { "transport": "falcon", "ackTimeoutMs": 5000 },
+      "steps": [
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "falcon", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "tick", "elapsedMs": 1000 }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "falcon", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "ackOk" }, "output": { "releaseSlot": true, "countCompleted": true, "ignored": false, "countsAsCompleted": true, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "confirmed", "transport": "falcon", "attempted": false, "released": true, "completed": true } },
+        { "event": { "type": "ackOk" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": true, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "confirmed", "transport": "falcon", "attempted": false, "released": true, "completed": true } },
+        { "event": { "type": "tick", "elapsedMs": 10000 }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": true, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "confirmed", "transport": "falcon", "attempted": false, "released": true, "completed": true } }
+      ]
+    },
+    {
+      "name": "rest-ack-ok-confirms-and-releases-once",
+      "initial": { "transport": "rest", "ackTimeoutMs": 5000 },
+      "steps": [
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "rest", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "ackOk" }, "output": { "releaseSlot": true, "countCompleted": true, "ignored": false, "countsAsCompleted": true, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "confirmed", "transport": "rest", "attempted": false, "released": true, "completed": true } },
+        { "event": { "type": "duplicateAck" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": true, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "confirmed", "transport": "rest", "attempted": false, "released": true, "completed": true } }
+      ]
+    },
+    {
+      "name": "rejected-404-releases-not-counted",
+      "initial": { "transport": "rest", "ackTimeoutMs": 5000 },
+      "steps": [
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "rest", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "ackRejected" }, "output": { "releaseSlot": true, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "rejected", "transport": "rest", "attempted": false, "released": true, "completed": false } },
+        { "event": { "type": "ackOk" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "rejected", "transport": "rest", "attempted": false, "released": true, "completed": false } }
+      ]
+    },
+    {
+      "name": "timeout-after-send-unknown-no-resend",
+      "initial": { "transport": "falcon", "ackTimeoutMs": 5000 },
+      "steps": [
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "falcon", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "tick", "elapsedMs": 4999 }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "falcon", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "tick", "elapsedMs": 5000 }, "output": { "releaseSlot": true, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "unknown", "transport": "falcon", "attempted": false, "released": true, "completed": false } },
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "unknown", "transport": "falcon", "attempted": false, "released": true, "completed": false } },
+        { "event": { "type": "fallbackToRest" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "unknown", "transport": "falcon", "attempted": false, "released": true, "completed": false } }
+      ]
+    },
+    {
+      "name": "rest-error-after-send-unknown-no-resend",
+      "initial": { "transport": "rest", "ackTimeoutMs": 5000 },
+      "steps": [
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "rest", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "errorAfterSend" }, "output": { "releaseSlot": true, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "unknown", "transport": "rest", "attempted": false, "released": true, "completed": false } },
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "unknown", "transport": "rest", "attempted": false, "released": true, "completed": false } }
+      ]
+    },
+    {
+      "name": "late-ack-after-unknown-is-ignored",
+      "initial": { "transport": "falcon", "ackTimeoutMs": 5000 },
+      "steps": [
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "falcon", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "errorAfterSend" }, "output": { "releaseSlot": true, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "unknown", "transport": "falcon", "attempted": false, "released": true, "completed": false } },
+        { "event": { "type": "ackOk" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "unknown", "transport": "falcon", "attempted": false, "released": true, "completed": false } },
+        { "event": { "type": "ackRejected" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "unknown", "transport": "falcon", "attempted": false, "released": true, "completed": false } }
+      ]
+    },
+    {
+      "name": "link-drop-before-send-falls-back-to-rest",
+      "initial": { "transport": "falcon", "ackTimeoutMs": 5000 },
+      "steps": [
+        { "event": { "type": "errorBeforeSend" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": true, "mayRetry": true }, "state": { "phase": "pending", "transport": "falcon", "attempted": true, "released": false, "completed": false } },
+        { "event": { "type": "fallbackToRest" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": true, "mayRetry": true }, "state": { "phase": "pending", "transport": "rest", "attempted": true, "released": false, "completed": false } },
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "rest", "attempted": true, "released": false, "completed": false } },
+        { "event": { "type": "ackOk" }, "output": { "releaseSlot": true, "countCompleted": true, "ignored": false, "countsAsCompleted": true, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "confirmed", "transport": "rest", "attempted": true, "released": true, "completed": true } }
+      ]
+    },
+    {
+      "name": "link-drop-after-send-unknown-no-rest-resend",
+      "initial": { "transport": "falcon", "ackTimeoutMs": 5000 },
+      "steps": [
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "falcon", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "fallbackToRest" }, "output": { "releaseSlot": true, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "unknown", "transport": "falcon", "attempted": false, "released": true, "completed": false } },
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "unknown", "transport": "falcon", "attempted": false, "released": true, "completed": false } },
+        { "event": { "type": "ackOk" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "unknown", "transport": "falcon", "attempted": false, "released": true, "completed": false } }
+      ]
+    },
+    {
+      "name": "not-applied-may-resend",
+      "initial": { "transport": "rest", "ackTimeoutMs": 5000 },
+      "steps": [
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "rest", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "ackNotApplied" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": true, "mayRetry": true }, "state": { "phase": "pending", "transport": "rest", "attempted": true, "released": false, "completed": false } },
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "rest", "attempted": true, "released": false, "completed": false } },
+        { "event": { "type": "ackOk" }, "output": { "releaseSlot": true, "countCompleted": true, "ignored": false, "countsAsCompleted": true, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "confirmed", "transport": "rest", "attempted": true, "released": true, "completed": true } }
+      ]
+    },
+    {
+      "name": "retries-exhausted-before-send-releases",
+      "initial": { "transport": "rest", "ackTimeoutMs": 5000 },
+      "steps": [
+        { "event": { "type": "errorBeforeSend" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": true, "mayRetry": true }, "state": { "phase": "pending", "transport": "rest", "attempted": true, "released": false, "completed": false } },
+        { "event": { "type": "errorBeforeSend" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": true, "mayRetry": true }, "state": { "phase": "pending", "transport": "rest", "attempted": true, "released": false, "completed": false } },
+        { "event": { "type": "abandon" }, "output": { "releaseSlot": true, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "rejected", "transport": "rest", "attempted": true, "released": true, "completed": false } },
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "rejected", "transport": "rest", "attempted": true, "released": true, "completed": false } }
+      ]
+    },
+    {
+      "name": "duplicate-ack-noop",
+      "initial": { "transport": "falcon", "ackTimeoutMs": 5000 },
+      "steps": [
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "falcon", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "duplicateAck" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "falcon", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "ackOk" }, "output": { "releaseSlot": true, "countCompleted": true, "ignored": false, "countsAsCompleted": true, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "confirmed", "transport": "falcon", "attempted": false, "released": true, "completed": true } },
+        { "event": { "type": "duplicateAck" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": true, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "confirmed", "transport": "falcon", "attempted": false, "released": true, "completed": true } }
+      ]
+    },
+    {
+      "name": "ack-for-unknown-command-noop",
+      "initial": { "transport": "falcon", "ackTimeoutMs": 5000 },
+      "steps": [
+        { "event": { "type": "ackForUnknownCommand" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": true, "mayRetry": false }, "state": { "phase": "pending", "transport": "falcon", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "falcon", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "ackForUnknownCommand" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "falcon", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "ackRejected" }, "output": { "releaseSlot": true, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "rejected", "transport": "falcon", "attempted": false, "released": true, "completed": false } }
+      ]
+    },
+    {
+      "name": "ack-before-send-is-ignored",
+      "initial": { "transport": "falcon", "ackTimeoutMs": 5000 },
+      "steps": [
+        { "event": { "type": "ackOk" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": true, "mayRetry": false }, "state": { "phase": "pending", "transport": "falcon", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "tick", "elapsedMs": 60000 }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": true, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": true, "mayRetry": false }, "state": { "phase": "pending", "transport": "falcon", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "send" }, "output": { "releaseSlot": false, "countCompleted": false, "ignored": false, "countsAsCompleted": false, "mayReleaseSlot": false, "maySend": false, "mayRetry": false }, "state": { "phase": "sent", "transport": "falcon", "attempted": false, "released": false, "completed": false } },
+        { "event": { "type": "ackOk" }, "output": { "releaseSlot": true, "countCompleted": true, "ignored": false, "countsAsCompleted": true, "mayReleaseSlot": true, "maySend": false, "mayRetry": false }, "state": { "phase": "confirmed", "transport": "falcon", "attempted": false, "released": true, "completed": true } }
+      ]
+    }
+  ]
+}
+

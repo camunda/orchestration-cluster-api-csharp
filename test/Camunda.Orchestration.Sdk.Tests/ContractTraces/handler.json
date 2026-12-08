@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "machine": "handler",
+  "cases": [
+    {
+      "name": "returned-complete",
+      "initial": {},
+      "steps": [
+        { "event": { "type": "decide", "outcome": "returned", "kind": "complete", "ledgerTerminal": false, "jobRetries": 3, "askedRetries": -1 }, "output": { "command": "complete", "retries": 0, "reason": "apply", "suppressed": "none" }, "state": {} }
+      ]
+    },
+    {
+      "name": "returned-leave-sends-nothing",
+      "initial": {},
+      "steps": [
+        { "event": { "type": "decide", "outcome": "returned", "kind": "leave", "ledgerTerminal": false, "jobRetries": 3, "askedRetries": -1 }, "output": { "command": "none", "retries": 0, "reason": "leave", "suppressed": "none" }, "state": {} },
+        { "event": { "type": "decide", "outcome": "returned", "kind": "leave", "ledgerTerminal": true, "jobRetries": 3, "askedRetries": -1 }, "output": { "command": "none", "retries": 0, "reason": "leave", "suppressed": "none" }, "state": {} }
+      ]
+    },
+    {
+      "name": "returned-fail-decrements-unless-asked",
+      "initial": {},
+      "steps": [
+        { "event": { "type": "decide", "outcome": "returned", "kind": "fail", "ledgerTerminal": false, "jobRetries": 3, "askedRetries": -1 }, "output": { "command": "fail", "retries": 2, "reason": "apply", "suppressed": "none" }, "state": {} },
+        { "event": { "type": "decide", "outcome": "returned", "kind": "fail", "ledgerTerminal": false, "jobRetries": 1, "askedRetries": -1 }, "output": { "command": "fail", "retries": 0, "reason": "apply", "suppressed": "none" }, "state": {} },
+        { "event": { "type": "decide", "outcome": "returned", "kind": "fail", "ledgerTerminal": false, "jobRetries": 0, "askedRetries": -1 }, "output": { "command": "fail", "retries": 0, "reason": "apply", "suppressed": "none" }, "state": {} },
+        { "event": { "type": "decide", "outcome": "returned", "kind": "fail", "ledgerTerminal": false, "jobRetries": 3, "askedRetries": 0 }, "output": { "command": "fail", "retries": 0, "reason": "apply", "suppressed": "none" }, "state": {} },
+        { "event": { "type": "decide", "outcome": "returned", "kind": "fail", "ledgerTerminal": false, "jobRetries": 3, "askedRetries": 7 }, "output": { "command": "fail", "retries": 7, "reason": "apply", "suppressed": "none" }, "state": {} }
+      ]
+    },
+    {
+      "name": "returned-throw-does-not-consume-a-retry",
+      "initial": {},
+      "steps": [
+        { "event": { "type": "decide", "outcome": "returned", "kind": "throw", "ledgerTerminal": false, "jobRetries": 3, "askedRetries": -1 }, "output": { "command": "throw", "retries": 0, "reason": "apply", "suppressed": "none" }, "state": {} },
+        { "event": { "type": "decide", "outcome": "returned", "kind": "throw", "ledgerTerminal": false, "jobRetries": 0, "askedRetries": 4 }, "output": { "command": "throw", "retries": 0, "reason": "apply", "suppressed": "none" }, "state": {} }
+      ]
+    },
+    {
+      "name": "raise-is-fail-not-a-bpmn-error",
+      "initial": {},
+      "steps": [
+        { "event": { "type": "decide", "outcome": "raised", "kind": "throw", "ledgerTerminal": false, "jobRetries": 3, "askedRetries": 9 }, "output": { "command": "fail", "retries": 2, "reason": "apply", "suppressed": "none" }, "state": {} },
+        { "event": { "type": "decide", "outcome": "raised", "kind": "complete", "ledgerTerminal": false, "jobRetries": 3, "askedRetries": -1 }, "output": { "command": "fail", "retries": 2, "reason": "apply", "suppressed": "none" }, "state": {} },
+        { "event": { "type": "decide", "outcome": "raised", "kind": "fail", "ledgerTerminal": false, "jobRetries": 0, "askedRetries": -1 }, "output": { "command": "fail", "retries": 0, "reason": "apply", "suppressed": "none" }, "state": {} }
+      ]
+    },
+    {
+      "name": "command-error-sends-nothing",
+      "initial": {},
+      "steps": [
+        { "event": { "type": "decide", "outcome": "commandError", "kind": "fail", "ledgerTerminal": false, "jobRetries": 3, "askedRetries": 0 }, "output": { "command": "none", "retries": 0, "reason": "commandError", "suppressed": "none" }, "state": {} },
+        { "event": { "type": "decide", "outcome": "commandError", "kind": "throw", "ledgerTerminal": false, "jobRetries": 3, "askedRetries": -1 }, "output": { "command": "none", "retries": 0, "reason": "commandError", "suppressed": "none" }, "state": {} }
+      ]
+    },
+    {
+      "name": "ledger-suppresses-the-command",
+      "initial": {},
+      "steps": [
+        { "event": { "type": "decide", "outcome": "returned", "kind": "complete", "ledgerTerminal": true, "jobRetries": 3, "askedRetries": -1 }, "output": { "command": "none", "retries": 0, "reason": "skipLedger", "suppressed": "complete" }, "state": {} },
+        { "event": { "type": "decide", "outcome": "returned", "kind": "fail", "ledgerTerminal": true, "jobRetries": 3, "askedRetries": 0 }, "output": { "command": "none", "retries": 0, "reason": "skipLedger", "suppressed": "fail" }, "state": {} },
+        { "event": { "type": "decide", "outcome": "returned", "kind": "throw", "ledgerTerminal": true, "jobRetries": 3, "askedRetries": -1 }, "output": { "command": "none", "retries": 0, "reason": "skipLedger", "suppressed": "throw" }, "state": {} },
+        { "event": { "type": "decide", "outcome": "raised", "kind": "fail", "ledgerTerminal": true, "jobRetries": 3, "askedRetries": -1 }, "output": { "command": "none", "retries": 0, "reason": "skipLedger", "suppressed": "fail" }, "state": {} },
+        { "event": { "type": "decide", "outcome": "commandError", "kind": "fail", "ledgerTerminal": true, "jobRetries": 3, "askedRetries": 0 }, "output": { "command": "none", "retries": 0, "reason": "skipLedger", "suppressed": "fail" }, "state": {} }
+      ]
+    }
+  ]
+}
+

@@ -2,8 +2,9 @@
 // https://github.com/camunda/orchestration-cluster-api-ada (src/camunda_contract.ads/.adb).
 //
 // Every machine here is pure: a step takes the state and an event and yields an output and the
-// next state. No I/O, no clock, no locks, no randomness. The runtime (JobWorker,
-// BackpressureManager, CamundaClient's retry loop) owns time, I/O, locking and jitter, and calls
+// next state. No I/O, no clock, no locks, no randomness. The runtime (JobWorker, its activation
+// limit and job-command settle path, BackpressureManager, CamundaClient's retry loop) owns time,
+// I/O, locking and jitter, and calls
 // into this file for every decision, so there is no second copy of a status table or a limit
 // rule. test/Camunda.Orchestration.Sdk.Tests/ContractTraceReplayTests.cs replays the golden
 // traces against it; change the logic here only together with a new trace pin.
@@ -84,7 +85,12 @@ internal struct WorkerSlotState
 
 // ---------------------------------------------------------------- AIMD (worker poller / RPC gate)
 
-/// <summary>Additive-increase, multiplicative-decrease limit for the worker's activation RPC.</summary>
+/// <summary>
+/// The AIMD activation limit (Ada <c>Backpressure_State</c>), tuned for Camunda 8, where 429/503
+/// is a routine flow signal: a signal sheds about 10% (at least one slot) and keeps the healthy
+/// streak; every <see cref="RecoveryWindow"/> healthy calls add ceil(<see cref="MaxLimit"/>/4).
+/// Observe-only never lowers the limit.
+/// </summary>
 internal struct AimdState
 {
     public int MinLimit { get; private set; }
@@ -92,8 +98,16 @@ internal struct AimdState
     public int CurrentLimit { get; private set; }
     public int HealthyStreak { get; private set; }
     public int RecoveryWindow { get; private set; }
+    public bool ObserveOnly { get; private set; }
 
-    public static AimdState Make(long minLimit, long maxLimit, long recoveryWindow)
+    /// <summary>The activation floor for a worker of <paramref name="capacity"/> slots: max(1, capacity / 4).</summary>
+    public static int ActivationFloor(long capacity)
+    {
+        var c = KernelLimits.Clamp(capacity, 1, KernelLimits.MaxSlots);
+        return c / 4 < 1 ? 1 : c / 4;
+    }
+
+    public static AimdState Make(long minLimit, long maxLimit, long recoveryWindow, bool observeOnly = false)
     {
         var max = KernelLimits.Clamp(maxLimit, 1, KernelLimits.MaxSlots);
         return new AimdState
@@ -102,23 +116,28 @@ internal struct AimdState
             MinLimit = KernelLimits.Clamp(minLimit, 1, max),
             CurrentLimit = max,
             RecoveryWindow = KernelLimits.Clamp(recoveryWindow, 1, KernelLimits.MaxRecoveryWindow),
+            ObserveOnly = observeOnly,
         };
     }
 
     public void OnBackpressure()
     {
-        HealthyStreak = 0;
-        var halved = CurrentLimit / 2;
-        CurrentLimit = halved < MinLimit ? MinLimit : halved;
+        if (ObserveOnly)
+            return;
+        // Round to nearest, but always shed at least one slot. The healthy streak survives.
+        var reduced = Math.Min(CurrentLimit - 1, ((CurrentLimit * 9) + 5) / 10);
+        CurrentLimit = reduced < MinLimit ? MinLimit : reduced;
     }
 
     public void OnHealthy()
     {
+        // Recover by a quarter of MaxLimit (rounded up), never of the current limit, so integer
+        // rounding cannot trap a reduced limit.
+        var step = (MaxLimit + 3) / 4;
         if (HealthyStreak + 1 >= RecoveryWindow)
         {
             HealthyStreak = 0;
-            if (CurrentLimit < MaxLimit)
-                CurrentLimit++;
+            CurrentLimit = CurrentLimit + step >= MaxLimit ? MaxLimit : CurrentLimit + step;
         }
         else
         {
@@ -593,5 +612,210 @@ internal struct HttpGateState
         if (raw > KernelLimits.MaxSlots)
             return KernelLimits.MaxSlots;
         return raw < permits ? permits : (int)raw;
+    }
+}
+
+// ---------------------------------------------------------------- handler settlement
+
+internal enum HandlerOutcome
+{
+    /// <summary>The handler returned a settlement kind.</summary>
+    Returned,
+
+    /// <summary>The handler raised, and the exception was not a job-command error for this job.</summary>
+    Raised,
+
+    /// <summary>The handler raised a job-command error for this job.</summary>
+    CommandError,
+}
+
+internal enum SettlementKind
+{
+    Complete,
+    Leave,
+    Fail,
+    Throw,
+}
+
+internal enum HandlerCommand
+{
+    None,
+    Complete,
+    Fail,
+    Throw,
+}
+
+internal enum HandlerReason
+{
+    Apply,
+    Leave,
+    SkipLedger,
+    CommandError,
+}
+
+/// <summary>What the worker sends after the handler returns or raises (Ada <c>Handler_Decision</c>).</summary>
+internal readonly record struct HandlerDecision(HandlerCommand Command, int Retries, HandlerReason Reason, HandlerCommand Suppressed);
+
+internal static class HandlerKernel
+{
+    /// <summary>Fail's retries: the asked value when non-negative, else max(0, jobRetries - 1).</summary>
+    public static int FailRetries(long askedRetries, long jobRetries)
+    {
+        if (askedRetries >= 0)
+            return askedRetries > int.MaxValue ? int.MaxValue : (int)askedRetries;
+        return jobRetries > 0 ? (int)Math.Min(jobRetries - 1, int.MaxValue) : 0;
+    }
+
+    /// <summary>
+    /// One command, or none. A raise is a fail, never a BPMN error. A recorded terminal command
+    /// (<paramref name="ledgerTerminal"/>) suppresses the command that would have been sent,
+    /// except a returned Leave. A job-command error for this job sends nothing.
+    /// </summary>
+    public static HandlerDecision Decide(
+        HandlerOutcome outcome,
+        SettlementKind kind = SettlementKind.Complete,
+        bool ledgerTerminal = false,
+        long jobRetries = 1,
+        long askedRetries = -1)
+    {
+        if (ledgerTerminal && !(outcome == HandlerOutcome.Returned && kind == SettlementKind.Leave))
+        {
+            var suppressed = outcome != HandlerOutcome.Returned
+                ? HandlerCommand.Fail
+                : kind switch
+                {
+                    SettlementKind.Complete => HandlerCommand.Complete,
+                    SettlementKind.Throw => HandlerCommand.Throw,
+                    _ => HandlerCommand.Fail,
+                };
+            return new(HandlerCommand.None, 0, HandlerReason.SkipLedger, suppressed);
+        }
+        return outcome switch
+        {
+            HandlerOutcome.CommandError => new(HandlerCommand.None, 0, HandlerReason.CommandError, HandlerCommand.None),
+            HandlerOutcome.Raised => new(HandlerCommand.Fail, FailRetries(-1, jobRetries), HandlerReason.Apply, HandlerCommand.None),
+            _ => kind switch
+            {
+                SettlementKind.Complete => new(HandlerCommand.Complete, 0, HandlerReason.Apply, HandlerCommand.None),
+                SettlementKind.Leave => new(HandlerCommand.None, 0, HandlerReason.Leave, HandlerCommand.None),
+                SettlementKind.Throw => new(HandlerCommand.Throw, 0, HandlerReason.Apply, HandlerCommand.None),
+                _ => new(HandlerCommand.Fail, FailRetries(askedRetries, jobRetries), HandlerReason.Apply, HandlerCommand.None),
+            },
+        };
+    }
+}
+
+// ---------------------------------------------------------------- command settlement (REST + Falcon)
+
+internal enum SettlePhase
+{
+    Pending,
+    Sent,
+    Confirmed,
+    Rejected,
+    Unknown,
+}
+
+internal enum SettleTransport
+{
+    Rest,
+    Falcon,
+}
+
+internal enum SettleEvent
+{
+    Send,
+    AckOk,
+    AckRejected,
+    AckNotApplied,
+    ErrorBeforeSend,
+    ErrorAfterSend,
+    DuplicateAck,
+    AckForUnknownCommand,
+    FallbackToRest,
+    Abandon,
+    Tick,
+}
+
+/// <summary>What one <see cref="CommandSettle.Step"/> tells the adapter.</summary>
+internal readonly record struct SettleOutput(bool ReleaseSlot, bool CountCompleted, bool Ignored);
+
+/// <summary>
+/// One job command (complete / fail / throw) from send to confirmed outcome, identical for REST
+/// and Falcon (Ada <c>Command_Settle</c>). The slot is released exactly once, on entering a final
+/// state (Confirmed / Rejected / Unknown); only Confirmed counts as a completion; a sent command
+/// is never sent again; a late ack after Unknown is a no-op.
+/// </summary>
+internal struct CommandSettle
+{
+    public SettlePhase Phase { get; private set; }
+    public SettleTransport Transport { get; private set; }
+    public bool Attempted { get; private set; }
+    public int AckTimeoutMs { get; private set; }
+
+    public readonly bool Released => IsFinal;
+    public readonly bool Completed => Phase == SettlePhase.Confirmed;
+
+    public static CommandSettle Make(SettleTransport transport, long ackTimeoutMs = 30_000) => new()
+    {
+        Phase = SettlePhase.Pending,
+        Transport = transport,
+        AckTimeoutMs = KernelLimits.Clamp(ackTimeoutMs, 1, KernelLimits.MaxDelayMs),
+    };
+
+    public readonly bool IsFinal => Phase is SettlePhase.Confirmed or SettlePhase.Rejected or SettlePhase.Unknown;
+
+    public readonly bool CountsAsCompleted => Phase == SettlePhase.Confirmed;
+
+    public readonly bool MayReleaseSlot => IsFinal;
+
+    public readonly bool MaySend => Phase == SettlePhase.Pending;
+
+    public readonly bool MayRetry => Phase == SettlePhase.Pending && Attempted;
+
+    /// <summary>One event. <paramref name="elapsedMs"/> is read by <see cref="SettleEvent.Tick"/> only: the time since Send.</summary>
+    public SettleOutput Step(SettleEvent ev, long elapsedMs = 0)
+    {
+        var ignored = new SettleOutput(false, false, true);
+        if (IsFinal)
+            return ignored;
+        switch (ev)
+        {
+            case SettleEvent.Send when Phase == SettlePhase.Pending:
+                Phase = SettlePhase.Sent;
+                return new(false, false, false);
+            case SettleEvent.AckOk when Phase == SettlePhase.Sent:
+                return Finish(SettlePhase.Confirmed);
+            case SettleEvent.AckRejected when Phase == SettlePhase.Sent:
+                return Finish(SettlePhase.Rejected);
+            case SettleEvent.AckNotApplied when Phase == SettlePhase.Sent:
+                Phase = SettlePhase.Pending;
+                Attempted = true;
+                return new(false, false, false);
+            case SettleEvent.ErrorBeforeSend when Phase == SettlePhase.Pending:
+                Attempted = true;
+                return new(false, false, false);
+            case SettleEvent.ErrorAfterSend when Phase == SettlePhase.Sent:
+                return Finish(SettlePhase.Unknown);
+            case SettleEvent.FallbackToRest when Phase == SettlePhase.Sent:
+                // The link dropped after the write: never resend.
+                return Finish(SettlePhase.Unknown);
+            case SettleEvent.FallbackToRest when Transport == SettleTransport.Falcon:
+                Transport = SettleTransport.Rest;
+                return new(false, false, false);
+            case SettleEvent.Abandon when Phase == SettlePhase.Pending:
+                return Finish(SettlePhase.Rejected);
+            case SettleEvent.Tick when Phase == SettlePhase.Sent && elapsedMs >= AckTimeoutMs:
+                return Finish(SettlePhase.Unknown);
+            default:
+                // Duplicate / unknown-command acks, and any event the phase does not accept.
+                return ignored;
+        }
+    }
+
+    private SettleOutput Finish(SettlePhase final)
+    {
+        Phase = final;
+        return new(true, final == SettlePhase.Confirmed, false);
     }
 }

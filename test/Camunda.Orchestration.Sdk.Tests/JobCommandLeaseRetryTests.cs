@@ -76,6 +76,38 @@ public class JobCommandLeaseRetryTests
 
     [Theory]
     [MemberData(nameof(AllCommands))]
+    public async Task Retry_never_adopts_an_activation_registered_after_a_first_send_that_targeted_none(string command)
+    {
+        // The first send resolves no activation. A new activation of the same job registered
+        // before the retry must not become the confirmation target, or the retry's success
+        // would confirm a command that activation never sent.
+        JobCommandLedger? late = null;
+        CamundaClient? client = null;
+        var calls = 0;
+        var handler = new StubHandler(_ =>
+        {
+            if (++calls == 1)
+            {
+                late = JobCommandLedger.Register("1", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 600_000,
+                    client!.LiveActivations, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                // 429 is retryable for every command even without a lease; a 504 is an
+                // unknown outcome that unleased failure/error never retry.
+                return Status(429);
+            }
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+        using var c = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+        client = c;
+
+        await Invoke(c, command, leased: false);
+
+        Assert.Equal(2, calls);
+        Assert.NotNull(late);
+        Assert.False(late!.CommandConfirmed);
+    }
+
+    [Theory]
+    [MemberData(nameof(AllCommands))]
     public async Task Job_commands_never_feed_or_wait_on_the_backpressure_gate(string command)
     {
         // Contract kernel: job commands free capacity, so they bypass the HTTP gate. A 429
@@ -908,7 +940,7 @@ public class JobCommandLeaseRetryTests
             RetryCommand.Fail,
             fenced: () => false,
             withinCutoff: delayMs => { checks.Add(delayMs); return delayMs > 0; },
-            onDoneOnRetry: _ => { });
+            onDoneOnRetry: (_, _) => { });
         await Assert.ThrowsAsync<HttpSdkException>(() => HttpRetryExecutor.ExecuteWithRetryAsync<int>(
             () => { attempts++; throw new HttpSdkException("x", 504); },
             config,

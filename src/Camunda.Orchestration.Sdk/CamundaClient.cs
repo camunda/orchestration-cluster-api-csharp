@@ -188,14 +188,18 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             }
         }
 
+        var doneUnconfirmed = false;
         var job = new JobRetryContext(
             JobCommandRetryPolicy.KernelCommand(operationId),
             fenced: () => attempt.Fenced,
             withinCutoff: delayMs => JobCommandRetryPolicy.WithinCutoff(
                 JobCommandRetryPolicy.EffectiveScope(scope, attempt.JobKey, LiveActivations), _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), delayMs,
                 JobCommandRetryPolicy.CurrentDeadline(attempt.JobKey, LiveActivations)),
-            onDoneOnRetry: ex =>
+            onDoneOnRetry: (ex, sawUnknown) =>
             {
+                // Only a 404 after an attempt that may have landed confirms the command; a 404
+                // after attempts proven not applied means the job is gone, and a 409 is superseded.
+                doneUnconfirmed = !(sawUnknown && IsStatus(ex, 404));
                 if (IsStatus(ex, 409))
                 {
                     if (_logger.IsEnabled(LogLevel.Information))
@@ -211,7 +215,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
 
         try
         {
-            return await HttpRetryExecutor.ExecuteWithRetryAsync(
+            var result = await HttpRetryExecutor.ExecuteWithRetryAsync(
                 Attempt,
                 _config.HttpRetry,
                 _logger,
@@ -219,6 +223,12 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 _randomSource,
                 job: job,
                 ct: ct);
+            // The server confirmed the command: record it on the activation it targeted when it
+            // was sent (also outside the handler's async context), so the worker counts it as
+            // completed also when the handler sent it.
+            if (!doneUnconfirmed)
+                attempt.Target?.RecordConfirmed();
+            return result;
         }
         catch (JobCommandCutoffException cutoff) when (previousError is not null)
         {
@@ -411,8 +421,18 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         // Nor must a retry past its lease cutoff (#584).
         jobCommand?.EnsureBeforeCutoff(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
         if (IsJobCommandPath(method, path))
-            JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
+        {
+            var sentTo = JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
                 _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), JobCommandAttempt.LeaseToken(body), LiveActivations);
+            // First send wins: a retry that resolves a replacement activation of the same job
+            // must not redirect the confirmation away from the activation originally targeted.
+            // That includes a first send that targeted no activation.
+            if (JobCommandAttempt.Ambient is { TargetResolved: false } sending)
+            {
+                sending.Target = sentTo;
+                sending.TargetResolved = true;
+            }
+        }
         // The activation a timeout update was issued for is fixed before it is sent; the
         // transport anchors and revalidates it after authentication (#606).
         var updated = method == HttpMethod.Patch && body is JobUpdateRequest { Changeset.Timeout: { } timeout } update
