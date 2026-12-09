@@ -40,7 +40,7 @@ jobs:
       contents: read
       id-token: write        # Vault JWT for the App key
       pull-requests: write  # failure comments when the App token is unavailable
-    uses: camunda/sdk-infra/.github/workflows/sdk-backport.yml@v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-backport.yml@ab93aa19805ca346b8b653f8cb691508886ca24b # v1.19.0
     secrets:
       VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
       VAULT_JWT_PATH: ${{ secrets.VAULT_JWT_PATH }}
