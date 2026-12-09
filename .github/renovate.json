@@ -35,6 +35,15 @@
       "description": "Pause HashiCorp updates while the release key compromise is unconfirmed. Remove when HashiCorp confirms its release keys are rotated: https://www.aikido.dev/blog/stolen-hashicorp-release-keys-users-at-risk",
       "matchPackageNames": ["hashicorp/**"],
       "enabled": false
+    },
+    {
+      "description": "Follow sdk-infra's moving v1 tag by commit: pin @<sha> # v1 and auto-merge a digest update whenever v1 moves, on every base branch. extractVersion keeps Renovate from reading @v1 as the latest 1.x release (v1.19.0, long superseded by v1). Must stay last so it overrides the stable-branch and major-update rules.",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["camunda/sdk-infra"],
+      "extractVersion": "^(?<version>v1)$",
+      "versioning": "loose",
+      "enabled": true,
+      "automerge": true
     }
   ],
   "vulnerabilityAlerts": {
