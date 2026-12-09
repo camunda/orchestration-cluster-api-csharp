@@ -35,6 +35,12 @@
       "description": "Pause HashiCorp updates while the release key compromise is unconfirmed. Remove when HashiCorp confirms its release keys are rotated: https://www.aikido.dev/blog/stolen-hashicorp-release-keys-users-at-risk",
       "matchPackageNames": ["hashicorp/**"],
       "enabled": false
+    },
+    {
+      "description": "camunda/sdk-infra is pinned to its moving v1 tag and updated by sdk-infra's own sdk-infra-ref-update workflow. Renovate reads @v1 as the latest 1.x release and would pin an old one.",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["camunda/sdk-infra"],
+      "enabled": false
     }
   ],
   "vulnerabilityAlerts": {
