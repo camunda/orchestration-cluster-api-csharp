@@ -37,10 +37,13 @@
       "enabled": false
     },
     {
-      "description": "camunda/sdk-infra is pinned to its moving v1 tag and updated by sdk-infra's own sdk-infra-ref-update workflow. Renovate reads @v1 as the latest 1.x release and would pin an old one.",
+      "description": "Follow sdk-infra's moving v1 tag by commit: pin @<sha> # v1 and auto-merge a digest update whenever v1 moves, on every base branch. extractVersion keeps Renovate from reading @v1 as the latest 1.x release (v1.19.0, long superseded by v1). Must stay last so it overrides the stable-branch and major-update rules.",
       "matchManagers": ["github-actions"],
       "matchPackageNames": ["camunda/sdk-infra"],
-      "enabled": false
+      "extractVersion": "^(?<version>v1)$",
+      "versioning": "loose",
+      "enabled": true,
+      "automerge": true
     }
   ],
   "vulnerabilityAlerts": {
