@@ -2053,7 +2053,7 @@ required.</p>
     <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.TakeRuntimeBackupAsClusterAdminAsync.html#Camunda_Orchestration_Sdk_CamundaClient_TakeRuntimeBackupAsClusterAdminAsync_Camunda_Orchestration_Sdk_TakeRuntimeBackupRequest_System_String_System_Threading_CancellationToken_">TakeRuntimeBackupAsClusterAdminAsync(TakeRuntimeBackupRequest?, string?, CancellationToken)</a></dt>
     <dd><p>Take a runtime backup on one or every physical tenant
 Triggers a runtime backup on every physical tenant of the cluster, or on the one named by <code>physicalTenantId</code>. A cluster-wide backup is a set of independent per-tenant backups, not an atomic snapshot of the cluster: they are neither coordinated nor rolled back together, and each tenant stores its own, so the same <code>backupId</code> can be used for all of them.</p>
-<p>Every targeted physical tenant must be in the same backup-id mode. <code>backupId</code> must be omitted when every targeted tenant generates its own ids (because continuous backups and/or a backup or checkpoint schedule is enabled for it), and is required when none of them does. A cluster whose targeted tenants mix the two modes is rejected with 400 and has to be driven one tenant at a time through <code>POST /v2/backups/runtime</code>. In generated-id mode each tenant generates its own id, so the response reports an id per physical tenant rather than one for the cluster.</p>
+<p>Every targeted physical tenant must be in the same backup-id mode. <code>backupId</code> must be omitted when every targeted tenant generates its own ids (because continuous backups and/or a backup or checkpoint schedule is enabled for it), and is required when none of them does. Tenants with an Elasticsearch or OpenSearch secondary storage never generate their own ids, even with continuous backups enabled. A cluster whose targeted tenants mix the two modes is rejected with 400 and has to be driven one tenant at a time through <code>POST /v2/backups/runtime</code>. In generated-id mode each tenant generates its own id, so the response reports an id per physical tenant rather than one for the cluster.</p>
 <p>The trigger is all-or-error, and never silent about a partial trigger: if any targeted tenant cannot be triggered the response carries an error status, but its body still lists every targeted tenant — which ones were triggered, under which <code>backupId</code> to monitor or delete them, and why the others failed. Nothing is rolled back, so the backups that were triggered keep running and have to be deleted explicitly. A request rejected before any tenant was triggered answers with a problem detail instead, and nothing is running.</p>
 <p>Requires the cluster-admin security chain. Although this operation lists <code>bearerAuth</code> / <code>basicAuth</code> like the rest of the Orchestration Cluster API, it does not accept an Orchestration Cluster user's credentials — only the separate cluster-admin credentials are valid here. Use <code>POST /v2/backups/runtime</code> to act as a single physical tenant.</p>
 </dd>
@@ -2064,7 +2064,8 @@ Triggers a runtime backup on every physical tenant of the cluster, or on the one
 Triggers a backup of runtime data on all partitions of the physical tenant.</p>
 <p>The <code>backupId</code> must be omitted if continuous backups and/or a backup or checkpoint
 schedule is enabled for the physical tenant, as the id is generated automatically.
-Otherwise, <code>backupId</code> is required.</p>
+Otherwise, <code>backupId</code> is required. Physical tenants with an Elasticsearch or OpenSearch
+secondary storage always require a <code>backupId</code>, even with continuous backups enabled.</p>
 </dd>
   </dl>
   <dl class="jumplist">
