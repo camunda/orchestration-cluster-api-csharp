@@ -37,7 +37,7 @@ jobs:
       contents: read
       security-events: read
       id-token: write   # Vault login in the gate's read-only collect job
-    uses: camunda/sdk-infra/.github/workflows/sdk-security-gate.yml@a05f3face015d594983a11320c40408196b07e3e # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-security-gate.yml@7630ca5ec4ddad99f669eba094d80e73d87a714f # v1
     with:
       # Keep SECURITY_GATE_MODE on the publish job in step with this.
       mode: enforce
@@ -50,7 +50,7 @@ jobs:
       VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   spec-ref-guard:
-    uses: camunda/sdk-infra/.github/workflows/sdk-spec-ref-guard.yml@a05f3face015d594983a11320c40408196b07e3e # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-spec-ref-guard.yml@7630ca5ec4ddad99f669eba094d80e73d87a714f # v1
     with:
       spec-ref: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.spec_ref) || vars.SPEC_REF_OVERRIDE || 'main' }}
       default-ref: 'main'
@@ -146,7 +146,7 @@ jobs:
         run: dotnet test test/Camunda.Orchestration.Sdk.Tests --configuration Release --no-build --verbosity normal
 
       - name: Start Integration Stack
-        uses: camunda/sdk-infra/actions/start-camunda@a05f3face015d594983a11320c40408196b07e3e # v1
+        uses: camunda/sdk-infra/actions/start-camunda@7630ca5ec4ddad99f669eba094d80e73d87a714f # v1
         with:
           stack: ${{ matrix.stack }}
           docker-dir: docker
@@ -197,7 +197,7 @@ jobs:
 
       - name: Stop Integration Stack
         if: always()
-        uses: camunda/sdk-infra/actions/stop-camunda@a05f3face015d594983a11320c40408196b07e3e # v1
+        uses: camunda/sdk-infra/actions/stop-camunda@7630ca5ec4ddad99f669eba094d80e73d87a714f # v1
         with:
           stack: ${{ matrix.stack }}
           docker-dir: docker
@@ -375,7 +375,7 @@ jobs:
     needs: [security-gate, spec-ref-guard, generate, publish]
     if: ${{ always() && contains(needs.*.result, 'failure') }}
     permissions: {}
-    uses: camunda/sdk-infra/.github/workflows/sdk-slack-notify.yml@a05f3face015d594983a11320c40408196b07e3e # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-slack-notify.yml@7630ca5ec4ddad99f669eba094d80e73d87a714f # v1
     with:
       repo-name: orchestration-cluster-api-csharp
       workflow-name: Release
