@@ -75,7 +75,7 @@ jobs:
       # so the push is made as camunda-sdk-automation, which is registered as one.
       - name: Import secrets
         id: secrets
-        uses: hashicorp/vault-action@v4.0.0
+        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
         with:
           url: ${{ secrets.VAULT_ADDR }}
           method: jwt
@@ -223,7 +223,7 @@ jobs:
       # cannot bypass a ruleset, so it runs as camunda-sdk-automation instead.
       - name: Import secrets
         id: secrets
-        uses: hashicorp/vault-action@v4.0.0
+        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
         with:
           url: ${{ secrets.VAULT_ADDR }}
           method: jwt
