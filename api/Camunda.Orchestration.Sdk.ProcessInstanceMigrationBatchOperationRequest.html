@@ -96,7 +96,7 @@
 
   <h1 id="Camunda_Orchestration_Sdk_ProcessInstanceMigrationBatchOperationRequest" data-uid="Camunda.Orchestration.Sdk.ProcessInstanceMigrationBatchOperationRequest" class="text-break">
     <span dir="auto">Class ProcessInstanceMigrationBatchOperationRequest</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L27315"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L27351"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -164,7 +164,14 @@
 
   <dl class="jumplist">
     <dt><a class="xref" href="Camunda.Orchestration.Sdk.ProcessInstanceMigrationBatchOperationRequest.Filter.html#Camunda_Orchestration_Sdk_ProcessInstanceMigrationBatchOperationRequest_Filter">Filter</a></dt>
-    <dd><p>The process instance filter.</p>
+    <dd><p>The process instance filter.
+A property whose <code>$in</code> or <code>$notIn</code> list contains <code>null</code>, or that has no usable value
+at all (for example, <code>{&quot;$in&quot;: []}</code>), is rejected with a <code>400 Bad Request</code> error
+rather than being silently ignored.
+An empty list next to another operator (for example, <code>{&quot;$eq&quot;: &quot;1&quot;, &quot;$in&quot;: []}</code>) is
+accepted and the empty list is ignored.
+This also applies to the properties of each <code>$or</code> branch and to the <code>value</code> of each
+<code>variables</code> entry.</p>
 </dd>
   </dl>
   <dl class="jumplist">
@@ -184,7 +191,7 @@ Must be &gt; 0 if provided.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L27315" class="edit-link">Edit this page</a>
+          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L27351" class="edit-link">Edit this page</a>
         </div>
 
 

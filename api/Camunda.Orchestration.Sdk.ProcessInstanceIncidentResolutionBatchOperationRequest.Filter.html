@@ -98,7 +98,7 @@
 
 <h1 id="Camunda_Orchestration_Sdk_ProcessInstanceIncidentResolutionBatchOperationRequest_Filter_" data-uid="Camunda.Orchestration.Sdk.ProcessInstanceIncidentResolutionBatchOperationRequest.Filter*" class="text-break">
   <span dir="auto">Property Filter</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L27109"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L27145"><i class="bi bi-code-slash"></i></a>
 </h1>
 
 <div class="facts text-secondary">
@@ -128,10 +128,17 @@
 
 <h3 id="Camunda_Orchestration_Sdk_ProcessInstanceIncidentResolutionBatchOperationRequest_Filter" data-uid="Camunda.Orchestration.Sdk.ProcessInstanceIncidentResolutionBatchOperationRequest.Filter">
   <span dir="auto">Filter</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L27109"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L27145"><i class="bi bi-code-slash"></i></a>
 </h3>
 
-<div class="markdown level1 summary"><p>The process instance filter.</p>
+<div class="markdown level1 summary"><p>The process instance filter.
+A property whose <code>$in</code> or <code>$notIn</code> list contains <code>null</code>, or that has no usable value
+at all (for example, <code>{&quot;$in&quot;: []}</code>), is rejected with a <code>400 Bad Request</code> error
+rather than being silently ignored.
+An empty list next to another operator (for example, <code>{&quot;$eq&quot;: &quot;1&quot;, &quot;$in&quot;: []}</code>) is
+accepted and the empty list is ignored.
+This also applies to the properties of each <code>$or</code> branch and to the <code>value</code> of each
+<code>variables</code> entry.</p>
 </div>
 <div class="markdown level1 conceptual"></div>
 
@@ -160,7 +167,7 @@ public ProcessInstanceFilter Filter { get; set; }</code></pre>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L27109" class="edit-link">Edit this page</a>
+          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L27145" class="edit-link">Edit this page</a>
         </div>
 
 
