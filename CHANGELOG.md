@@ -1,3 +1,10 @@
+## [10.2.3](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v10.2.2...v10.2.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* **gen:** regenerate artifacts [skip ci] ([32debca](https://github.com/camunda/orchestration-cluster-api-csharp/commit/32debcaf1ea82e17f908d7d4fc8419216bb96541))
+
 ## [10.2.2](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v10.2.1...v10.2.2) (2026-12-08)
 
 
