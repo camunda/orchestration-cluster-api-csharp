@@ -15,7 +15,7 @@
 # mode never blocks a release. The run for the newer commit gates and publishes it.
 #
 # Exit 78 means "superseded": commits merged after the gate ran, and at least one of
-# them starts its own release run (no [skip ci]), which gates and publishes everything.
+# the newest of them started its own release run (no GitHub skip-ci marker), which gates and publishes everything.
 # Callers stand down without publishing and without failing the run.
 set -uo pipefail
 
@@ -44,20 +44,32 @@ if ! commits=$(git rev-list "${GATED_SHA}..HEAD"); then
   problem "could not list the commits after ${GATED_SHA}, the commit the security gate checked."
 fi
 
+# GitHub skips push workflows when the pushed HEAD commit's message carries any of these
+# markers (case-insensitive) or a `skip-checks: true` trailer.
+skips_ci() {
+  local msg
+  msg=$(git log -1 --format='%B' "$1" 2>/dev/null) || return 1
+  printf '%s\n' "$msg" | grep -qiE '\[(skip ci|ci skip|no ci|skip actions|actions skip)\]' && return 0
+  printf '%s\n' "$msg" | grep -qiE '^skip-checks: *true[[:space:]]*$'
+}
+
 unchecked=""
 releasing=""
+newest=""
+# rev-list lists newest first. GitHub only reads the tip commit of a push, and the newest
+# unchecked commit is always a push tip, so its run is the one that gates everything.
 for commit in $commits; do
   case "$ALLOWED" in
     *" ${commit} "*) ;;
     *)
       unchecked+="$(git log -1 --format='%h %an: %s' "$commit" 2>/dev/null || echo "$commit")"$'\n'
-      # A commit without [skip ci] started a release run of its own.
-      if ! git log -1 --format='%B' "$commit" 2>/dev/null | grep -qF '[skip ci]'; then
-        releasing=true
-      fi
+      [ -z "$newest" ] && newest="$commit"
       ;;
   esac
 done
+if [ -n "$newest" ] && ! skips_ci "$newest"; then
+  releasing=true
+fi
 
 if [ -n "$unchecked" ]; then
   echo "Commits after ${GATED_SHA} that the security gate did not check:"
