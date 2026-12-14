@@ -61,6 +61,8 @@ for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
     gate_status=0
     bash "$(dirname "$0")/check-gated-commits.sh" || gate_status=$?
     if [ "$gate_status" -eq 78 ]; then
+      # Tell later steps (docs build/deploy) to stand down too: HEAD is now unchecked.
+      [ -n "${GITHUB_OUTPUT:-}" ] && echo "superseded=true" >> "$GITHUB_OUTPUT"
       exit 0
     elif [ "$gate_status" -ne 0 ]; then
       exit "$gate_status"

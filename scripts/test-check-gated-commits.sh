@@ -21,5 +21,6 @@ for marker in "[skip ci]" "[ci skip]" "[no ci]" "[skip actions]" "[actions skip]
 done
 run "skip-checks trailer not superseded" 1 $'chore: x\n\nskip-checks: true'
 run "push tip skipped, earlier not" 1 "feat: a" "chore: b [skip ci]"
-run "push tip releasing, earlier skipped" 78 "chore: a [skip ci]" "feat: b"
+run "push tip releasing, earlier skipped" 1 "chore: a [skip ci]" "feat: b"
+run "two plain commits supersede" 78 "feat: a" "fix: b"
 exit $fail

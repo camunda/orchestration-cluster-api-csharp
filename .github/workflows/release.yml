@@ -356,6 +356,7 @@ jobs:
           fi
 
       - name: Publish (semantic-release)
+        id: publish
         if: steps.next_version.outputs.publish_needed == 'true'
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -367,11 +368,11 @@ jobs:
         run: bash "${GATED_SCRIPTS}/publish-with-retry.sh"
 
       - name: Build Docs
-        if: github.ref_name == 'main' && steps.gated.outputs.superseded != 'true'
+        if: github.ref_name == 'main' && steps.gated.outputs.superseded != 'true' && steps.publish.outputs.superseded != 'true'
         run: bash scripts/build-docs.sh
 
       - name: Deploy Docs
-        if: github.ref_name == 'main' && steps.gated.outputs.superseded != 'true'
+        if: github.ref_name == 'main' && steps.gated.outputs.superseded != 'true' && steps.publish.outputs.superseded != 'true'
         uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
         with:
           folder: docs/_site
