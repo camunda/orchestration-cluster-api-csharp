@@ -11604,10 +11604,10 @@ internal sealed class ClusterRestoreOperationJsonConverter : global::System.Text
             throw new global::System.Text.Json.JsonException("ClusterRestoreOperation requires a string 'operation' discriminator.");
         return discriminator.GetString() switch
         {
-            "PartitionPreRestoreOperation" => global::System.Text.Json.JsonSerializer.Deserialize<ClusterRestorePartitionOperation>(root, options),
-            "PartitionRestoreOperation" => global::System.Text.Json.JsonSerializer.Deserialize<ClusterRestorePartitionRestoreOperation>(root, options),
-            "ModeChangeOperation" => global::System.Text.Json.JsonSerializer.Deserialize<ClusterRestoreModeChangeOperation>(root, options),
-            "AwaitModeChangeOperation" => global::System.Text.Json.JsonSerializer.Deserialize<ClusterRestoreAwaitModeChangeOperation>(root, options),
+            "PartitionPreRestoreOperation" => ReadWithoutDiscriminator<ClusterRestorePartitionOperation>(root, options),
+            "PartitionRestoreOperation" => ReadWithoutDiscriminator<ClusterRestorePartitionRestoreOperation>(root, options),
+            "ModeChangeOperation" => ReadWithoutDiscriminator<ClusterRestoreModeChangeOperation>(root, options),
+            "AwaitModeChangeOperation" => ReadWithoutDiscriminator<ClusterRestoreAwaitModeChangeOperation>(root, options),
             "UpdateIncarnationNumberOperation" => global::System.Text.Json.JsonSerializer.Deserialize<ClusterRestoreBrokerOperation>(root, options),
             "SchemaInitializationOperation" => global::System.Text.Json.JsonSerializer.Deserialize<ClusterRestoreBrokerOperation>(root, options),
             "UpdateRoutingState" => global::System.Text.Json.JsonSerializer.Deserialize<ClusterRestoreBrokerOperation>(root, options),
@@ -11627,9 +11627,13 @@ internal sealed class ClusterRestoreOperationJsonConverter : global::System.Text
             _ => null,
         };
         var element = global::System.Text.Json.JsonSerializer.SerializeToElement(value, value.GetType(), options);
-        var discriminator = element.TryGetProperty("operation", out var own) && own.ValueKind == global::System.Text.Json.JsonValueKind.String
-            ? own.GetString()
-            : defaultValue;
+        var discriminator = defaultValue;
+        if (element.TryGetProperty("operation", out var own) && own.ValueKind == global::System.Text.Json.JsonValueKind.String)
+        {
+            discriminator = own.GetString();
+            if (!IsMappedTo(discriminator, value))
+                throw new global::System.Text.Json.JsonException($"'{discriminator}' is not a 'operation' value of ClusterRestoreOperation that maps to {value.GetType().Name}.");
+        }
         writer.WriteStartObject();
         if (discriminator != null)
             writer.WriteString("operation", discriminator);
@@ -11639,6 +11643,34 @@ internal sealed class ClusterRestoreOperationJsonConverter : global::System.Text
                 property.WriteTo(writer);
         }
         writer.WriteEndObject();
+    }
+
+    private static bool IsMappedTo(string? discriminator, ClusterRestoreOperation value) => discriminator switch
+    {
+        "PartitionPreRestoreOperation" => value is ClusterRestorePartitionOperation,
+        "PartitionRestoreOperation" => value is ClusterRestorePartitionRestoreOperation,
+        "ModeChangeOperation" => value is ClusterRestoreModeChangeOperation,
+        "AwaitModeChangeOperation" => value is ClusterRestoreAwaitModeChangeOperation,
+        "UpdateIncarnationNumberOperation" => value is ClusterRestoreBrokerOperation,
+        "SchemaInitializationOperation" => value is ClusterRestoreBrokerOperation,
+        "UpdateRoutingState" => value is ClusterRestoreBrokerOperation,
+        _ => false,
+    };
+
+    private static T? ReadWithoutDiscriminator<T>(global::System.Text.Json.JsonElement root, global::System.Text.Json.JsonSerializerOptions options)
+    {
+        var buffer = new global::System.Buffers.ArrayBufferWriter<byte>();
+        using (var writer = new global::System.Text.Json.Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            foreach (var property in root.EnumerateObject())
+            {
+                if (!property.NameEquals("operation"))
+                    property.WriteTo(writer);
+            }
+            writer.WriteEndObject();
+        }
+        return global::System.Text.Json.JsonSerializer.Deserialize<T>(buffer.WrittenSpan, options);
     }
 }
 
