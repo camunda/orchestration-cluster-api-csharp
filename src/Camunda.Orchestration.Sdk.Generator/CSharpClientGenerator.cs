@@ -567,6 +567,54 @@ internal static partial class CSharpClientGenerator
     }
 
     /// <summary>
+    /// A discriminator mapping may send several values to one schema, but
+    /// <c>[JsonDerivedType]</c> registers a type under one value only. The schema's own
+    /// class keeps its first value; every further value gets a sealed subclass of it,
+    /// registered under that value, so reading any value yields an instance of the
+    /// schema's class and writing it emits the value it was read with.
+    /// The subclass is named after the union with the value in place of its last word
+    /// (<c>ClusterRestoreOperation</c> + <c>SchemaInitializationOperation</c> →
+    /// <c>ClusterRestoreSchemaInitializationOperation</c>); on a clash with another
+    /// type it falls back to the schema's class name followed by the value.
+    /// </summary>
+    private static Dictionary<string, List<(string Value, string Variant, string ClassName)>> ComputeExtraValueSubclasses(
+        OpenApiDocument doc,
+        Dictionary<string, (string PropertyName, Dictionary<string, string> ValueToVariant)> discriminators)
+    {
+        var taken = new HashSet<string>(
+            (doc.Components?.Schemas?.Keys ?? Enumerable.Empty<string>()).Select(SanitizeTypeName),
+            StringComparer.Ordinal);
+        var result = new Dictionary<string, List<(string Value, string Variant, string ClassName)>>(StringComparer.Ordinal);
+        foreach (var (parent, (_, valueToVariant)) in discriminators.OrderBy(d => d.Key, StringComparer.Ordinal))
+        {
+            var lastWord = Regex.Match(parent, "[A-Z][a-z0-9]*$").Value;
+            var prefix = parent[..^lastWord.Length];
+            var seenVariants = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (value, variant) in valueToVariant)
+            {
+                if (seenVariants.Add(variant))
+                    continue;
+                var pascalValue = ToPascalCase(value);
+                var candidates = new[]
+                {
+                    pascalValue.EndsWith(lastWord, StringComparison.Ordinal)
+                        ? prefix + pascalValue
+                        : prefix + pascalValue + lastWord,
+                    variant + pascalValue,
+                };
+                var className = candidates.FirstOrDefault(c => SafeEmit.SafeCSharpIdentifier(c) == c && !taken.Contains(c))
+                    ?? throw new InvalidOperationException(
+                        $"No free class name for discriminator value '{value}' of {parent} (tried {string.Join(", ", candidates)}).");
+                taken.Add(className);
+                if (!result.TryGetValue(parent, out var list))
+                    result[parent] = list = [];
+                list.Add((value, variant, className));
+            }
+        }
+        return result;
+    }
+
+    /// <summary>
     /// Identifies component schemas that exist only to carry the discriminator of a
     /// <c>oneOf</c> polymorphic union. Each variant pulls such a base in via
     /// <c>allOf</c>, but the generator folds those fields into the variant and makes
@@ -881,6 +929,10 @@ internal static partial class CSharpClientGenerator
 
         var (oneOfParents, variantToParent, discriminators) = BuildOneOfMaps(doc);
         var orphanUnionBases = ComputeOrphanUnionBases(doc, oneOfParents, variantToParent, discriminators, requestSchemaNames);
+        var extraValueSubclasses = ComputeExtraValueSubclasses(doc, discriminators);
+        var unsealedVariants = extraValueSubclasses.Values
+            .SelectMany(list => list.Select(e => e.Variant))
+            .ToHashSet(StringComparer.Ordinal);
 
         // Collect inline string enum properties across all schemas so we can
         // emit them as typed enums and reference them in property declarations.
@@ -971,16 +1023,7 @@ internal static partial class CSharpClientGenerator
                 sb.AppendLine($"/// </remarks>");
                 foreach (var variant in variants)
                     sb.AppendLine($"/// <seealso cref=\"{variant}\"/>");
-                var hasDisc = discriminators.TryGetValue(typeName, out var disc);
-                if (hasDisc && HasMultiValueVariant(disc.ValueToVariant))
-                {
-                    sb.AppendLine($"[JsonConverter(typeof({typeName}JsonConverter))]");
-                    sb.AppendLine($"public abstract class {typeName} {{ }}");
-                    sb.AppendLine();
-                    EmitMultiValueDiscriminatorConverter(sb, typeName, variants, disc.PropertyName, disc.ValueToVariant);
-                    continue;
-                }
-                if (hasDisc)
+                if (discriminators.TryGetValue(typeName, out var disc))
                     sb.AppendLine($"[JsonPolymorphic(TypeDiscriminatorPropertyName = \"{SafeEmit.SafeCSharpStringLiteral(disc.PropertyName)}\")]");
                 foreach (var variant in variants)
                 {
@@ -995,8 +1038,19 @@ internal static partial class CSharpClientGenerator
                     }
                     sb.AppendLine($"[JsonDerivedType(typeof({variant}))]");
                 }
+                var extras = extraValueSubclasses.GetValueOrDefault(typeName) ?? [];
+                foreach (var extra in extras)
+                    sb.AppendLine($"[JsonDerivedType(typeof({extra.ClassName}), \"{SafeEmit.SafeCSharpStringLiteral(extra.Value)}\")]");
                 sb.AppendLine($"public abstract class {typeName} {{ }}");
                 sb.AppendLine();
+                foreach (var extra in extras)
+                {
+                    sb.AppendLine("/// <summary>");
+                    sb.AppendLine($"/// A <see cref=\"{extra.Variant}\"/> whose <c>{SafeEmit.SafeXmlDocText(disc.PropertyName)}</c> is <c>{SafeEmit.SafeXmlDocText(extra.Value)}</c>.");
+                    sb.AppendLine("/// </summary>");
+                    sb.AppendLine($"public sealed class {extra.ClassName} : {extra.Variant} {{ }}");
+                    sb.AppendLine();
+                }
                 continue;
             }
 
@@ -1130,7 +1184,8 @@ internal static partial class CSharpClientGenerator
             sb.AppendLine($"/// <summary>");
             AppendXmlDocLines(sb, schema.Description ?? name, "");
             sb.AppendLine($"/// </summary>");
-            sb.AppendLine($"public sealed class {typeName}{baseClass}{interfaces}");
+            var sealedModifier = unsealedVariants.Contains(typeName) ? "" : "sealed ";
+            sb.AppendLine($"public {sealedModifier}class {typeName}{baseClass}{interfaces}");
             sb.AppendLine("{");
 
             var required = new HashSet<string>(schema.Required ?? new HashSet<string>());
@@ -1143,26 +1198,9 @@ internal static partial class CSharpClientGenerator
             // If this type is a variant of a polymorphic parent, skip the discriminator
             // property — it is managed by [JsonPolymorphic] on the base class and
             // re-declaring it on the derived type causes a conflict on .NET 10+.
-            // A variant that several discriminator values map to keeps the property
-            // instead, so the value it was read with survives a round-trip; the
-            // union's converter (see EmitMultiValueDiscriminatorConverter) writes it.
             string? discriminatorPropToSkip = null;
             if (parent != null && discriminators.TryGetValue(parent, out var parentDisc))
-            {
-                var keepDiscriminator = HasMultiValueVariant(parentDisc.ValueToVariant)
-                    && parentDisc.ValueToVariant.Count(kv => kv.Value == typeName) > 1;
-                if (!keepDiscriminator)
-                    discriminatorPropToSkip = parentDisc.PropertyName;
-                else if (!properties.ContainsKey(parentDisc.PropertyName))
-                {
-                    properties[parentDisc.PropertyName] = new OpenApiSchema
-                    {
-                        Type = JsonSchemaType.String,
-                        Description = "The discriminator value this instance was read with or is written as.",
-                    };
-                    required.Add(parentDisc.PropertyName);
-                }
-            }
+                discriminatorPropToSkip = parentDisc.PropertyName;
 
             foreach (var (propName, propSchema) in properties)
             {
@@ -1212,118 +1250,6 @@ internal static partial class CSharpClientGenerator
         }
 
         return sb.ToString();
-    }
-
-    /// <summary>
-    /// True when a discriminator mapping sends more than one value to the same schema.
-    /// <c>[JsonDerivedType]</c> registers a type under a single value, so such a union
-    /// gets a generated converter instead of <c>[JsonPolymorphic]</c>.
-    /// </summary>
-    private static bool HasMultiValueVariant(Dictionary<string, string>? valueToVariant) =>
-        valueToVariant != null
-        && valueToVariant.GroupBy(kv => kv.Value, StringComparer.Ordinal).Any(g => g.Count() > 1);
-
-    /// <summary>
-    /// Emits the converter for a discriminated union whose mapping has several values
-    /// for one variant. Reading dispatches on the discriminator value; a variant with
-    /// one value is read without the discriminator, which <c>[JsonPolymorphic]</c> also
-    /// consumed, while a variant with several keeps it in its own property. Writing
-    /// emits the discriminator first: that property when set, which must be a value
-    /// mapped to the instance's variant, otherwise the variant's first mapped value.
-    /// Unknown values fail like <c>[JsonPolymorphic]</c> does. Fully-qualified names
-    /// keep this self-contained.
-    /// </summary>
-    private static void EmitMultiValueDiscriminatorConverter(
-        StringBuilder sb, string typeName, List<string> variants, string propertyName, Dictionary<string, string> valueToVariant)
-    {
-        const string Stj = "global::System.Text.Json";
-        var prop = SafeEmit.SafeCSharpStringLiteral(propertyName);
-        var name = SafeEmit.SafeCSharpStringLiteral(typeName);
-        var multiValued = valueToVariant.GroupBy(kv => kv.Value, StringComparer.Ordinal)
-            .Where(g => g.Count() > 1)
-            .Select(g => g.Key)
-            .ToHashSet(StringComparer.Ordinal);
-
-        sb.AppendLine($"/// <summary>Dispatches <see cref=\"{typeName}\"/> on its <c>{SafeEmit.SafeXmlDocText(propertyName)}</c> discriminator, preserving the value on a round-trip.</summary>");
-        sb.AppendLine($"internal sealed class {typeName}JsonConverter : {Stj}.Serialization.JsonConverter<{typeName}>");
-        sb.AppendLine("{");
-        sb.AppendLine($"    public override {typeName}? Read(ref {Stj}.Utf8JsonReader reader, global::System.Type typeToConvert, {Stj}.JsonSerializerOptions options)");
-        sb.AppendLine("    {");
-        sb.AppendLine($"        if (reader.TokenType == {Stj}.JsonTokenType.Null) return null;");
-        sb.AppendLine($"        using var document = {Stj}.JsonDocument.ParseValue(ref reader);");
-        sb.AppendLine("        var root = document.RootElement;");
-        sb.AppendLine($"        if (root.ValueKind != {Stj}.JsonValueKind.Object");
-        sb.AppendLine($"            || !root.TryGetProperty(\"{prop}\", out var discriminator)");
-        sb.AppendLine($"            || discriminator.ValueKind != {Stj}.JsonValueKind.String)");
-        sb.AppendLine($"            throw new {Stj}.JsonException(\"{name} requires a string '{prop}' discriminator.\");");
-        sb.AppendLine("        return discriminator.GetString() switch");
-        sb.AppendLine("        {");
-        foreach (var (value, variant) in valueToVariant)
-        {
-            var read = multiValued.Contains(variant)
-                ? $"{Stj}.JsonSerializer.Deserialize<{variant}>(root, options)"
-                : $"ReadWithoutDiscriminator<{variant}>(root, options)";
-            sb.AppendLine($"            \"{SafeEmit.SafeCSharpStringLiteral(value)}\" => {read},");
-        }
-        sb.AppendLine($"            var other => throw new {Stj}.JsonException($\"Read unrecognized type discriminator id '{{other}}' for {name}.\"),");
-        sb.AppendLine("        };");
-        sb.AppendLine("    }");
-        sb.AppendLine();
-        sb.AppendLine($"    public override void Write({Stj}.Utf8JsonWriter writer, {typeName} value, {Stj}.JsonSerializerOptions options)");
-        sb.AppendLine("    {");
-        sb.AppendLine("        string? defaultValue = value switch");
-        sb.AppendLine("        {");
-        foreach (var variant in variants)
-        {
-            var first = valueToVariant.FirstOrDefault(kv => kv.Value == variant).Key;
-            if (first != null)
-                sb.AppendLine($"            {variant} => \"{SafeEmit.SafeCSharpStringLiteral(first)}\",");
-        }
-        sb.AppendLine("            _ => null,");
-        sb.AppendLine("        };");
-        sb.AppendLine($"        var element = {Stj}.JsonSerializer.SerializeToElement(value, value.GetType(), options);");
-        sb.AppendLine("        var discriminator = defaultValue;");
-        sb.AppendLine($"        if (element.TryGetProperty(\"{prop}\", out var own) && own.ValueKind == {Stj}.JsonValueKind.String)");
-        sb.AppendLine("        {");
-        sb.AppendLine("            discriminator = own.GetString();");
-        sb.AppendLine("            if (!IsMappedTo(discriminator, value))");
-        sb.AppendLine($"                throw new {Stj}.JsonException($\"'{{discriminator}}' is not a '{prop}' value of {name} that maps to {{value.GetType().Name}}.\");");
-        sb.AppendLine("        }");
-        sb.AppendLine("        writer.WriteStartObject();");
-        sb.AppendLine("        if (discriminator != null)");
-        sb.AppendLine($"            writer.WriteString(\"{prop}\", discriminator);");
-        sb.AppendLine("        foreach (var property in element.EnumerateObject())");
-        sb.AppendLine("        {");
-        sb.AppendLine($"            if (!property.NameEquals(\"{prop}\"))");
-        sb.AppendLine("                property.WriteTo(writer);");
-        sb.AppendLine("        }");
-        sb.AppendLine("        writer.WriteEndObject();");
-        sb.AppendLine("    }");
-        sb.AppendLine();
-        sb.AppendLine($"    private static bool IsMappedTo(string? discriminator, {typeName} value) => discriminator switch");
-        sb.AppendLine("    {");
-        foreach (var (value, variant) in valueToVariant)
-            sb.AppendLine($"        \"{SafeEmit.SafeCSharpStringLiteral(value)}\" => value is {variant},");
-        sb.AppendLine("        _ => false,");
-        sb.AppendLine("    };");
-        sb.AppendLine();
-        sb.AppendLine($"    private static T? ReadWithoutDiscriminator<T>({Stj}.JsonElement root, {Stj}.JsonSerializerOptions options)");
-        sb.AppendLine("    {");
-        sb.AppendLine("        var buffer = new global::System.Buffers.ArrayBufferWriter<byte>();");
-        sb.AppendLine($"        using (var writer = new {Stj}.Utf8JsonWriter(buffer))");
-        sb.AppendLine("        {");
-        sb.AppendLine("            writer.WriteStartObject();");
-        sb.AppendLine("            foreach (var property in root.EnumerateObject())");
-        sb.AppendLine("            {");
-        sb.AppendLine($"                if (!property.NameEquals(\"{prop}\"))");
-        sb.AppendLine("                    property.WriteTo(writer);");
-        sb.AppendLine("            }");
-        sb.AppendLine("            writer.WriteEndObject();");
-        sb.AppendLine("        }");
-        sb.AppendLine($"        return {Stj}.JsonSerializer.Deserialize<T>(buffer.WrittenSpan, options);");
-        sb.AppendLine("    }");
-        sb.AppendLine("}");
-        sb.AppendLine();
     }
 
     /// <summary>
