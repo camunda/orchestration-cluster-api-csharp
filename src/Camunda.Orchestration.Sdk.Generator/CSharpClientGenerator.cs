@@ -574,16 +574,19 @@ internal static partial class CSharpClientGenerator
     /// schema's class and writing it emits the value it was read with.
     /// The subclass is named after the union with the value in place of its last word
     /// (<c>ClusterRestoreOperation</c> + <c>SchemaInitializationOperation</c> →
-    /// <c>ClusterRestoreSchemaInitializationOperation</c>); on a clash with another
-    /// type it falls back to the schema's class name followed by the value.
+    /// <c>ClusterRestoreSchemaInitializationOperation</c>); on a clash with any other
+    /// generated type (component schemas, inline enums, inline body classes) it falls
+    /// back to the schema's class name followed by the value.
     /// </summary>
     private static Dictionary<string, List<(string Value, string Variant, string ClassName)>> ComputeExtraValueSubclasses(
         OpenApiDocument doc,
-        Dictionary<string, (string PropertyName, Dictionary<string, string> ValueToVariant)> discriminators)
+        Dictionary<string, (string PropertyName, Dictionary<string, string> ValueToVariant)> discriminators,
+        IEnumerable<string> otherGeneratedTypeNames)
     {
         var taken = new HashSet<string>(
             (doc.Components?.Schemas?.Keys ?? Enumerable.Empty<string>()).Select(SanitizeTypeName),
             StringComparer.Ordinal);
+        taken.UnionWith(otherGeneratedTypeNames);
         var result = new Dictionary<string, List<(string Value, string Variant, string ClassName)>>(StringComparer.Ordinal);
         foreach (var (parent, (_, valueToVariant)) in discriminators.OrderBy(d => d.Key, StringComparer.Ordinal))
         {
@@ -929,16 +932,18 @@ internal static partial class CSharpClientGenerator
 
         var (oneOfParents, variantToParent, discriminators) = BuildOneOfMaps(doc);
         var orphanUnionBases = ComputeOrphanUnionBases(doc, oneOfParents, variantToParent, discriminators, requestSchemaNames);
-        var extraValueSubclasses = ComputeExtraValueSubclasses(doc, discriminators);
-        var unsealedVariants = extraValueSubclasses.Values
-            .SelectMany(list => list.Select(e => e.Variant))
-            .ToHashSet(StringComparer.Ordinal);
 
         // Collect inline string enum properties across all schemas so we can
         // emit them as typed enums and reference them in property declarations.
         var inlineEnums = CollectInlineEnums(doc, inlineSchemas);
         var inlineEnumTypeNames = new HashSet<string>(
             inlineEnums.Values.Select(e => e.EnumTypeName), StringComparer.Ordinal);
+
+        var extraValueSubclasses = ComputeExtraValueSubclasses(
+            doc, discriminators, inlineEnumTypeNames.Concat(inlineSchemas.Keys));
+        var unsealedVariants = extraValueSubclasses.Values
+            .SelectMany(list => list.Select(e => e.Variant))
+            .ToHashSet(StringComparer.Ordinal);
         foreach (var entry in inlineEnums.Values.OrderBy(e => e.EnumTypeName))
         {
             EmitInlineEnum(sb, entry.EnumTypeName, entry.PropSchema, enumLedger);

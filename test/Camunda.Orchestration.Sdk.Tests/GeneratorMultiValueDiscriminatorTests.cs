@@ -11,7 +11,9 @@ namespace Camunda.Orchestration.Sdk.Tests;
 /// Generator-level guard for discriminator mappings that send several values to one
 /// schema. A synthetic spec, with braces and quotes in the discriminator property and
 /// values, is generated, compiled and exercised: every value must read back as an
-/// instance of the mapped schema's class and write the same value.
+/// instance of the mapped schema's class and write the same value. <c>ThingA</c>
+/// also has an inline enum property whose generated type, <c>ThingAAgainEvent</c>,
+/// takes the name the <c>a-again</c> subclass would otherwise get.
 /// </summary>
 public class GeneratorMultiValueDiscriminatorTests
 {
@@ -41,7 +43,11 @@ public class GeneratorMultiValueDiscriminatorTests
               "ThingA": {
                 "type": "object",
                 "required": ["kind{x}\""],
-                "properties": { "kind{x}\"": { "type": "string" }, "name": { "type": "string" } }
+                "properties": {
+                  "kind{x}\"": { "type": "string" },
+                  "name": { "type": "string" },
+                  "againEvent": { "type": "string", "enum": ["ON", "OFF"] }
+                }
               },
               "ThingB": {
                 "type": "object",
@@ -90,6 +96,8 @@ public class GeneratorMultiValueDiscriminatorTests
             Assert.Equal(value, written[DiscriminatorProperty]?.GetValue<string>());
         }
         Assert.Equal(s_values.Length, runtimeTypes.Count);
+        Assert.True(assembly.GetType("Camunda.Orchestration.Sdk.ThingAAgainEvent")!.IsEnum);
+        Assert.Equal(thingA, assembly.GetType("Camunda.Orchestration.Sdk.ThingAAAgain")!.BaseType);
     }
 
     private static Assembly CompileGeneratedModels()
