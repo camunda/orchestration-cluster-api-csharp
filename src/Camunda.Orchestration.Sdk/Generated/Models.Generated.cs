@@ -11534,14 +11534,8 @@ public sealed class ClusterRestoreAwaitModeChangeOperation : ClusterRestoreOpera
 /// <summary>
 /// A restore operation that applies to a broker as a whole: updating its incarnation number, initializing its schema, or updating its routing state.
 /// </summary>
-public sealed class ClusterRestoreBrokerOperation : ClusterRestoreOperation
+public class ClusterRestoreBrokerOperation : ClusterRestoreOperation
 {
-    /// <summary>
-    /// The type of the operation.
-    /// </summary>
-    [JsonPropertyName("operation")]
-    public string Operation { get; set; } = null!;
-
     /// <summary>
     /// The ID of the broker that applies the operation, including its zone if it belongs to one.
     /// </summary>
@@ -11587,92 +11581,25 @@ public sealed class ClusterRestoreModeChangeOperation : ClusterRestoreOperation
 /// <seealso cref="ClusterRestorePartitionRestoreOperation"/>
 /// <seealso cref="ClusterRestoreModeChangeOperation"/>
 /// <seealso cref="ClusterRestoreAwaitModeChangeOperation"/>
-[JsonConverter(typeof(ClusterRestoreOperationJsonConverter))]
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "operation")]
+[JsonDerivedType(typeof(ClusterRestoreBrokerOperation), "UpdateIncarnationNumberOperation")]
+[JsonDerivedType(typeof(ClusterRestorePartitionOperation), "PartitionPreRestoreOperation")]
+[JsonDerivedType(typeof(ClusterRestorePartitionRestoreOperation), "PartitionRestoreOperation")]
+[JsonDerivedType(typeof(ClusterRestoreModeChangeOperation), "ModeChangeOperation")]
+[JsonDerivedType(typeof(ClusterRestoreAwaitModeChangeOperation), "AwaitModeChangeOperation")]
+[JsonDerivedType(typeof(ClusterRestoreSchemaInitializationOperation), "SchemaInitializationOperation")]
+[JsonDerivedType(typeof(ClusterRestoreUpdateRoutingStateOperation), "UpdateRoutingState")]
 public abstract class ClusterRestoreOperation { }
 
-/// <summary>Dispatches <see cref="ClusterRestoreOperation"/> on its <c>operation</c> discriminator, preserving the value on a round-trip.</summary>
-internal sealed class ClusterRestoreOperationJsonConverter : global::System.Text.Json.Serialization.JsonConverter<ClusterRestoreOperation>
-{
-    public override ClusterRestoreOperation? Read(ref global::System.Text.Json.Utf8JsonReader reader, global::System.Type typeToConvert, global::System.Text.Json.JsonSerializerOptions options)
-    {
-        if (reader.TokenType == global::System.Text.Json.JsonTokenType.Null) return null;
-        using var document = global::System.Text.Json.JsonDocument.ParseValue(ref reader);
-        var root = document.RootElement;
-        if (root.ValueKind != global::System.Text.Json.JsonValueKind.Object
-            || !root.TryGetProperty("operation", out var discriminator)
-            || discriminator.ValueKind != global::System.Text.Json.JsonValueKind.String)
-            throw new global::System.Text.Json.JsonException("ClusterRestoreOperation requires a string 'operation' discriminator.");
-        return discriminator.GetString() switch
-        {
-            "PartitionPreRestoreOperation" => ReadWithoutDiscriminator<ClusterRestorePartitionOperation>(root, options),
-            "PartitionRestoreOperation" => ReadWithoutDiscriminator<ClusterRestorePartitionRestoreOperation>(root, options),
-            "ModeChangeOperation" => ReadWithoutDiscriminator<ClusterRestoreModeChangeOperation>(root, options),
-            "AwaitModeChangeOperation" => ReadWithoutDiscriminator<ClusterRestoreAwaitModeChangeOperation>(root, options),
-            "UpdateIncarnationNumberOperation" => global::System.Text.Json.JsonSerializer.Deserialize<ClusterRestoreBrokerOperation>(root, options),
-            "SchemaInitializationOperation" => global::System.Text.Json.JsonSerializer.Deserialize<ClusterRestoreBrokerOperation>(root, options),
-            "UpdateRoutingState" => global::System.Text.Json.JsonSerializer.Deserialize<ClusterRestoreBrokerOperation>(root, options),
-            var other => throw new global::System.Text.Json.JsonException($"Read unrecognized type discriminator id '{other}' for ClusterRestoreOperation."),
-        };
-    }
+/// <summary>
+/// A <see cref="ClusterRestoreBrokerOperation"/> whose <c>operation</c> is <c>SchemaInitializationOperation</c>.
+/// </summary>
+public sealed class ClusterRestoreSchemaInitializationOperation : ClusterRestoreBrokerOperation { }
 
-    public override void Write(global::System.Text.Json.Utf8JsonWriter writer, ClusterRestoreOperation value, global::System.Text.Json.JsonSerializerOptions options)
-    {
-        string? defaultValue = value switch
-        {
-            ClusterRestoreBrokerOperation => "UpdateIncarnationNumberOperation",
-            ClusterRestorePartitionOperation => "PartitionPreRestoreOperation",
-            ClusterRestorePartitionRestoreOperation => "PartitionRestoreOperation",
-            ClusterRestoreModeChangeOperation => "ModeChangeOperation",
-            ClusterRestoreAwaitModeChangeOperation => "AwaitModeChangeOperation",
-            _ => null,
-        };
-        var element = global::System.Text.Json.JsonSerializer.SerializeToElement(value, value.GetType(), options);
-        var discriminator = defaultValue;
-        if (element.TryGetProperty("operation", out var own) && own.ValueKind == global::System.Text.Json.JsonValueKind.String)
-        {
-            discriminator = own.GetString();
-            if (!IsMappedTo(discriminator, value))
-                throw new global::System.Text.Json.JsonException($"'{discriminator}' is not a 'operation' value of ClusterRestoreOperation that maps to {value.GetType().Name}.");
-        }
-        writer.WriteStartObject();
-        if (discriminator != null)
-            writer.WriteString("operation", discriminator);
-        foreach (var property in element.EnumerateObject())
-        {
-            if (!property.NameEquals("operation"))
-                property.WriteTo(writer);
-        }
-        writer.WriteEndObject();
-    }
-
-    private static bool IsMappedTo(string? discriminator, ClusterRestoreOperation value) => discriminator switch
-    {
-        "PartitionPreRestoreOperation" => value is ClusterRestorePartitionOperation,
-        "PartitionRestoreOperation" => value is ClusterRestorePartitionRestoreOperation,
-        "ModeChangeOperation" => value is ClusterRestoreModeChangeOperation,
-        "AwaitModeChangeOperation" => value is ClusterRestoreAwaitModeChangeOperation,
-        "UpdateIncarnationNumberOperation" => value is ClusterRestoreBrokerOperation,
-        "SchemaInitializationOperation" => value is ClusterRestoreBrokerOperation,
-        "UpdateRoutingState" => value is ClusterRestoreBrokerOperation,
-        _ => false,
-    };
-
-    private static T? ReadWithoutDiscriminator<T>(global::System.Text.Json.JsonElement root, global::System.Text.Json.JsonSerializerOptions options)
-    {
-        var buffer = new global::System.Buffers.ArrayBufferWriter<byte>();
-        using (var writer = new global::System.Text.Json.Utf8JsonWriter(buffer))
-        {
-            writer.WriteStartObject();
-            foreach (var property in root.EnumerateObject())
-            {
-                if (!property.NameEquals("operation"))
-                    property.WriteTo(writer);
-            }
-            writer.WriteEndObject();
-        }
-        return global::System.Text.Json.JsonSerializer.Deserialize<T>(buffer.WrittenSpan, options);
-    }
-}
+/// <summary>
+/// A <see cref="ClusterRestoreBrokerOperation"/> whose <c>operation</c> is <c>UpdateRoutingState</c>.
+/// </summary>
+public sealed class ClusterRestoreUpdateRoutingStateOperation : ClusterRestoreBrokerOperation { }
 
 /// <summary>
 /// A restore operation that targets a single partition without restoring it, such as the one that prepares the partition for its restore.
