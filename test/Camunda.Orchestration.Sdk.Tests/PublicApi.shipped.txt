@@ -2570,7 +2570,7 @@ TYPE Camunda.Orchestration.Sdk.ClusterRestoreAwaitModeChangeOperation : sealed c
   PROP System.String BrokerId { get; set; } [JsonPropertyName("brokerId")]
   PROP System.String Mode { get; set; } [JsonPropertyName("mode")]
 
-TYPE Camunda.Orchestration.Sdk.ClusterRestoreBrokerOperation : sealed class base=Camunda.Orchestration.Sdk.ClusterRestoreOperation
+TYPE Camunda.Orchestration.Sdk.ClusterRestoreBrokerOperation : class base=Camunda.Orchestration.Sdk.ClusterRestoreOperation
   CTOR ()
   PROP System.String BrokerId { get; set; } [JsonPropertyName("brokerId")]
 
@@ -2586,6 +2586,8 @@ TYPE Camunda.Orchestration.Sdk.ClusterRestoreOperation : abstract class
   ATTR JsonDerivedType Camunda.Orchestration.Sdk.ClusterRestoreModeChangeOperation tag=ModeChangeOperation
   ATTR JsonDerivedType Camunda.Orchestration.Sdk.ClusterRestorePartitionOperation tag=PartitionPreRestoreOperation
   ATTR JsonDerivedType Camunda.Orchestration.Sdk.ClusterRestorePartitionRestoreOperation tag=PartitionRestoreOperation
+  ATTR JsonDerivedType Camunda.Orchestration.Sdk.ClusterRestoreSchemaInitializationOperation tag=SchemaInitializationOperation
+  ATTR JsonDerivedType Camunda.Orchestration.Sdk.ClusterRestoreUpdateRoutingStateOperation tag=UpdateRoutingState
 
 TYPE Camunda.Orchestration.Sdk.ClusterRestorePartitionOperation : sealed class base=Camunda.Orchestration.Sdk.ClusterRestoreOperation
   CTOR ()
@@ -2614,6 +2616,12 @@ TYPE Camunda.Orchestration.Sdk.ClusterRestoreResponse : sealed class
   CTOR ()
   PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.ClusterRestorePlannedChange> PlannedChanges { get; set; } [JsonPropertyName("plannedChanges")]
   PROP System.String ChangeId { get; set; } [JsonPropertyName("changeId")]
+
+TYPE Camunda.Orchestration.Sdk.ClusterRestoreSchemaInitializationOperation : sealed class base=Camunda.Orchestration.Sdk.ClusterRestoreBrokerOperation
+  CTOR ()
+
+TYPE Camunda.Orchestration.Sdk.ClusterRestoreUpdateRoutingStateOperation : sealed class base=Camunda.Orchestration.Sdk.ClusterRestoreBrokerOperation
+  CTOR ()
 
 TYPE Camunda.Orchestration.Sdk.ClusterRunningRebalance : sealed class
   CTOR ()

@@ -11534,7 +11534,7 @@ public sealed class ClusterRestoreAwaitModeChangeOperation : ClusterRestoreOpera
 /// <summary>
 /// A restore operation that applies to a broker as a whole: updating its incarnation number, initializing its schema, or updating its routing state.
 /// </summary>
-public sealed class ClusterRestoreBrokerOperation : ClusterRestoreOperation
+public class ClusterRestoreBrokerOperation : ClusterRestoreOperation
 {
     /// <summary>
     /// The ID of the broker that applies the operation, including its zone if it belongs to one.
@@ -11587,7 +11587,19 @@ public sealed class ClusterRestoreModeChangeOperation : ClusterRestoreOperation
 [JsonDerivedType(typeof(ClusterRestorePartitionRestoreOperation), "PartitionRestoreOperation")]
 [JsonDerivedType(typeof(ClusterRestoreModeChangeOperation), "ModeChangeOperation")]
 [JsonDerivedType(typeof(ClusterRestoreAwaitModeChangeOperation), "AwaitModeChangeOperation")]
+[JsonDerivedType(typeof(ClusterRestoreSchemaInitializationOperation), "SchemaInitializationOperation")]
+[JsonDerivedType(typeof(ClusterRestoreUpdateRoutingStateOperation), "UpdateRoutingState")]
 public abstract class ClusterRestoreOperation { }
+
+/// <summary>
+/// A <see cref="ClusterRestoreBrokerOperation"/> whose <c>operation</c> is <c>SchemaInitializationOperation</c>.
+/// </summary>
+public sealed class ClusterRestoreSchemaInitializationOperation : ClusterRestoreBrokerOperation { }
+
+/// <summary>
+/// A <see cref="ClusterRestoreBrokerOperation"/> whose <c>operation</c> is <c>UpdateRoutingState</c>.
+/// </summary>
+public sealed class ClusterRestoreUpdateRoutingStateOperation : ClusterRestoreBrokerOperation { }
 
 /// <summary>
 /// A restore operation that targets a single partition without restoring it, such as the one that prepares the partition for its restore.

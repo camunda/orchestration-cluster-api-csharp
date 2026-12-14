@@ -567,6 +567,57 @@ internal static partial class CSharpClientGenerator
     }
 
     /// <summary>
+    /// A discriminator mapping may send several values to one schema, but
+    /// <c>[JsonDerivedType]</c> registers a type under one value only. The schema's own
+    /// class keeps its first value; every further value gets a sealed subclass of it,
+    /// registered under that value, so reading any value yields an instance of the
+    /// schema's class and writing it emits the value it was read with.
+    /// The subclass is named after the union with the value in place of its last word
+    /// (<c>ClusterRestoreOperation</c> + <c>SchemaInitializationOperation</c> →
+    /// <c>ClusterRestoreSchemaInitializationOperation</c>); on a clash with any other
+    /// generated type (component schemas, inline enums, inline body classes) it falls
+    /// back to the schema's class name followed by the value.
+    /// </summary>
+    private static Dictionary<string, List<(string Value, string Variant, string ClassName)>> ComputeExtraValueSubclasses(
+        OpenApiDocument doc,
+        Dictionary<string, (string PropertyName, Dictionary<string, string> ValueToVariant)> discriminators,
+        IEnumerable<string> otherGeneratedTypeNames)
+    {
+        var taken = new HashSet<string>(
+            (doc.Components?.Schemas?.Keys ?? Enumerable.Empty<string>()).Select(SanitizeTypeName),
+            StringComparer.Ordinal);
+        taken.UnionWith(otherGeneratedTypeNames);
+        var result = new Dictionary<string, List<(string Value, string Variant, string ClassName)>>(StringComparer.Ordinal);
+        foreach (var (parent, (_, valueToVariant)) in discriminators.OrderBy(d => d.Key, StringComparer.Ordinal))
+        {
+            var lastWord = Regex.Match(parent, "[A-Z][a-z0-9]*$").Value;
+            var prefix = parent[..^lastWord.Length];
+            var seenVariants = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (value, variant) in valueToVariant)
+            {
+                if (seenVariants.Add(variant))
+                    continue;
+                var pascalValue = ToPascalCase(value);
+                var candidates = new[]
+                {
+                    pascalValue.EndsWith(lastWord, StringComparison.Ordinal)
+                        ? prefix + pascalValue
+                        : prefix + pascalValue + lastWord,
+                    variant + pascalValue,
+                };
+                var className = candidates.FirstOrDefault(c => SafeEmit.SafeCSharpIdentifier(c) == c && !taken.Contains(c))
+                    ?? throw new InvalidOperationException(
+                        $"No free class name for discriminator value '{value}' of {parent} (tried {string.Join(", ", candidates)}).");
+                taken.Add(className);
+                if (!result.TryGetValue(parent, out var list))
+                    result[parent] = list = [];
+                list.Add((value, variant, className));
+            }
+        }
+        return result;
+    }
+
+    /// <summary>
     /// Identifies component schemas that exist only to carry the discriminator of a
     /// <c>oneOf</c> polymorphic union. Each variant pulls such a base in via
     /// <c>allOf</c>, but the generator folds those fields into the variant and makes
@@ -887,6 +938,12 @@ internal static partial class CSharpClientGenerator
         var inlineEnums = CollectInlineEnums(doc, inlineSchemas);
         var inlineEnumTypeNames = new HashSet<string>(
             inlineEnums.Values.Select(e => e.EnumTypeName), StringComparer.Ordinal);
+
+        var extraValueSubclasses = ComputeExtraValueSubclasses(
+            doc, discriminators, inlineEnumTypeNames.Concat(inlineSchemas.Keys));
+        var unsealedVariants = extraValueSubclasses.Values
+            .SelectMany(list => list.Select(e => e.Variant))
+            .ToHashSet(StringComparer.Ordinal);
         foreach (var entry in inlineEnums.Values.OrderBy(e => e.EnumTypeName))
         {
             EmitInlineEnum(sb, entry.EnumTypeName, entry.PropSchema, enumLedger);
@@ -986,8 +1043,19 @@ internal static partial class CSharpClientGenerator
                     }
                     sb.AppendLine($"[JsonDerivedType(typeof({variant}))]");
                 }
+                var extras = extraValueSubclasses.GetValueOrDefault(typeName) ?? [];
+                foreach (var extra in extras)
+                    sb.AppendLine($"[JsonDerivedType(typeof({extra.ClassName}), \"{SafeEmit.SafeCSharpStringLiteral(extra.Value)}\")]");
                 sb.AppendLine($"public abstract class {typeName} {{ }}");
                 sb.AppendLine();
+                foreach (var extra in extras)
+                {
+                    sb.AppendLine("/// <summary>");
+                    sb.AppendLine($"/// A <see cref=\"{extra.Variant}\"/> whose <c>{SafeEmit.SafeXmlDocText(disc.PropertyName)}</c> is <c>{SafeEmit.SafeXmlDocText(extra.Value)}</c>.");
+                    sb.AppendLine("/// </summary>");
+                    sb.AppendLine($"public sealed class {extra.ClassName} : {extra.Variant} {{ }}");
+                    sb.AppendLine();
+                }
                 continue;
             }
 
@@ -1121,7 +1189,8 @@ internal static partial class CSharpClientGenerator
             sb.AppendLine($"/// <summary>");
             AppendXmlDocLines(sb, schema.Description ?? name, "");
             sb.AppendLine($"/// </summary>");
-            sb.AppendLine($"public sealed class {typeName}{baseClass}{interfaces}");
+            var sealedModifier = unsealedVariants.Contains(typeName) ? "" : "sealed ";
+            sb.AppendLine($"public {sealedModifier}class {typeName}{baseClass}{interfaces}");
             sb.AppendLine("{");
 
             var required = new HashSet<string>(schema.Required ?? new HashSet<string>());
