@@ -13,10 +13,15 @@
 # SECURITY_GATE_MODE mirrors the gate's `mode` input: `report` warns, `enforce` fails.
 # Every failure, including the check itself failing, goes through problem(), so report
 # mode never blocks a release. The run for the newer commit gates and publishes it.
+#
+# Exit 78 means "superseded": commits merged after the gate ran, and at least one of
+# none of them carries a GitHub skip-ci marker, so a newer release run gates and publishes everything.
+# Callers stand down without publishing and without failing the run.
 set -uo pipefail
 
 MODE="${SECURITY_GATE_MODE:-enforce}"
 ALLOWED=" $(echo "${ALLOWED_SHAS:-}" | tr -s '[:space:],' ' ') "
+SUPERSEDED_EXIT=78
 
 problem() {
   if [ "$MODE" = "report" ]; then
@@ -39,17 +44,42 @@ if ! commits=$(git rev-list "${GATED_SHA}..HEAD"); then
   problem "could not list the commits after ${GATED_SHA}, the commit the security gate checked."
 fi
 
+# GitHub skips a whole push's workflows when a commit message in it carries any of these
+# markers (case-insensitive) or a `skip-checks: true` trailer.
+skips_ci() {
+  local msg
+  msg=$(git log -1 --format='%B' "$1" 2>/dev/null) || return 1
+  grep -qiE '\[(skip ci|ci skip|no ci|skip actions|actions skip)\]' <<<"$msg" && return 0
+  grep -qiE '^skip-checks: *true[[:space:]]*$' <<<"$msg"
+}
+
 unchecked=""
+skipped=""
+# Conservative: a skip marker on ANY unchecked commit may have suppressed the push's
+# release run (GitHub skips the whole push if a commit in it is marked), and we cannot
+# tell push boundaries apart here. Only claim "superseded" when none is marked, so every
+# push after the gate necessarily started its own release run.
 for commit in $commits; do
   case "$ALLOWED" in
     *" ${commit} "*) ;;
-    *) unchecked+="$(git log -1 --format='%h %an: %s' "$commit" 2>/dev/null || echo "$commit")"$'\n' ;;
+    *)
+      unchecked+="$(git log -1 --format='%h %an: %s' "$commit" 2>/dev/null || echo "$commit")"$'\n'
+      skips_ci "$commit" && skipped=true
+      ;;
   esac
 done
+releasing=""
+if [ -n "$unchecked" ] && [ -z "$skipped" ]; then
+  releasing=true
+fi
 
 if [ -n "$unchecked" ]; then
   echo "Commits after ${GATED_SHA} that the security gate did not check:"
   printf '%s' "$unchecked"
+  if [ -n "$releasing" ]; then
+    echo "::notice::Release superseded: the branch moved past ${GATED_SHA} during this run. Not publishing; the release run for the newer commit will gate and publish everything."
+    exit "$SUPERSEDED_EXIT"
+  fi
   problem "the branch moved past the commit the security gate checked (${GATED_SHA}); releasing now would publish unchecked commits. The release run for the newer commit will gate and publish them."
 fi
 

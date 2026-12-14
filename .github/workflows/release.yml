@@ -286,30 +286,45 @@ jobs:
 
       # The reset above adopts the branch tip, which may hold commits merged after the
       # security gate checked github.sha. Only release-automation commits may sit on top.
+      # Exit 78 means a newer commit's release run will publish everything: stand down.
       - name: Check the release only adds automation commits to the gated commit
-        run: bash "${GATED_SCRIPTS}/check-gated-commits.sh"
+        id: gated
+        run: |
+          status=0
+          bash "${GATED_SCRIPTS}/check-gated-commits.sh" || status=$?
+          if [ "$status" -eq 78 ]; then
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          exit "$status"
 
       - name: Export stable line config
+        if: steps.gated.outputs.superseded != 'true'
         run: |
           echo "CAMUNDA_SDK_CURRENT_STABLE_MAJOR=${{ vars['CAMUNDA_SDK_CURRENT_STABLE_MAJOR'] }}" >> $GITHUB_ENV
 
       - name: Setup .NET
+        if: steps.gated.outputs.superseded != 'true'
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: '8.0.x'
 
       - name: Setup Node.js
+        if: steps.gated.outputs.superseded != 'true'
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: '24.x'
 
       - name: Install Node dependencies
+        if: steps.gated.outputs.superseded != 'true'
         run: npm ci
 
       - name: Restore .NET dependencies
+        if: steps.gated.outputs.superseded != 'true'
         run: dotnet restore
 
       - name: NuGet login (OIDC Trusted Publishing)
+        if: steps.gated.outputs.superseded != 'true'
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         id: nuget-login
         with:
@@ -317,6 +332,7 @@ jobs:
 
       - name: Determine next version (dry-run)
         id: next_version
+        if: steps.gated.outputs.superseded != 'true'
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
@@ -340,6 +356,7 @@ jobs:
           fi
 
       - name: Publish (semantic-release)
+        id: publish
         if: steps.next_version.outputs.publish_needed == 'true'
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -351,11 +368,11 @@ jobs:
         run: bash "${GATED_SCRIPTS}/publish-with-retry.sh"
 
       - name: Build Docs
-        if: github.ref_name == 'main'
+        if: github.ref_name == 'main' && steps.gated.outputs.superseded != 'true' && steps.publish.outputs.superseded != 'true'
         run: bash scripts/build-docs.sh
 
       - name: Deploy Docs
-        if: github.ref_name == 'main'
+        if: github.ref_name == 'main' && steps.gated.outputs.superseded != 'true' && steps.publish.outputs.superseded != 'true'
         uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
         with:
           folder: docs/_site

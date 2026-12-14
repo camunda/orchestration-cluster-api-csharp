@@ -160,6 +160,9 @@ jobs:
       - name: Check docs links
         run: python3 scripts/generate-docusaurus-md.py --readme-only --validate-links
 
+      - name: Test release gate script
+        run: bash scripts/test-check-gated-commits.sh
+
       - name: Lint Check
         run: dotnet format --verify-no-changes
 
