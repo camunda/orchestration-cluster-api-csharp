@@ -10131,7 +10131,7 @@ public sealed class ClusterRestoreAwaitModeChangeOperation : ClusterRestoreOpera
 }
 
 /// <summary>
-/// A restore operation that applies to a broker as a whole, such as the one that updates its incarnation number.
+/// A restore operation that applies to a broker as a whole: updating its incarnation number, initializing its schema, or updating its routing state.
 /// </summary>
 public sealed class ClusterRestoreBrokerOperation : ClusterRestoreOperation
 {
