@@ -23,4 +23,9 @@ run "skip-checks trailer not superseded" 1 $'chore: x\n\nskip-checks: true'
 run "push tip skipped, earlier not" 1 "feat: a" "chore: b [skip ci]"
 run "push tip releasing, earlier skipped" 1 "chore: a [skip ci]" "feat: b"
 run "two plain commits supersede" 78 "feat: a" "fix: b"
+# Marker early in a message far larger than a pipe buffer: grep -q exits at the first
+# match, so a `printf | grep -q` under pipefail would report SIGPIPE (141) as "no marker".
+big=$(head -c 100000 /dev/zero | tr '\0' 'x')
+run "marker before huge body not superseded" 1 "chore: x [skip ci]"$'\n\n'"$big"
+run "trailer before huge body not superseded" 1 $'chore: x\n\nskip-checks: true\n'"$big"
 exit $fail

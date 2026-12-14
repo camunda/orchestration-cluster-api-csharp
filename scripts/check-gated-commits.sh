@@ -49,8 +49,8 @@ fi
 skips_ci() {
   local msg
   msg=$(git log -1 --format='%B' "$1" 2>/dev/null) || return 1
-  printf '%s\n' "$msg" | grep -qiE '\[(skip ci|ci skip|no ci|skip actions|actions skip)\]' && return 0
-  printf '%s\n' "$msg" | grep -qiE '^skip-checks: *true[[:space:]]*$'
+  grep -qiE '\[(skip ci|ci skip|no ci|skip actions|actions skip)\]' <<<"$msg" && return 0
+  grep -qiE '^skip-checks: *true[[:space:]]*$' <<<"$msg"
 }
 
 unchecked=""
