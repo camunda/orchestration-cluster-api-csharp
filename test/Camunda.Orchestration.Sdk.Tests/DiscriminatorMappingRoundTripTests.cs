@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Camunda.Orchestration.Sdk.Tests.Internals;
 
 namespace Camunda.Orchestration.Sdk.Tests;
@@ -21,6 +22,7 @@ namespace Camunda.Orchestration.Sdk.Tests;
 public class DiscriminatorMappingRoundTripTests
 {
     private static readonly JsonSerializerOptions s_options = SdkJsonOptions.Create();
+    private static readonly JsonSerializerOptions s_strictOptions = CreateStrictOptions();
     private static readonly string[] s_brokerIds = ["0", "1", "2"];
     private static readonly string[] s_operationValues =
         ["UpdateIncarnationNumberOperation", "SchemaInitializationOperation", "UpdateRoutingState", "PartitionRestoreOperation"];
@@ -43,6 +45,10 @@ public class DiscriminatorMappingRoundTripTests
             }
         }
     }
+
+    /// <summary>One case per mapped schema, with the first value the mapping lists for it.</summary>
+    public static IEnumerable<object[]> FirstValuePerSchema() =>
+        MappingEntries().DistinctBy(e => ((string)e[0], (string)e[3]));
 
     [Fact]
     public void Spec_DeclaresDiscriminatorMappings()
@@ -74,6 +80,40 @@ public class DiscriminatorMappingRoundTripTests
 
         var written = JsonNode.Parse(JsonSerializer.Serialize(read, baseType, s_options))!;
         Assert.Equal(value, written[propertyName]?.GetValue<string>());
+    }
+
+    [Theory]
+    [MemberData(nameof(MappingEntries))]
+    public void EveryMappedValue_Deserializes_WhenUnmappedMembersAreDisallowed(
+        string unionSchema, string propertyName, string value, string targetSchema)
+    {
+        var json = $"{{\"{propertyName}\":\"{value}\"}}";
+
+        var read = JsonSerializer.Deserialize(json, ResolveModelType(unionSchema), s_strictOptions);
+
+        Assert.IsType(ResolveModelType(targetSchema), read);
+    }
+
+    [Theory]
+    [MemberData(nameof(FirstValuePerSchema))]
+    public void ConstructedVariant_SerializesFirstMappedValue(
+        string unionSchema, string propertyName, string value, string targetSchema)
+    {
+        var instance = Activator.CreateInstance(ResolveModelType(targetSchema))!;
+
+        var written = JsonNode.Parse(JsonSerializer.Serialize(instance, ResolveModelType(unionSchema), s_options))!;
+
+        Assert.Equal(value, written[propertyName]?.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("PartitionRestoreOperation")]
+    [InlineData("NotAnOperation")]
+    public void BrokerOperation_WithDiscriminatorNotMappedToIt_FailsToSerialize(string operation)
+    {
+        ClusterRestoreOperation instance = new ClusterRestoreBrokerOperation { BrokerId = "0", Operation = operation };
+
+        Assert.Throws<JsonException>(() => JsonSerializer.Serialize(instance, s_options));
     }
 
     [Fact]
@@ -109,6 +149,13 @@ public class DiscriminatorMappingRoundTripTests
         var writtenOperations = written["plannedChanges"]![0]!["operations"]!.AsArray()
             .Select(o => o!["operation"]!.GetValue<string>());
         Assert.Equal(s_operationValues, writtenOperations);
+    }
+
+    private static JsonSerializerOptions CreateStrictOptions()
+    {
+        var options = SdkJsonOptions.Create();
+        options.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+        return options;
     }
 
     private static Type ResolveModelType(string schemaName)

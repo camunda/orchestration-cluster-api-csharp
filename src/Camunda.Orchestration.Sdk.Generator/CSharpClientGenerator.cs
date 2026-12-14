@@ -1225,11 +1225,13 @@ internal static partial class CSharpClientGenerator
 
     /// <summary>
     /// Emits the converter for a discriminated union whose mapping has several values
-    /// for one variant. Reading dispatches on the discriminator value; writing emits the
-    /// discriminator first: the variant's own discriminator property when it carries one
-    /// (variants with several values do, so a round-trip keeps the value read), otherwise
-    /// the variant's first mapped value. Unknown discriminator values fail like
-    /// <c>[JsonPolymorphic]</c> does. Fully-qualified names keep this self-contained.
+    /// for one variant. Reading dispatches on the discriminator value; a variant with
+    /// one value is read without the discriminator, which <c>[JsonPolymorphic]</c> also
+    /// consumed, while a variant with several keeps it in its own property. Writing
+    /// emits the discriminator first: that property when set, which must be a value
+    /// mapped to the instance's variant, otherwise the variant's first mapped value.
+    /// Unknown values fail like <c>[JsonPolymorphic]</c> does. Fully-qualified names
+    /// keep this self-contained.
     /// </summary>
     private static void EmitMultiValueDiscriminatorConverter(
         StringBuilder sb, string typeName, List<string> variants, string propertyName, Dictionary<string, string> valueToVariant)
@@ -1237,6 +1239,10 @@ internal static partial class CSharpClientGenerator
         const string Stj = "global::System.Text.Json";
         var prop = SafeEmit.SafeCSharpStringLiteral(propertyName);
         var name = SafeEmit.SafeCSharpStringLiteral(typeName);
+        var multiValued = valueToVariant.GroupBy(kv => kv.Value, StringComparer.Ordinal)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToHashSet(StringComparer.Ordinal);
 
         sb.AppendLine($"/// <summary>Dispatches <see cref=\"{typeName}\"/> on its <c>{SafeEmit.SafeXmlDocText(propertyName)}</c> discriminator, preserving the value on a round-trip.</summary>");
         sb.AppendLine($"internal sealed class {typeName}JsonConverter : {Stj}.Serialization.JsonConverter<{typeName}>");
@@ -1253,7 +1259,12 @@ internal static partial class CSharpClientGenerator
         sb.AppendLine("        return discriminator.GetString() switch");
         sb.AppendLine("        {");
         foreach (var (value, variant) in valueToVariant)
-            sb.AppendLine($"            \"{SafeEmit.SafeCSharpStringLiteral(value)}\" => {Stj}.JsonSerializer.Deserialize<{variant}>(root, options),");
+        {
+            var read = multiValued.Contains(variant)
+                ? $"{Stj}.JsonSerializer.Deserialize<{variant}>(root, options)"
+                : $"ReadWithoutDiscriminator<{variant}>(root, options)";
+            sb.AppendLine($"            \"{SafeEmit.SafeCSharpStringLiteral(value)}\" => {read},");
+        }
         sb.AppendLine($"            var other => throw new {Stj}.JsonException($\"Read unrecognized type discriminator id '{{other}}' for {name}.\"),");
         sb.AppendLine("        };");
         sb.AppendLine("    }");
@@ -1271,9 +1282,13 @@ internal static partial class CSharpClientGenerator
         sb.AppendLine("            _ => null,");
         sb.AppendLine("        };");
         sb.AppendLine($"        var element = {Stj}.JsonSerializer.SerializeToElement(value, value.GetType(), options);");
-        sb.AppendLine($"        var discriminator = element.TryGetProperty(\"{prop}\", out var own) && own.ValueKind == {Stj}.JsonValueKind.String");
-        sb.AppendLine("            ? own.GetString()");
-        sb.AppendLine("            : defaultValue;");
+        sb.AppendLine("        var discriminator = defaultValue;");
+        sb.AppendLine($"        if (element.TryGetProperty(\"{prop}\", out var own) && own.ValueKind == {Stj}.JsonValueKind.String)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            discriminator = own.GetString();");
+        sb.AppendLine("            if (!IsMappedTo(discriminator, value))");
+        sb.AppendLine($"                throw new {Stj}.JsonException($\"'{{discriminator}}' is not a '{prop}' value of {name} that maps to {{value.GetType().Name}}.\");");
+        sb.AppendLine("        }");
         sb.AppendLine("        writer.WriteStartObject();");
         sb.AppendLine("        if (discriminator != null)");
         sb.AppendLine($"            writer.WriteString(\"{prop}\", discriminator);");
@@ -1283,6 +1298,29 @@ internal static partial class CSharpClientGenerator
         sb.AppendLine("                property.WriteTo(writer);");
         sb.AppendLine("        }");
         sb.AppendLine("        writer.WriteEndObject();");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+        sb.AppendLine($"    private static bool IsMappedTo(string? discriminator, {typeName} value) => discriminator switch");
+        sb.AppendLine("    {");
+        foreach (var (value, variant) in valueToVariant)
+            sb.AppendLine($"        \"{SafeEmit.SafeCSharpStringLiteral(value)}\" => value is {variant},");
+        sb.AppendLine("        _ => false,");
+        sb.AppendLine("    };");
+        sb.AppendLine();
+        sb.AppendLine($"    private static T? ReadWithoutDiscriminator<T>({Stj}.JsonElement root, {Stj}.JsonSerializerOptions options)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        var buffer = new global::System.Buffers.ArrayBufferWriter<byte>();");
+        sb.AppendLine($"        using (var writer = new {Stj}.Utf8JsonWriter(buffer))");
+        sb.AppendLine("        {");
+        sb.AppendLine("            writer.WriteStartObject();");
+        sb.AppendLine("            foreach (var property in root.EnumerateObject())");
+        sb.AppendLine("            {");
+        sb.AppendLine($"                if (!property.NameEquals(\"{prop}\"))");
+        sb.AppendLine("                    property.WriteTo(writer);");
+        sb.AppendLine("            }");
+        sb.AppendLine("            writer.WriteEndObject();");
+        sb.AppendLine("        }");
+        sb.AppendLine($"        return {Stj}.JsonSerializer.Deserialize<T>(buffer.WrittenSpan, options);");
         sb.AppendLine("    }");
         sb.AppendLine("}");
         sb.AppendLine();
