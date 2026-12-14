@@ -1,3 +1,10 @@
+# [11.0.0-alpha.41](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.40...v11.0.0-alpha.41) (2026-12-14)
+
+
+### Bug Fixes
+
+* deserialize every discriminator value mapped to a shared schema ([#692](https://github.com/camunda/orchestration-cluster-api-csharp/issues/692)) ([a85946f](https://github.com/camunda/orchestration-cluster-api-csharp/commit/a85946fcb2b6c14449ba8be85c7ef0075b79a505))
+
 # [11.0.0-alpha.40](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.39...v11.0.0-alpha.40) (2026-12-14)
 
 
