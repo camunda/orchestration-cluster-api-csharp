@@ -56,7 +56,15 @@ for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
     # just made and failed to push -- nothing else depends on it.
     git reset --hard "origin/${BRANCH}"
     # The new tip may include a merge the security gate never checked.
-    bash "$(dirname "$0")/check-gated-commits.sh"
+    # Exit 78: superseded by a newer commit's release run. Nothing is published yet
+    # (the push happens before publish), so stand down without failing.
+    gate_status=0
+    bash "$(dirname "$0")/check-gated-commits.sh" || gate_status=$?
+    if [ "$gate_status" -eq 78 ]; then
+      exit 0
+    elif [ "$gate_status" -ne 0 ]; then
+      exit "$gate_status"
+    fi
     # release-assets/ is gitignored, so `reset --hard` above doesn't clear it.
     # Remove the stale pack output so a retry with a different next version
     # doesn't leave both the old and new .nupkg for publish-nuget.sh to push.

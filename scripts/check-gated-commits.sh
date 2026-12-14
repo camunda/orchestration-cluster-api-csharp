@@ -13,10 +13,15 @@
 # SECURITY_GATE_MODE mirrors the gate's `mode` input: `report` warns, `enforce` fails.
 # Every failure, including the check itself failing, goes through problem(), so report
 # mode never blocks a release. The run for the newer commit gates and publishes it.
+#
+# Exit 78 means "superseded": commits merged after the gate ran, and at least one of
+# them starts its own release run (no [skip ci]), which gates and publishes everything.
+# Callers stand down without publishing and without failing the run.
 set -uo pipefail
 
 MODE="${SECURITY_GATE_MODE:-enforce}"
 ALLOWED=" $(echo "${ALLOWED_SHAS:-}" | tr -s '[:space:],' ' ') "
+SUPERSEDED_EXIT=78
 
 problem() {
   if [ "$MODE" = "report" ]; then
@@ -40,16 +45,27 @@ if ! commits=$(git rev-list "${GATED_SHA}..HEAD"); then
 fi
 
 unchecked=""
+releasing=""
 for commit in $commits; do
   case "$ALLOWED" in
     *" ${commit} "*) ;;
-    *) unchecked+="$(git log -1 --format='%h %an: %s' "$commit" 2>/dev/null || echo "$commit")"$'\n' ;;
+    *)
+      unchecked+="$(git log -1 --format='%h %an: %s' "$commit" 2>/dev/null || echo "$commit")"$'\n'
+      # A commit without [skip ci] started a release run of its own.
+      if ! git log -1 --format='%B' "$commit" 2>/dev/null | grep -qF '[skip ci]'; then
+        releasing=true
+      fi
+      ;;
   esac
 done
 
 if [ -n "$unchecked" ]; then
   echo "Commits after ${GATED_SHA} that the security gate did not check:"
   printf '%s' "$unchecked"
+  if [ -n "$releasing" ]; then
+    echo "::notice::Release superseded: the branch moved past ${GATED_SHA} during this run. Not publishing; the release run for the newer commit will gate and publish everything."
+    exit "$SUPERSEDED_EXIT"
+  fi
   problem "the branch moved past the commit the security gate checked (${GATED_SHA}); releasing now would publish unchecked commits. The release run for the newer commit will gate and publish them."
 fi
 
