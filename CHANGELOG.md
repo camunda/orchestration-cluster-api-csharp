@@ -1,3 +1,10 @@
+# [11.0.0-alpha.40](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.39...v11.0.0-alpha.40) (2026-12-14)
+
+
+### Features
+
+* regenerate from spec main and refresh public API baseline ([#687](https://github.com/camunda/orchestration-cluster-api-csharp/issues/687)) ([c819def](https://github.com/camunda/orchestration-cluster-api-csharp/commit/c819deff3d0e5de3853f53a626d9fc78d945aaa4))
+
 # [11.0.0-alpha.39](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.38...v11.0.0-alpha.39) (2026-12-09)
 
 
