@@ -316,8 +316,10 @@ Get user task always returns an empty array.</p>
 <p>Each <code>value</code> is the stored preview of the variable, at most 8,191 characters (4,000 on
 Oracle), and <code>isTruncated</code> is <code>true</code> when the full value is longer. There is no
 <code>truncateValues</code> parameter. A truncated object or array is not valid JSON, so do not
-parse it; to get the full value, call Get variable (<code>GET /v2/variables/{variableKey}</code>)
-with the <code>variableKey</code> of the entry.</p>
+parse it; to get the full value, call Search user task effective variables
+(<code>POST /v2/user-tasks/{userTaskKey}/effective-variables/search</code>) with
+<code>truncateValues=false</code>, filtered on the <code>name</code> of the entry. That endpoint resolves the
+innermost scope the same way.</p>
 </dd>
   </dl>
 
