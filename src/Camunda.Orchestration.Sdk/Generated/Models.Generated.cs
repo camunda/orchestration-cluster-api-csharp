@@ -1030,6 +1030,30 @@ public enum PartitionState
 /// 
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ProcessDefinitionFilterFieldsState
+{
+    [JsonPropertyName("ACTIVE")]
+    ACTIVE = 0,
+    [JsonPropertyName("DRAINING")]
+    DRAINING = 1,
+    [JsonPropertyName("DELETED")]
+    DELETED = 2,
+    [JsonPropertyName("SUSPENDED")]
+    SUSPENDED = 3,
+}
+
+/// <summary>
+/// Filter by the process definition&apos;s state.
+/// When not set, process definitions in any state are returned.
+/// Set to `ACTIVE` to exclude draining, deleted, and suspended definitions (recommended for most use cases).
+/// Set to `DRAINING` to return only definitions that are being deleted but still have
+/// active process instances draining.
+/// Set to `DELETED` to return only definitions that have been deleted but are still
+/// retained in secondary storage.
+/// Set to `SUSPENDED` to return only definitions that are suspended: no new process instances can be created from them.
+/// 
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ProcessDefinitionFilterState
 {
     [JsonPropertyName("ACTIVE")]
@@ -1102,9 +1126,10 @@ public enum ProcessDefinitionResultState
 /// `ALREADY_RESUMED` if the version was already active, so its state is unchanged.
 /// With `includeProcessInstances`, its suspended process instances are still resumed by
 /// the batch operation.
-/// `DRAINING` if it is being deleted and is left unchanged. This only occurs when the
-/// request selects by ID without a version; selecting a single draining version is rejected
-/// with 409.
+/// `DRAINING` if it is being deleted and is left unchanged. With `includeProcessInstances`,
+/// its suspended process instances are still resumed by the batch operation. This only
+/// occurs when the request selects by ID without a version; selecting a single draining
+/// version is rejected with 409.
 /// 
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -1146,9 +1171,10 @@ public enum ProcessDefinitionSearchQuerySortRequestField
 /// `ALREADY_SUSPENDED` if the version was already suspended, so its state is unchanged.
 /// With `includeProcessInstances`, its process instances are still suspended by the
 /// batch operation.
-/// `DRAINING` if it is being deleted and is left unchanged. This only occurs when the
-/// request selects by ID without a version; selecting a single draining version is rejected
-/// with 409.
+/// `DRAINING` if it is being deleted and is left unchanged. With `includeProcessInstances`,
+/// its process instances are still suspended by the batch operation. This only occurs when
+/// the request selects by ID without a version; selecting a single draining version is
+/// rejected with 409.
 /// 
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -11506,7 +11532,7 @@ public sealed class ClusterRestoreAwaitModeChangeOperation : ClusterRestoreOpera
 }
 
 /// <summary>
-/// A restore operation that applies to a broker as a whole, such as the one that updates its incarnation number.
+/// A restore operation that applies to a broker as a whole: updating its incarnation number, initializing its schema, or updating its routing state.
 /// </summary>
 public sealed class ClusterRestoreBrokerOperation : ClusterRestoreOperation
 {
@@ -24758,6 +24784,62 @@ public sealed class ProcessDefinitionFilter
     public StringFilterProperty? Name { get; set; }
 
     /// <summary>
+    /// Resource name of this process definition.
+    /// </summary>
+    [JsonPropertyName("resourceName")]
+    public string? ResourceName { get; set; }
+
+    /// <summary>
+    /// Version of this process definition.
+    /// </summary>
+    [JsonPropertyName("version")]
+    public int? Version { get; set; }
+
+    /// <summary>
+    /// Version tag of this process definition.
+    /// </summary>
+    [JsonPropertyName("versionTag")]
+    public string? VersionTag { get; set; }
+
+    /// <summary>
+    /// Process definition ID of this process definition.
+    /// </summary>
+    [JsonPropertyName("processDefinitionId")]
+    public StringFilterProperty? ProcessDefinitionId { get; set; }
+
+    /// <summary>
+    /// Tenant ID of this process definition.
+    /// </summary>
+    [JsonPropertyName("tenantId")]
+    public TenantId? TenantId { get; set; }
+
+    /// <summary>
+    /// The key for this process definition.
+    /// </summary>
+    [JsonPropertyName("processDefinitionKey")]
+    public ProcessDefinitionKey? ProcessDefinitionKey { get; set; }
+
+    /// <summary>
+    /// Indicates whether the start event of the process has an associated Form Key.
+    /// </summary>
+    [JsonPropertyName("hasStartForm")]
+    public bool? HasStartForm { get; set; }
+
+    /// <summary>
+    /// Filter by the process definition&apos;s state.
+    /// When not set, process definitions in any state are returned.
+    /// Set to `ACTIVE` to exclude draining, deleted, and suspended definitions (recommended for most use cases).
+    /// Set to `DRAINING` to return only definitions that are being deleted but still have
+    /// active process instances draining.
+    /// Set to `DELETED` to return only definitions that have been deleted but are still
+    /// retained in secondary storage.
+    /// Set to `SUSPENDED` to return only definitions that are suspended: no new process instances can be created from them.
+    /// 
+    /// </summary>
+    [JsonPropertyName("state")]
+    public ProcessDefinitionFilterState? State { get; set; }
+
+    /// <summary>
     /// Whether to only return the latest version of each process definition.
     /// When using this filter, pagination functionality is limited, you can only paginate forward using `after` and `limit`.
     /// The response contains no `startCursor` in the `page`, and requests ignore the `from` and `before` in the `page`.
@@ -24766,6 +24848,45 @@ public sealed class ProcessDefinitionFilter
     /// </summary>
     [JsonPropertyName("isLatestVersion")]
     public bool? IsLatestVersion { get; set; }
+
+    /// <summary>
+    /// Defines a list of alternative filter groups combined using OR logic. Each object in the array is evaluated independently, and the filter matches if any one of them is satisfied.
+    /// Each group must contain at least one field.
+    /// 
+    /// Top-level fields and the `$or` clause are combined using AND logic, meaning (top-level filters) AND (any of the `$or` filters) must match.
+    /// 
+    /// When used together with `isLatestVersion`, the filters are applied first and the latest version is then picked among the matching process definitions.
+    /// &lt;br&gt;
+    /// &lt;em&gt;Example:&lt;/em&gt;
+    /// 
+    /// ```json
+    /// {
+    ///   &quot;isLatestVersion&quot;: true,
+    ///   &quot;$or&quot;: [
+    ///     { &quot;processDefinitionId&quot;: { &quot;$like&quot;: &quot;*invoice*&quot; } },
+    ///     { &quot;name&quot;: { &quot;$like&quot;: &quot;*invoice*&quot; } }
+    ///   ]
+    /// }
+    /// ```
+    /// This matches process definitions whose &lt;code&gt;processDefinitionId&lt;/code&gt; or &lt;code&gt;name&lt;/code&gt; contains &lt;em&gt;invoice&lt;/em&gt;.
+    /// 
+    /// </summary>
+    [JsonPropertyName("$or")]
+    public List<ProcessDefinitionFilterFields>? Or { get; set; }
+
+}
+
+/// <summary>
+/// Fields that can be used as top-level filters and inside a `$or` group of the process definition search filter.
+/// 
+/// </summary>
+public sealed class ProcessDefinitionFilterFields
+{
+    /// <summary>
+    /// Name of this process definition.
+    /// </summary>
+    [JsonPropertyName("name")]
+    public StringFilterProperty? Name { get; set; }
 
     /// <summary>
     /// Resource name of this process definition.
@@ -24821,7 +24942,7 @@ public sealed class ProcessDefinitionFilter
     /// 
     /// </summary>
     [JsonPropertyName("state")]
-    public ProcessDefinitionFilterState? State { get; set; }
+    public ProcessDefinitionFilterFieldsState? State { get; set; }
 
 }
 
@@ -25678,9 +25799,10 @@ public sealed class ProcessDefinitionResumptionVersionResult
     /// `ALREADY_RESUMED` if the version was already active, so its state is unchanged.
     /// With `includeProcessInstances`, its suspended process instances are still resumed by
     /// the batch operation.
-    /// `DRAINING` if it is being deleted and is left unchanged. This only occurs when the
-    /// request selects by ID without a version; selecting a single draining version is rejected
-    /// with 409.
+    /// `DRAINING` if it is being deleted and is left unchanged. With `includeProcessInstances`,
+    /// its suspended process instances are still resumed by the batch operation. This only
+    /// occurs when the request selects by ID without a version; selecting a single draining
+    /// version is rejected with 409.
     /// 
     /// </summary>
     [JsonPropertyName("outcome")]
@@ -26040,9 +26162,10 @@ public sealed class ProcessDefinitionSuspensionVersionResult
     /// `ALREADY_SUSPENDED` if the version was already suspended, so its state is unchanged.
     /// With `includeProcessInstances`, its process instances are still suspended by the
     /// batch operation.
-    /// `DRAINING` if it is being deleted and is left unchanged. This only occurs when the
-    /// request selects by ID without a version; selecting a single draining version is rejected
-    /// with 409.
+    /// `DRAINING` if it is being deleted and is left unchanged. With `includeProcessInstances`,
+    /// its process instances are still suspended by the batch operation. This only occurs when
+    /// the request selects by ID without a version; selecting a single draining version is
+    /// rejected with 409.
     /// 
     /// </summary>
     [JsonPropertyName("outcome")]
@@ -32303,6 +32426,23 @@ public sealed class UserTaskResult
     [JsonPropertyName("tags")]
     public List<Tag> Tags { get; set; } = null!;
 
+    /// <summary>
+    /// The variables of this user task named in `includeVariables`, one entry per name
+    /// the user task has, with the value visible to the user task (the innermost scope wins).
+    /// An empty array when `includeVariables` is not set or is empty, or when the user task
+    /// has none of the named variables. Only Search user tasks reads `includeVariables`:
+    /// Get user task always returns an empty array.
+    /// 
+    /// Each `value` is the stored preview of the variable, at most 8,191 characters (4,000 on
+    /// Oracle), and `isTruncated` is `true` when the full value is longer. There is no
+    /// `truncateValues` parameter. A truncated object or array is not valid JSON, so do not
+    /// parse it; to get the full value, call Get variable (`GET /v2/variables/{variableKey}`)
+    /// with the `variableKey` of the entry.
+    /// 
+    /// </summary>
+    [JsonPropertyName("variables")]
+    public List<VariableSearchResult> Variables { get; set; } = null!;
+
 }
 
 /// <summary>
@@ -32321,6 +32461,20 @@ public sealed class UserTaskSearchQuery
     /// </summary>
     [JsonPropertyName("filter")]
     public UserTaskFilter? Filter { get; set; }
+
+    /// <summary>
+    /// The names of the variables to return with each user task. It never filters
+    /// user tasks: every user task that matches the filter is returned, each with the named
+    /// variables it has, so a user task that has only some or none of them is still returned.
+    /// An empty array returns an empty `variables` array for every user task. A name repeated
+    /// in the array still counts toward the limit, and its variable is returned once.
+    /// 
+    /// When this is set, the request is rejected with a 400 `INVALID_ARGUMENT` if it names
+    /// more than 10 variables or if `page.limit` is greater than 100.
+    /// 
+    /// </summary>
+    [JsonPropertyName("includeVariables")]
+    public List<string>? IncludeVariables { get; set; }
 
     /// <summary>
     /// Pagination criteria.
