@@ -5670,6 +5670,12 @@ public sealed class DecisionInstanceDeletionBatchOperationRequest
 {
     /// <summary>
     /// The decision instance filter.
+    /// A property whose `$in` or `$notIn` list contains `null`, or that has no usable value
+    /// at all (for example, `{&quot;$in&quot;: []}`), is rejected with a `400 Bad Request` error
+    /// rather than being silently ignored.
+    /// An empty list next to another operator (for example, `{&quot;$eq&quot;: &quot;1&quot;, &quot;$in&quot;: []}`) is
+    /// accepted and the empty list is ignored.
+    /// 
     /// </summary>
     [JsonPropertyName("filter")]
     public DecisionInstanceFilter Filter { get; set; } = null!;
@@ -13562,6 +13568,14 @@ public sealed class ProcessInstanceCancellationBatchOperationRequest
 {
     /// <summary>
     /// The process instance filter.
+    /// A property whose `$in` or `$notIn` list contains `null`, or that has no usable value
+    /// at all (for example, `{&quot;$in&quot;: []}`), is rejected with a `400 Bad Request` error
+    /// rather than being silently ignored.
+    /// An empty list next to another operator (for example, `{&quot;$eq&quot;: &quot;1&quot;, &quot;$in&quot;: []}`) is
+    /// accepted and the empty list is ignored.
+    /// This also applies to the properties of each `$or` branch and to the `value` of each
+    /// `variables` entry.
+    /// 
     /// </summary>
     [JsonPropertyName("filter")]
     public ProcessInstanceFilter Filter { get; set; } = null!;
@@ -13874,6 +13888,14 @@ public sealed class ProcessInstanceDeletionBatchOperationRequest
 {
     /// <summary>
     /// The process instance filter.
+    /// A property whose `$in` or `$notIn` list contains `null`, or that has no usable value
+    /// at all (for example, `{&quot;$in&quot;: []}`), is rejected with a `400 Bad Request` error
+    /// rather than being silently ignored.
+    /// An empty list next to another operator (for example, `{&quot;$eq&quot;: &quot;1&quot;, &quot;$in&quot;: []}`) is
+    /// accepted and the empty list is ignored.
+    /// This also applies to the properties of each `$or` branch and to the `value` of each
+    /// `variables` entry.
+    /// 
     /// </summary>
     [JsonPropertyName("filter")]
     public ProcessInstanceFilter Filter { get; set; } = null!;
@@ -14250,6 +14272,14 @@ public sealed class ProcessInstanceIncidentResolutionBatchOperationRequest
 {
     /// <summary>
     /// The process instance filter.
+    /// A property whose `$in` or `$notIn` list contains `null`, or that has no usable value
+    /// at all (for example, `{&quot;$in&quot;: []}`), is rejected with a `400 Bad Request` error
+    /// rather than being silently ignored.
+    /// An empty list next to another operator (for example, `{&quot;$eq&quot;: &quot;1&quot;, &quot;$in&quot;: []}`) is
+    /// accepted and the empty list is ignored.
+    /// This also applies to the properties of each `$or` branch and to the `value` of each
+    /// `variables` entry.
+    /// 
     /// </summary>
     [JsonPropertyName("filter")]
     public ProcessInstanceFilter Filter { get; set; } = null!;
@@ -14384,6 +14414,14 @@ public sealed class ProcessInstanceMigrationBatchOperationRequest
 {
     /// <summary>
     /// The process instance filter.
+    /// A property whose `$in` or `$notIn` list contains `null`, or that has no usable value
+    /// at all (for example, `{&quot;$in&quot;: []}`), is rejected with a `400 Bad Request` error
+    /// rather than being silently ignored.
+    /// An empty list next to another operator (for example, `{&quot;$eq&quot;: &quot;1&quot;, &quot;$in&quot;: []}`) is
+    /// accepted and the empty list is ignored.
+    /// This also applies to the properties of each `$or` branch and to the `value` of each
+    /// `variables` entry.
+    /// 
     /// </summary>
     [JsonPropertyName("filter")]
     public ProcessInstanceFilter Filter { get; set; } = null!;
@@ -14470,6 +14508,14 @@ public sealed class ProcessInstanceModificationBatchOperationRequest
 {
     /// <summary>
     /// The process instance filter.
+    /// A property whose `$in` or `$notIn` list contains `null`, or that has no usable value
+    /// at all (for example, `{&quot;$in&quot;: []}`), is rejected with a `400 Bad Request` error
+    /// rather than being silently ignored.
+    /// An empty list next to another operator (for example, `{&quot;$eq&quot;: &quot;1&quot;, &quot;$in&quot;: []}`) is
+    /// accepted and the empty list is ignored.
+    /// This also applies to the properties of each `$or` branch and to the `value` of each
+    /// `variables` entry.
+    /// 
     /// </summary>
     [JsonPropertyName("filter")]
     public ProcessInstanceFilter Filter { get; set; } = null!;
