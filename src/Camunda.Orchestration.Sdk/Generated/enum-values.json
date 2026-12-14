@@ -755,6 +755,12 @@
     "UPDATE_TASK_LISTENER": 46,
     "UPDATE_USER_TASK": 45
   },
+  "ProcessDefinitionFilterFieldsState": {
+    "ACTIVE": 0,
+    "DELETED": 2,
+    "DRAINING": 1,
+    "SUSPENDED": 3
+  },
   "ProcessDefinitionFilterState": {
     "ACTIVE": 0,
     "DELETED": 2,

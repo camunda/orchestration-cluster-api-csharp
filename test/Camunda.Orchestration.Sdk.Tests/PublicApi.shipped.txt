@@ -5741,9 +5741,30 @@ TYPE Camunda.Orchestration.Sdk.ProcessDefinitionFilter : sealed class
   PROP Camunda.Orchestration.Sdk.TenantId? TenantId { get; set; } [JsonPropertyName("tenantId")]
   PROP System.Boolean? HasStartForm { get; set; } [JsonPropertyName("hasStartForm")]
   PROP System.Boolean? IsLatestVersion { get; set; } [JsonPropertyName("isLatestVersion")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields>? Or { get; set; } [JsonPropertyName("$or")]
   PROP System.Int32? Version { get; set; } [JsonPropertyName("version")]
   PROP System.String? ResourceName { get; set; } [JsonPropertyName("resourceName")]
   PROP System.String? VersionTag { get; set; } [JsonPropertyName("versionTag")]
+
+TYPE Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState? State { get; set; } [JsonPropertyName("state")]
+  PROP Camunda.Orchestration.Sdk.ProcessDefinitionKey? ProcessDefinitionKey { get; set; } [JsonPropertyName("processDefinitionKey")]
+  PROP Camunda.Orchestration.Sdk.StringFilterProperty? Name { get; set; } [JsonPropertyName("name")]
+  PROP Camunda.Orchestration.Sdk.StringFilterProperty? ProcessDefinitionId { get; set; } [JsonPropertyName("processDefinitionId")]
+  PROP Camunda.Orchestration.Sdk.TenantId? TenantId { get; set; } [JsonPropertyName("tenantId")]
+  PROP System.Boolean? HasStartForm { get; set; } [JsonPropertyName("hasStartForm")]
+  PROP System.Int32? Version { get; set; } [JsonPropertyName("version")]
+  PROP System.String? ResourceName { get; set; } [JsonPropertyName("resourceName")]
+  PROP System.String? VersionTag { get; set; } [JsonPropertyName("versionTag")]
+
+TYPE Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState : enum interfaces=[System.IComparable,System.IConvertible,System.IFormattable,System.ISpanFormattable]
+  ATTR JsonConverter System.Text.Json.Serialization.JsonStringEnumConverter
+  underlying=System.Int32
+  MEMBER ACTIVE = 0 json="ACTIVE"
+  MEMBER DRAINING = 1 json="DRAINING"
+  MEMBER DELETED = 2 json="DELETED"
+  MEMBER SUSPENDED = 3 json="SUSPENDED"
 
 TYPE Camunda.Orchestration.Sdk.ProcessDefinitionFilterState : enum interfaces=[System.IComparable,System.IConvertible,System.IFormattable,System.ISpanFormattable]
   ATTR JsonConverter System.Text.Json.Serialization.JsonStringEnumConverter
@@ -7461,6 +7482,7 @@ TYPE Camunda.Orchestration.Sdk.UserTaskResult : sealed class
   PROP System.Boolean IsSuspended { get; set; } [JsonPropertyName("isSuspended")]
   PROP System.Collections.Generic.Dictionary<System.String,System.String> CustomHeaders { get; set; } [JsonPropertyName("customHeaders")]
   PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.Tag> Tags { get; set; } [JsonPropertyName("tags")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.VariableSearchResult> Variables { get; set; } [JsonPropertyName("variables")]
   PROP System.Collections.Generic.List<System.String> CandidateGroups { get; set; } [JsonPropertyName("candidateGroups")]
   PROP System.Collections.Generic.List<System.String> CandidateUsers { get; set; } [JsonPropertyName("candidateUsers")]
   PROP System.DateTimeOffset CreationDate { get; set; } [JsonPropertyName("creationDate")]
@@ -7480,6 +7502,7 @@ TYPE Camunda.Orchestration.Sdk.UserTaskSearchQuery : sealed class
   PROP Camunda.Orchestration.Sdk.SearchQueryPageRequest? Page { get; set; } [JsonPropertyName("page")]
   PROP Camunda.Orchestration.Sdk.UserTaskFilter? Filter { get; set; } [JsonPropertyName("filter")]
   PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.UserTaskSearchQuerySortRequest>? Sort { get; set; } [JsonPropertyName("sort")]
+  PROP System.Collections.Generic.List<System.String>? IncludeVariables { get; set; } [JsonPropertyName("includeVariables")]
 
 TYPE Camunda.Orchestration.Sdk.UserTaskSearchQueryResult : sealed class
   CTOR ()
