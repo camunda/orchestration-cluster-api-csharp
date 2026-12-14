@@ -1146,7 +1146,7 @@ This ensures correct event emission for assignee changes.</p>
     </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Camunda.Orchestration.Sdk.ClusterRestoreBrokerOperation.html">ClusterRestoreBrokerOperation</a></dt>
-      <dd><p>A restore operation that applies to a broker as a whole, such as the one that updates its incarnation number.</p>
+      <dd><p>A restore operation that applies to a broker as a whole: updating its incarnation number, initializing its schema, or updating its routing state.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -2586,6 +2586,11 @@ correlated with.</p>
     <dl class="jumplist">
       <dt><a class="xref" href="Camunda.Orchestration.Sdk.ProcessDefinitionFilter.html">ProcessDefinitionFilter</a></dt>
       <dd><p>Process definition search filter.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.html">ProcessDefinitionFilterFields</a></dt>
+      <dd><p>Fields that can be used as top-level filters and inside a <code>$or</code> group of the process definition search filter.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -4962,6 +4967,18 @@ no value stored; the API returns <code>PROCESS_EVENT</code> as a default for tho
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.html">ProcessDefinitionFilterFieldsState</a></dt>
+      <dd><p>Filter by the process definition's state.
+When not set, process definitions in any state are returned.
+Set to <code>ACTIVE</code> to exclude draining, deleted, and suspended definitions (recommended for most use cases).
+Set to <code>DRAINING</code> to return only definitions that are being deleted but still have
+active process instances draining.
+Set to <code>DELETED</code> to return only definitions that have been deleted but are still
+retained in secondary storage.
+Set to <code>SUSPENDED</code> to return only definitions that are suspended: no new process instances can be created from them.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Camunda.Orchestration.Sdk.ProcessDefinitionFilterState.html">ProcessDefinitionFilterState</a></dt>
       <dd><p>Filter by the process definition's state.
 When not set, process definitions in any state are returned.
@@ -4998,9 +5015,10 @@ to all partitions shortly after the response.
 <code>ALREADY_RESUMED</code> if the version was already active, so its state is unchanged.
 With <code>includeProcessInstances</code>, its suspended process instances are still resumed by
 the batch operation.
-<code>DRAINING</code> if it is being deleted and is left unchanged. This only occurs when the
-request selects by ID without a version; selecting a single draining version is rejected
-with 409.</p>
+<code>DRAINING</code> if it is being deleted and is left unchanged. With <code>includeProcessInstances</code>,
+its suspended process instances are still resumed by the batch operation. This only
+occurs when the request selects by ID without a version; selecting a single draining
+version is rejected with 409.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -5015,9 +5033,10 @@ all partitions shortly after the response.
 <code>ALREADY_SUSPENDED</code> if the version was already suspended, so its state is unchanged.
 With <code>includeProcessInstances</code>, its process instances are still suspended by the
 batch operation.
-<code>DRAINING</code> if it is being deleted and is left unchanged. This only occurs when the
-request selects by ID without a version; selecting a single draining version is rejected
-with 409.</p>
+<code>DRAINING</code> if it is being deleted and is left unchanged. With <code>includeProcessInstances</code>,
+its process instances are still suspended by the batch operation. This only occurs when
+the request selects by ID without a version; selecting a single draining version is
+rejected with 409.</p>
 </dd>
     </dl>
     <dl class="jumplist">

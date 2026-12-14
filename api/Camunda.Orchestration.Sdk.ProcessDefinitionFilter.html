@@ -96,7 +96,7 @@
 
   <h1 id="Camunda_Orchestration_Sdk_ProcessDefinitionFilter" data-uid="Camunda.Orchestration.Sdk.ProcessDefinitionFilter" class="text-break">
     <span dir="auto">Class ProcessDefinitionFilter</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L24752"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L24778"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -181,6 +181,25 @@ When using this filter, sorting is limited to <code>processDefinitionId</code> a
 </dd>
   </dl>
   <dl class="jumplist">
+    <dt><a class="xref" href="Camunda.Orchestration.Sdk.ProcessDefinitionFilter.Or.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilter_Or">Or</a></dt>
+    <dd><p>Defines a list of alternative filter groups combined using OR logic. Each object in the array is evaluated independently, and the filter matches if any one of them is satisfied.
+Each group must contain at least one field.</p>
+<p>Top-level fields and the <code>$or</code> clause are combined using AND logic, meaning (top-level filters) AND (any of the <code>$or</code> filters) must match.</p>
+<p>When used together with <code>isLatestVersion</code>, the filters are applied first and the latest version is then picked among the matching process definitions.
+&lt;br&gt;
+&lt;em&gt;Example:&lt;/em&gt;</p>
+<pre><code class="lang-json">{
+  &quot;isLatestVersion&quot;: true,
+  &quot;$or&quot;: [
+    { &quot;processDefinitionId&quot;: { &quot;$like&quot;: &quot;*invoice*&quot; } },
+    { &quot;name&quot;: { &quot;$like&quot;: &quot;*invoice*&quot; } }
+  ]
+}
+</code></pre>
+<p>This matches process definitions whose &lt;code&gt;processDefinitionId&lt;/code&gt; or &lt;code&gt;name&lt;/code&gt; contains &lt;em&gt;invoice&lt;/em&gt;.</p>
+</dd>
+  </dl>
+  <dl class="jumplist">
     <dt><a class="xref" href="Camunda.Orchestration.Sdk.ProcessDefinitionFilter.ProcessDefinitionId.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilter_ProcessDefinitionId">ProcessDefinitionId</a></dt>
     <dd><p>Process definition ID of this process definition.</p>
 </dd>
@@ -228,7 +247,7 @@ Set to <code>SUSPENDED</code> to return only definitions that are suspended: no 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L24752" class="edit-link">Edit this page</a>
+          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L24778" class="edit-link">Edit this page</a>
         </div>
 
 

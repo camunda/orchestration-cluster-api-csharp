@@ -96,7 +96,7 @@
 
   <h1 id="Camunda_Orchestration_Sdk_ProcessDefinitionResumptionVersionResult" data-uid="Camunda.Orchestration.Sdk.ProcessDefinitionResumptionVersionResult" class="text-break">
     <span dir="auto">Class ProcessDefinitionResumptionVersionResult</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L25661"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L25782"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -169,9 +169,10 @@ to all partitions shortly after the response.
 <code>ALREADY_RESUMED</code> if the version was already active, so its state is unchanged.
 With <code>includeProcessInstances</code>, its suspended process instances are still resumed by
 the batch operation.
-<code>DRAINING</code> if it is being deleted and is left unchanged. This only occurs when the
-request selects by ID without a version; selecting a single draining version is rejected
-with 409.</p>
+<code>DRAINING</code> if it is being deleted and is left unchanged. With <code>includeProcessInstances</code>,
+its suspended process instances are still resumed by the batch operation. This only
+occurs when the request selects by ID without a version; selecting a single draining
+version is rejected with 409.</p>
 </dd>
   </dl>
   <dl class="jumplist">
@@ -190,7 +191,7 @@ with 409.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L25661" class="edit-link">Edit this page</a>
+          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L25782" class="edit-link">Edit this page</a>
         </div>
 
 

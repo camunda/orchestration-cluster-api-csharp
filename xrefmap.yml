@@ -43810,6 +43810,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.ProcessDefinitionFilter.Name
   fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilter.Name
   nameWithType: ProcessDefinitionFilter.Name
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilter.Or
+  name: Or
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilter.Or.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilter_Or
+  commentId: P:Camunda.Orchestration.Sdk.ProcessDefinitionFilter.Or
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilter.Or
+  nameWithType: ProcessDefinitionFilter.Or
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilter.Or*
+  name: Or
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilter.Or.html
+  commentId: Overload:Camunda.Orchestration.Sdk.ProcessDefinitionFilter.Or
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilter.Or
+  nameWithType: ProcessDefinitionFilter.Or
 - uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilter.ProcessDefinitionId
   name: ProcessDefinitionId
   href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilter.ProcessDefinitionId.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilter_ProcessDefinitionId
@@ -43894,6 +43906,150 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.ProcessDefinitionFilter.VersionTag
   fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilter.VersionTag
   nameWithType: ProcessDefinitionFilter.VersionTag
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields
+  name: ProcessDefinitionFilterFields
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.html
+  commentId: T:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields
+  nameWithType: ProcessDefinitionFilterFields
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.HasStartForm
+  name: HasStartForm
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.HasStartForm.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilterFields_HasStartForm
+  commentId: P:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.HasStartForm
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.HasStartForm
+  nameWithType: ProcessDefinitionFilterFields.HasStartForm
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.HasStartForm*
+  name: HasStartForm
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.HasStartForm.html
+  commentId: Overload:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.HasStartForm
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.HasStartForm
+  nameWithType: ProcessDefinitionFilterFields.HasStartForm
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Name
+  name: Name
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Name.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilterFields_Name
+  commentId: P:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Name
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Name
+  nameWithType: ProcessDefinitionFilterFields.Name
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Name*
+  name: Name
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Name.html
+  commentId: Overload:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Name
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Name
+  nameWithType: ProcessDefinitionFilterFields.Name
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionId
+  name: ProcessDefinitionId
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionId.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilterFields_ProcessDefinitionId
+  commentId: P:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionId
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionId
+  nameWithType: ProcessDefinitionFilterFields.ProcessDefinitionId
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionId*
+  name: ProcessDefinitionId
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionId.html
+  commentId: Overload:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionId
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionId
+  nameWithType: ProcessDefinitionFilterFields.ProcessDefinitionId
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionKey
+  name: ProcessDefinitionKey
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionKey.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilterFields_ProcessDefinitionKey
+  commentId: P:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionKey
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionKey
+  nameWithType: ProcessDefinitionFilterFields.ProcessDefinitionKey
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionKey*
+  name: ProcessDefinitionKey
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionKey.html
+  commentId: Overload:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionKey
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ProcessDefinitionKey
+  nameWithType: ProcessDefinitionFilterFields.ProcessDefinitionKey
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ResourceName
+  name: ResourceName
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ResourceName.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilterFields_ResourceName
+  commentId: P:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ResourceName
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ResourceName
+  nameWithType: ProcessDefinitionFilterFields.ResourceName
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ResourceName*
+  name: ResourceName
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ResourceName.html
+  commentId: Overload:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ResourceName
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.ResourceName
+  nameWithType: ProcessDefinitionFilterFields.ResourceName
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.State
+  name: State
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.State.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilterFields_State
+  commentId: P:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.State
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.State
+  nameWithType: ProcessDefinitionFilterFields.State
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.State*
+  name: State
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.State.html
+  commentId: Overload:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.State
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.State
+  nameWithType: ProcessDefinitionFilterFields.State
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.TenantId
+  name: TenantId
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.TenantId.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilterFields_TenantId
+  commentId: P:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.TenantId
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.TenantId
+  nameWithType: ProcessDefinitionFilterFields.TenantId
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.TenantId*
+  name: TenantId
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.TenantId.html
+  commentId: Overload:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.TenantId
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.TenantId
+  nameWithType: ProcessDefinitionFilterFields.TenantId
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Version
+  name: Version
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Version.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilterFields_Version
+  commentId: P:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Version
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Version
+  nameWithType: ProcessDefinitionFilterFields.Version
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Version*
+  name: Version
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Version.html
+  commentId: Overload:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Version
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.Version
+  nameWithType: ProcessDefinitionFilterFields.Version
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.VersionTag
+  name: VersionTag
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.VersionTag.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilterFields_VersionTag
+  commentId: P:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.VersionTag
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.VersionTag
+  nameWithType: ProcessDefinitionFilterFields.VersionTag
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.VersionTag*
+  name: VersionTag
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.VersionTag.html
+  commentId: Overload:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.VersionTag
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFields.VersionTag
+  nameWithType: ProcessDefinitionFilterFields.VersionTag
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState
+  name: ProcessDefinitionFilterFieldsState
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.html
+  commentId: T:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState
+  nameWithType: ProcessDefinitionFilterFieldsState
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.ACTIVE
+  name: ACTIVE
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilterFieldsState_ACTIVE
+  commentId: F:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.ACTIVE
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.ACTIVE
+  nameWithType: ProcessDefinitionFilterFieldsState.ACTIVE
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.DELETED
+  name: DELETED
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilterFieldsState_DELETED
+  commentId: F:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.DELETED
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.DELETED
+  nameWithType: ProcessDefinitionFilterFieldsState.DELETED
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.DRAINING
+  name: DRAINING
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilterFieldsState_DRAINING
+  commentId: F:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.DRAINING
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.DRAINING
+  nameWithType: ProcessDefinitionFilterFieldsState.DRAINING
+- uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.SUSPENDED
+  name: SUSPENDED
+  href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.html#Camunda_Orchestration_Sdk_ProcessDefinitionFilterFieldsState_SUSPENDED
+  commentId: F:Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.SUSPENDED
+  fullName: Camunda.Orchestration.Sdk.ProcessDefinitionFilterFieldsState.SUSPENDED
+  nameWithType: ProcessDefinitionFilterFieldsState.SUSPENDED
 - uid: Camunda.Orchestration.Sdk.ProcessDefinitionFilterState
   name: ProcessDefinitionFilterState
   href: api/Camunda.Orchestration.Sdk.ProcessDefinitionFilterState.html
@@ -56110,6 +56266,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.UserTaskResult.UserTaskKey
   fullName: Camunda.Orchestration.Sdk.UserTaskResult.UserTaskKey
   nameWithType: UserTaskResult.UserTaskKey
+- uid: Camunda.Orchestration.Sdk.UserTaskResult.Variables
+  name: Variables
+  href: api/Camunda.Orchestration.Sdk.UserTaskResult.Variables.html#Camunda_Orchestration_Sdk_UserTaskResult_Variables
+  commentId: P:Camunda.Orchestration.Sdk.UserTaskResult.Variables
+  fullName: Camunda.Orchestration.Sdk.UserTaskResult.Variables
+  nameWithType: UserTaskResult.Variables
+- uid: Camunda.Orchestration.Sdk.UserTaskResult.Variables*
+  name: Variables
+  href: api/Camunda.Orchestration.Sdk.UserTaskResult.Variables.html
+  commentId: Overload:Camunda.Orchestration.Sdk.UserTaskResult.Variables
+  fullName: Camunda.Orchestration.Sdk.UserTaskResult.Variables
+  nameWithType: UserTaskResult.Variables
 - uid: Camunda.Orchestration.Sdk.UserTaskSearchQuery
   name: UserTaskSearchQuery
   href: api/Camunda.Orchestration.Sdk.UserTaskSearchQuery.html
@@ -56128,6 +56296,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.UserTaskSearchQuery.Filter
   fullName: Camunda.Orchestration.Sdk.UserTaskSearchQuery.Filter
   nameWithType: UserTaskSearchQuery.Filter
+- uid: Camunda.Orchestration.Sdk.UserTaskSearchQuery.IncludeVariables
+  name: IncludeVariables
+  href: api/Camunda.Orchestration.Sdk.UserTaskSearchQuery.IncludeVariables.html#Camunda_Orchestration_Sdk_UserTaskSearchQuery_IncludeVariables
+  commentId: P:Camunda.Orchestration.Sdk.UserTaskSearchQuery.IncludeVariables
+  fullName: Camunda.Orchestration.Sdk.UserTaskSearchQuery.IncludeVariables
+  nameWithType: UserTaskSearchQuery.IncludeVariables
+- uid: Camunda.Orchestration.Sdk.UserTaskSearchQuery.IncludeVariables*
+  name: IncludeVariables
+  href: api/Camunda.Orchestration.Sdk.UserTaskSearchQuery.IncludeVariables.html
+  commentId: Overload:Camunda.Orchestration.Sdk.UserTaskSearchQuery.IncludeVariables
+  fullName: Camunda.Orchestration.Sdk.UserTaskSearchQuery.IncludeVariables
+  nameWithType: UserTaskSearchQuery.IncludeVariables
 - uid: Camunda.Orchestration.Sdk.UserTaskSearchQuery.Page
   name: Page
   href: api/Camunda.Orchestration.Sdk.UserTaskSearchQuery.Page.html#Camunda_Orchestration_Sdk_UserTaskSearchQuery_Page
