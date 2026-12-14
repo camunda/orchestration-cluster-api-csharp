@@ -21304,6 +21304,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.ClusterRestoreResponse.PlannedChanges
   fullName: Camunda.Orchestration.Sdk.ClusterRestoreResponse.PlannedChanges
   nameWithType: ClusterRestoreResponse.PlannedChanges
+- uid: Camunda.Orchestration.Sdk.ClusterRestoreSchemaInitializationOperation
+  name: ClusterRestoreSchemaInitializationOperation
+  href: api/Camunda.Orchestration.Sdk.ClusterRestoreSchemaInitializationOperation.html
+  commentId: T:Camunda.Orchestration.Sdk.ClusterRestoreSchemaInitializationOperation
+  fullName: Camunda.Orchestration.Sdk.ClusterRestoreSchemaInitializationOperation
+  nameWithType: ClusterRestoreSchemaInitializationOperation
+- uid: Camunda.Orchestration.Sdk.ClusterRestoreUpdateRoutingStateOperation
+  name: ClusterRestoreUpdateRoutingStateOperation
+  href: api/Camunda.Orchestration.Sdk.ClusterRestoreUpdateRoutingStateOperation.html
+  commentId: T:Camunda.Orchestration.Sdk.ClusterRestoreUpdateRoutingStateOperation
+  fullName: Camunda.Orchestration.Sdk.ClusterRestoreUpdateRoutingStateOperation
+  nameWithType: ClusterRestoreUpdateRoutingStateOperation
 - uid: Camunda.Orchestration.Sdk.ClusterRunningRebalance
   name: ClusterRunningRebalance
   href: api/Camunda.Orchestration.Sdk.ClusterRunningRebalance.html
