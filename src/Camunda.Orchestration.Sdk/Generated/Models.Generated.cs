@@ -15865,9 +15865,13 @@ public sealed class SetVariableRequest
     public object Variables { get; set; } = null!;
 
     /// <summary>
-    /// If set to `true`, the variables are merged strictly into the local scope (as specified
-    /// by the `elementInstanceKey`). Otherwise, the variables are propagated to upper scopes
-    /// and set at the outermost one.
+    /// If set to `true`, the variables are written only to the scope given by the
+    /// `elementInstanceKey`. Parent scopes are not changed.
+    /// 
+    /// If set to `false`, each variable is written to the closest scope that already has a
+    /// variable with that name. The search starts at the given scope and continues through its
+    /// parent scopes up to the process instance. If no scope has such a variable, it is created
+    /// in the process instance scope.
     /// 
     /// Let&apos;s consider the following example:
     /// There are two scopes &apos;1&apos; and &apos;2&apos;. Scope &apos;1&apos; is the parent scope of &apos;2&apos;. The effective
