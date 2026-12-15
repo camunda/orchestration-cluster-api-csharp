@@ -396,10 +396,37 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: camunda/sdk-infra/.github/workflows/sdk-slack-notify.yml@4e1b12d4a6bfafd60da42b21c58b165193c99128 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-slack-notify.yml@1fb40f169af2293cc1e8ccf591ba76ff9fea6c11 # v1
     with:
       repo-name: orchestration-cluster-api-csharp
       workflow-name: Release
       mention-group: ${{ vars.SLACK_MENTION_GROUP }}
+      # With the bot token the message gets a timestamp the analysis can reply to.
+      slack-channel-id: ${{ vars.SLACK_SDK_ALERTS_CHANNEL_ID }}
     secrets:
+      slack-webhook-url: ${{ secrets.SLACK_SDK_ALERTS }}
+      slack-bot-token: ${{ secrets.SLACK_SDK_BOT_TOKEN }}
+
+  # Diagnoses the failure with the Copilot CLI and replies in the Slack thread; a fix
+  # that passes the verify commands below is opened as a draft PR against this branch.
+  analyse-release-failure:
+    needs: notify-release-failure
+    if: ${{ !cancelled() && needs.notify-release-failure.result == 'success' }}
+    permissions:
+      contents: read
+      actions: read          # the failed run's jobs and logs
+      pull-requests: read    # an earlier fix PR that is still open
+      copilot-requests: write
+      id-token: write        # Vault JWT for the App key that opens the fix PR
+    uses: camunda/sdk-infra/.github/workflows/sdk-release-failure-analysis.yml@1fb40f169af2293cc1e8ccf591ba76ff9fea6c11 # v1
+    with:
+      repo-name: orchestration-cluster-api-csharp
+      slack-channel-id: ${{ vars.SLACK_SDK_ALERTS_CHANNEL_ID }}
+      slack-thread-ts: ${{ needs.notify-release-failure.outputs.slack-ts }}
+    secrets:
+      VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
+      VAULT_JWT_PATH: ${{ secrets.VAULT_JWT_PATH }}
+      VAULT_JWT_ROLE: ${{ secrets.VAULT_JWT_ROLE }}
+      VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
+      slack-bot-token: ${{ secrets.SLACK_SDK_BOT_TOKEN }}
       slack-webhook-url: ${{ secrets.SLACK_SDK_ALERTS }}

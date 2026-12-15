@@ -34,7 +34,7 @@ jobs:
       pull-requests: write     # attempt labels and the outcome comment
       issues: write            # PR comments go through the Issues API
       actions: read            # read the failing run's log
-    uses: camunda/sdk-infra/.github/workflows/sdk-agent-pr-followup.yml@4e1b12d4a6bfafd60da42b21c58b165193c99128 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-agent-pr-followup.yml@1fb40f169af2293cc1e8ccf591ba76ff9fea6c11 # v1
     # Explicit rather than `inherit`: the shared workflow needs only Vault auth,
     # and this job hands the repo to an LLM agent.
     secrets:
@@ -43,14 +43,6 @@ jobs:
       VAULT_JWT_ROLE: ${{ secrets.VAULT_JWT_ROLE }}
       VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
     with:
-      language: csharp
-      verify-commands: |
-        node scripts/check-example-coverage.js
-        node scripts/check-overwrite-completeness.js
-        dotnet build --configuration Release
-        dotnet build docs/examples/Examples.csproj --configuration Release
-        dotnet format --verify-no-changes
-        dotnet test test/Camunda.Orchestration.Sdk.Tests --configuration Release --no-build
       extra-instructions: |
         Every new public method also needs an entry in `docs/overwrite/CamundaClient.md`
         — `scripts/check-overwrite-completeness.js` gates this.
