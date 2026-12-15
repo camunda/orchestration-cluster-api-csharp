@@ -31,7 +31,7 @@ jobs:
       id-token: write          # mint GitHub OIDC token for Vault JWT auth
       copilot-requests: write  # Copilot CLI auth via GITHUB_TOKEN (billed to the org)
       issues: write            # report the outcome back on the issue
-    uses: camunda/sdk-infra/.github/workflows/sdk-agent-example-coverage.yml@4e1b12d4a6bfafd60da42b21c58b165193c99128 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-agent-example-coverage.yml@1fb40f169af2293cc1e8ccf591ba76ff9fea6c11 # v1
     # Explicit rather than `inherit`: the shared workflow needs only Vault auth,
     # and this job hands the repo to an LLM agent.
     secrets:
@@ -40,15 +40,7 @@ jobs:
       VAULT_JWT_ROLE: ${{ secrets.VAULT_JWT_ROLE }}
       VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
     with:
-      language: csharp
       issue-number: ${{ github.event.issue.number || inputs.issue-number }}
-      verify-commands: |
-        node scripts/check-example-coverage.js
-        node scripts/check-overwrite-completeness.js
-        dotnet build --configuration Release
-        dotnet build docs/examples/Examples.csproj --configuration Release
-        dotnet format --verify-no-changes
-        dotnet test test/Camunda.Orchestration.Sdk.Tests --configuration Release --no-build
       # Stated up front rather than left to be discovered by a failing
       # check-overwrite-completeness run at the end of the agent's work.
       extra-instructions: |
