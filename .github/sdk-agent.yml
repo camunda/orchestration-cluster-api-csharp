@@ -1,0 +1,13 @@
+# Settings for camunda/sdk-infra's agent workflows (example coverage, PR follow-up,
+# release failure analysis). Schema: camunda/sdk-infra schema/sdk-agent.schema.json.
+# The workflows read this file from the base branch or the released commit, so a
+# change here takes effect once it is merged.
+language: csharp
+# Commands that define "verified": an agent's commits are published only if all pass.
+verify-commands: |
+  node scripts/check-example-coverage.js
+  node scripts/check-overwrite-completeness.js
+  dotnet build --configuration Release
+  dotnet build docs/examples/Examples.csproj --configuration Release
+  dotnet format --verify-no-changes
+  dotnet test test/Camunda.Orchestration.Sdk.Tests --configuration Release --no-build
