@@ -53,7 +53,7 @@ internal static class HttpRetryExecutor
                     if (job is null && unknownOutcome is { } cancelPolicy
                         && (sawUnknown || (ex is not OperationCanceledException && IsOutcomeUnknownOrdinary(ex))))
                         throw Unknown(cancelPolicy, attempt, ex,
-                            ex is HttpSdkException { Status: { } cs } ? cs : lastStatus);
+                            StatusOf(ex) ?? lastStatus);
                     throw;
                 }
 
@@ -83,7 +83,7 @@ internal static class HttpRetryExecutor
                                 Kernel.RetryDelayMs(attempt, config.BaseDelayMs, config.MaxDelayMs), attempt + 1);
                         }
                         sawUnknown |= unknownNow;
-                        if (unknownNow && ex is HttpSdkException { Status: { } us })
+                        if (unknownNow && StatusOf(ex) is { } us)
                             lastStatus = us;
                         // Once any attempt had an unknown outcome, every way the call ends without
                         // success needs reconciliation: report it however the last attempt failed.
@@ -92,7 +92,7 @@ internal static class HttpRetryExecutor
                             if (logger.IsEnabled(LogLevel.Debug))
                                 logger.LogDebug("Not retrying {Operation} after attempt {Attempt}: unknown outcome",
                                     policy.OperationId, attempt);
-                            throw Unknown(policy, attempt, ex, ex is HttpSdkException { Status: { } st } ? st : null);
+                            throw Unknown(policy, attempt, ex, StatusOf(ex));
                         }
                     }
                 }
@@ -161,6 +161,28 @@ internal static class HttpRetryExecutor
             + "the request may have been applied, reconcile before retrying",
             policy.OperationId, status, attempts, ex);
 
+    /// <summary>The HTTP status a failure carries, from either SDK or HttpRequestException.</summary>
+    internal static int? StatusOf(Exception ex) => ex switch
+    {
+        HttpSdkException { Status: { } s } => s,
+        HttpRequestException { StatusCode: { } code } => (int)code,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Exception.Data key set by <see cref="AuthHandler"/> on a failure raised before the
+    /// request was handed to the transport (e.g. a timeout waiting for the OAuth refresh lock).
+    /// </summary>
+    internal const string NotSentDataKey = "Camunda.Sdk.RequestNotSent";
+
+    private static bool MarkedNotSent(Exception ex)
+    {
+        for (Exception? e = ex; e is not null; e = e.InnerException)
+            if (e.Data.Contains(NotSentDataKey))
+                return true;
+        return false;
+    }
+
     // A nonpositive base delay is honoured as "no delay" (the kernel's range starts at 1 ms).
     private static int DelayMs(HttpRetryConfig config, int kernelDelayMs) =>
         config.BaseDelayMs <= 0 ? 0 : kernelDelayMs;
@@ -197,9 +219,10 @@ internal static class HttpRetryExecutor
 
     /// <summary>
     /// Whether the request may have reached the server. Only a connection failure before
-    /// sending (connect refused, DNS, TLS handshake) proves it did not.
+    /// sending (connect refused, DNS, TLS handshake), or a failure the auth handler marked as
+    /// raised before sending (<see cref="NotSentDataKey"/>), proves it did not.
     /// </summary>
-    internal static bool RequestSent(Exception ex) => ex switch
+    internal static bool RequestSent(Exception ex) => !MarkedNotSent(ex) && ex switch
     {
         HttpRequestException { StatusCode: null } h => h.HttpRequestError is not (HttpRequestError.ConnectionError
             or HttpRequestError.NameResolutionError

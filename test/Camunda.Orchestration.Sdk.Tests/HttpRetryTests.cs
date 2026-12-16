@@ -184,3 +184,66 @@ public class UnknownOutcomeCancellationTests
         Assert.Equal(100, attempts);
     }
 }
+
+/// <summary>
+/// #717: what a failure tells the unknown-outcome classification — a failure raised before the
+/// send stays retryable, and a status carried by any exception type reaches OutcomeUnknownException.
+/// </summary>
+public class UnknownOutcomeClassificationTests
+{
+    private static readonly HttpRetryConfig Config = new() { MaxAttempts = 3, BaseDelayMs = 0, MaxDelayMs = 0 };
+
+    private static Task<int> Run(Func<Exception> fail, int failures, out Func<int> attempts)
+    {
+        var n = 0;
+        attempts = () => n;
+        return HttpRetryExecutor.ExecuteWithRetryAsync<int>(
+            () => ++n <= failures ? throw fail() : Task.FromResult(42),
+            Config, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, TimeProvider.System,
+            CamundaRandomSource.Live, unknownOutcome: new UnknownOutcomePolicy("createProcessInstance", false));
+    }
+
+    private static Exception Marked(Exception ex)
+    {
+        ex.Data["Camunda.Sdk.RequestNotSent"] = true;
+        return ex;
+    }
+
+    public static TheoryData<string> PreSendFailures => new() { "timeout", "wrapped-timeout", "transport" };
+
+    private static Exception PreSend(string kind) => kind switch
+    {
+        "timeout" => Marked(new OperationCanceledException("lock wait")),
+        // HttpClient's own timeout wraps the handler's exception: TaskCanceled -> Timeout -> original.
+        "wrapped-timeout" => new TaskCanceledException("timeout",
+            new TimeoutException("t", Marked(new OperationCanceledException("lock wait")))),
+        _ => Marked(new HttpRequestException("token fetch failed")),
+    };
+
+    [Theory]
+    [MemberData(nameof(PreSendFailures))]
+    public async Task FailureMarkedBeforeSend_IsRetried(string kind)
+    {
+        var result = await Run(() => PreSend(kind), 1, out var attempts);
+        Assert.Equal(42, result);
+        Assert.Equal(2, attempts());
+    }
+
+    [Fact]
+    public async Task UnmarkedTimeout_IsOutcomeUnknown()
+    {
+        var task = Run(() => new OperationCanceledException("timeout"), 1, out var attempts);
+        await Assert.ThrowsAsync<OutcomeUnknownException>(() => task);
+        Assert.Equal(1, attempts());
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.GatewayTimeout)]
+    public async Task HttpRequestExceptionStatus_ReachesOutcomeUnknown(HttpStatusCode status)
+    {
+        var task = Run(() => new HttpRequestException("bad", null, status), 1, out _);
+        var ex = await Assert.ThrowsAsync<OutcomeUnknownException>(() => task);
+        Assert.Equal((int)status, ex.Status);
+    }
+}
