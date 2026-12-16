@@ -1,12 +1,14 @@
 using System.Net;
+using Camunda.Orchestration.Sdk.Contract;
 using Microsoft.Extensions.Configuration;
 
 namespace Camunda.Orchestration.Sdk.Tests;
 
 /// <summary>
 /// #717: a non-idempotent call (createProcessInstance) is not resent after an unknown outcome
-/// (500/502/504, timeout or reset after send) unless retryUnknownOutcome is enabled; 429/503 and
-/// failures before the send are still retried.
+/// (500/502/504, timeout or reset after send) unless retryUnknownOutcome is enabled; failures
+/// before the send are still retried, and 429/503 follow the initiating-call rule (#719, see
+/// <see cref="InitiatingCallBackpressureTests"/>).
 /// </summary>
 public class CreateProcessInstanceUnknownOutcomeTests
 {
@@ -87,12 +89,12 @@ public class CreateProcessInstanceUnknownOutcomeTests
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests)]
     [InlineData(HttpStatusCode.ServiceUnavailable)]
-    public async Task NotApplied_IsRetried_ThenSucceeds(HttpStatusCode status)
+    public async Task NotApplied_IsRetried_ThenSucceeds_WithBackpressureOptIn(HttpStatusCode status)
     {
         var h = new MockHttpMessageHandler();
         EnqueueMany(h, 2, status);
         h.Enqueue(HttpStatusCode.OK, Ok);
-        using var client = CreateClient(h);
+        using var client = CreateClient(h, new() { ["CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE"] = "true" });
 
         var result = await client.CreateProcessInstanceAsync(Body());
 
@@ -136,6 +138,7 @@ public class CreateProcessInstanceUnknownOutcomeTests
     public async Task OptIn_EarlierUnknownOutcome_IsRememberedWhenRetriesEnd(HttpStatusCode last)
     {
         // An earlier attempt may have landed: however the retries end, the caller must reconcile.
+        // A later 503 fails fast (#719) but still reports the unknown outcome.
         var h = new MockHttpMessageHandler();
         EnqueueMany(h, 1, HttpStatusCode.GatewayTimeout);
         EnqueueMany(h, last == HttpStatusCode.BadRequest ? 1 : 3, last);
@@ -143,7 +146,7 @@ public class CreateProcessInstanceUnknownOutcomeTests
 
         var ex = await Assert.ThrowsAsync<OutcomeUnknownException>(() => client.CreateProcessInstanceAsync(Body()));
 
-        Assert.Equal(last == HttpStatusCode.BadRequest ? 2 : 4, h.Requests.Count);
+        Assert.Equal(2, h.Requests.Count);
         Assert.Equal(h.Requests.Count, ex.Attempts);
         Assert.Equal((int)last, ex.Status);
     }
@@ -224,5 +227,25 @@ public class CreateProcessInstanceUnknownOutcomeTests
         Assert.Equal(4, h.Requests.Count);
         // Exactly one public CreateProcessInstanceAsync: the override lives under its own name.
         Assert.Single(typeof(CamundaClient).GetMethods(), m => m.Name == nameof(CamundaClient.CreateProcessInstanceAsync));
+    }
+
+    [Theory]
+    [InlineData(500, true)]
+    [InlineData(502, true)]
+    [InlineData(504, true)]
+    [InlineData(0, true)]
+    public void Kernel_OptedInUnknownOutcome_RetriesEveryUnknownStatus(int status, bool sent)
+    {
+        // The kernel must agree with the executor: once opted in, every unknown outcome (a plain
+        // 500 included) may use the remaining budget.
+        var d = Kernel.Step(
+            CallClass.Ordinary, 1, status, sent, 3, 1, 10,
+            idempotent: false, retryUnknownOutcome: true);
+        Assert.Equal(RetryAction.Retry, d.Action);
+
+        var off = Kernel.Step(
+            CallClass.Ordinary, 1, status, sent, 3, 1, 10,
+            idempotent: false, retryUnknownOutcome: false);
+        Assert.NotEqual(RetryAction.Retry, off.Action);
     }
 }

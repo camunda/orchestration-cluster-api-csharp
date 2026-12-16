@@ -378,6 +378,7 @@ public static class ConfigurationHydrator
         // Whether to use RestAddress verbatim (skip the automatic /v2 suffix).
         var restAddressExact = ParseSchemaBool(ConfigKeys.RestAddressExact);
         var retryUnknownOutcome = ParseSchemaBool(ConfigKeys.RetryUnknownOutcome);
+        var retryInitiationBackpressure = ParseSchemaBool(ConfigKeys.InitiationRetryBackpressure);
 
         // Parse optional worker defaults
         int? workerTimeout = rawMap.ContainsKey(ConfigKeys.WorkerTimeout)
@@ -429,6 +430,7 @@ public static class ConfigurationHydrator
                 BaseDelayMs = retryBaseDelayMs,
                 MaxDelayMs = retryMaxDelayMs,
                 RetryUnknownOutcome = retryUnknownOutcome,
+                RetryInitiationBackpressure = retryInitiationBackpressure,
             },
             Backpressure = new BackpressureConfig
             {

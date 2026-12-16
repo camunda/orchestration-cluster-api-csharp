@@ -151,6 +151,11 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 unknownOutcome: HttpRetryExecutor.NonIdempotentOperationIds.Contains(operationId)
                     ? new UnknownOutcomePolicy(operationId, retryUnknownOutcome ?? _config.HttpRetry.RetryUnknownOutcome)
                     : null,
+                initiation: HttpRetryExecutor.InitiatingOperationIds.Contains(operationId)
+                    ? new InitiationPolicy(
+                        operationId,
+                        InitiationBackpressureOverride.Value ?? _config.HttpRetry.RetryInitiationBackpressure)
+                    : null,
                 ct: ct);
 
             _bp.RecordHealthy();
@@ -160,6 +165,31 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         {
             _bp.Release(ref permit);
         }
+    }
+
+    private static readonly AsyncLocal<bool?> InitiationBackpressureOverride = new();
+
+    /// <summary>
+    /// Overrides <see cref="HttpRetryConfig.RetryInitiationBackpressure"/> (and
+    /// <c>CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE</c>) for the initiating calls
+    /// (createProcessInstance, createDeployment, publishMessage, broadcastSignal) made in the
+    /// current async flow until the returned handle is disposed. The override takes precedence
+    /// over configuration in both directions (contract decision <c>initiate.retry-backpressure</c>).
+    /// <code>
+    /// using (CamundaClient.OverrideInitiationBackpressureRetry(true))
+    ///     await client.PublishMessageAsync(msg);
+    /// </code>
+    /// </summary>
+    public static IDisposable OverrideInitiationBackpressureRetry(bool retryBackpressure)
+    {
+        var previous = InitiationBackpressureOverride.Value;
+        InitiationBackpressureOverride.Value = retryBackpressure;
+        return new InitiationBackpressureRestore(previous);
+    }
+
+    private sealed class InitiationBackpressureRestore(bool? previous) : IDisposable
+    {
+        public void Dispose() => InitiationBackpressureOverride.Value = previous;
     }
 
     /// <summary>

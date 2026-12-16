@@ -97,24 +97,27 @@ public class HttpSdkExceptionRetryTests
         HttpStatusCode status, string title, string detail)
     {
         // The RESOURCE_EXHAUSTED marker may sit in title or detail; either must classify the
-        // response as load shedding (retryable even for non-idempotent creation calls).
+        // response as load shedding: an initiating call fails fast with BackpressureException
+        // by default (#719) and is retried to the budget with the opt-in.
         var handler = new MockHttpMessageHandler();
         using var client = CreateClient(handler, new Dictionary<string, string>
         {
             ["CAMUNDA_SDK_HTTP_RETRY_BASE_DELAY_MS"] = "1",
             ["CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS"] = "5",
+            ["CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE"] = "true",
         });
         var body = $$"""{"type":"about:blank","title":"{{title}}","status":{{(int)status}},"detail":"{{detail}}"}""";
         for (var i = 0; i < 3; i++)
             handler.Enqueue(status, body);
 
-        var ex = await Assert.ThrowsAsync<HttpSdkException>(() =>
+        var ex = await Assert.ThrowsAsync<BackpressureException>(() =>
             client.CreateProcessInstanceAsync(new ProcessInstanceCreationInstructionById
             {
                 ProcessDefinitionId = ProcessDefinitionId.AssumeExists("p"),
             }));
 
-        Assert.True(ex.IsBackpressure);
+        Assert.True(Assert.IsType<HttpSdkException>(ex.InnerException).IsBackpressure);
+        Assert.Equal(3, ex.Attempts);
         Assert.Equal(3, handler.Requests.Count);
     }
 

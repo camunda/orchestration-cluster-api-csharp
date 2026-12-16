@@ -1481,6 +1481,10 @@ TYPE Camunda.Orchestration.Sdk.BackpressureConfig : sealed class
   PROP System.Int32 SevereThreshold { get; init; }
   PROP System.String Profile { get; init; }
 
+TYPE Camunda.Orchestration.Sdk.BackpressureException : sealed class base=Camunda.Orchestration.Sdk.CamundaSdkException interfaces=[System.Runtime.Serialization.ISerializable]
+  CTOR (System.String message, System.String? operationId, System.Int32? status, System.Int32 attempts, System.Exception inner)
+  PROP System.Int32 Attempts { get; init; }
+
 TYPE Camunda.Orchestration.Sdk.BackpressureState : sealed class
   CTOR ()
   PROP System.Int32 Consecutive { get; init; }
@@ -2108,6 +2112,7 @@ TYPE Camunda.Orchestration.Sdk.CamundaClient : class interfaces=[Camunda.Orchest
   METHOD System.Threading.Tasks.ValueTask DisposeAsync()
   METHOD System.Void Dispose()
   METHOD static Camunda.Orchestration.Sdk.CamundaClient Create(Camunda.Orchestration.Sdk.CamundaOptions? options = null)
+  METHOD static System.IDisposable OverrideInitiationBackpressureRetry(System.Boolean retryBackpressure)
 
 TYPE Camunda.Orchestration.Sdk.CamundaConfig : sealed class
   CTOR ()
@@ -4343,6 +4348,7 @@ TYPE Camunda.Orchestration.Sdk.HistoryItemId : struct interfaces=[Camunda.Orches
 
 TYPE Camunda.Orchestration.Sdk.HttpRetryConfig : sealed class
   CTOR ()
+  PROP System.Boolean RetryInitiationBackpressure { get; init; }
   PROP System.Boolean RetryUnknownOutcome { get; init; }
   PROP System.Int32 BaseDelayMs { get; init; }
   PROP System.Int32 MaxAttempts { get; init; }
