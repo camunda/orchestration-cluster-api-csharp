@@ -1,6 +1,6 @@
 {
   "schemaVersion": "2.2.0",
-  "specHash": "sha256:39e9d3b4197e6b5b8eda4351009760c1a3da9a035a799aa25dd887944043aa50",
+  "specHash": "sha256:f309efb6f4f5d814b6d75e7e286f399a1a0c003804c59a28446b2106c90dd087",
   "semanticKeys": [
     {
       "name": "AgentDefinitionKey",
@@ -2862,6 +2862,14 @@
       ]
     },
     {
+      "operationId": "getCase",
+      "path": "/cases/{caseKey}",
+      "method": "get",
+      "tags": [
+        "Case"
+      ]
+    },
+    {
       "operationId": "getGlobalClusterVariable",
       "path": "/cluster-variables/global/{name}",
       "method": "get",
@@ -5456,6 +5464,67 @@
         "aliases": [],
         "audience": "public",
         "positional": []
+      }
+    },
+    {
+      "operationId": "getCase",
+      "path": "/cases/{caseKey}",
+      "method": "get",
+      "tags": [
+        "Case"
+      ],
+      "summary": "Get case",
+      "description": "Returns the case with its stages and stage graph.",
+      "eventuallyConsistent": true,
+      "hasRequestBody": false,
+      "requestBodyUnion": false,
+      "bodyOnly": false,
+      "pathParams": [
+        "caseKey"
+      ],
+      "queryParams": [],
+      "parameters": [
+        {
+          "name": "caseKey",
+          "in": "path",
+          "required": true,
+          "description": "The key of the case to retrieve.",
+          "schema": {
+            "$ref": "#/components/schemas/CaseKey"
+          }
+        }
+      ],
+      "requestBodyUnionRefs": [],
+      "optionalTenantIdInBody": false,
+      "optionalTenantIdInBodyVariants": [],
+      "optionalTenantIdsInBody": false,
+      "sourceFile": "cases.yaml",
+      "requestBodyContentTypes": [],
+      "successResponseSchemaRef": "CaseResult",
+      "successStatus": 200,
+      "vendorExtensions": {
+        "x-eventually-consistent": true,
+        "x-required-permissions": [
+          {
+            "resourceType": "PROCESS_DEFINITION",
+            "permissionType": "READ_PROCESS_INSTANCE"
+          }
+        ],
+        "x-added-in-version": "8.11",
+        "x-scope": "physical-tenant"
+      },
+      "cli": {
+        "resource": "case",
+        "verb": "get",
+        "command": [
+          "case",
+          "get"
+        ],
+        "aliases": [],
+        "audience": "public",
+        "positional": [
+          "caseKey"
+        ]
       }
     },
     {
@@ -27590,8 +27659,9 @@
           ]
         },
         "stages": {
-          "description": "Filters cases by their stages. A case matches an entry when at least one of its\nstages matches all properties of that entry. The case must match all entries.\n",
+          "description": "Filters cases by their stages. A case matches an entry when at least one of its\nstages matches all properties of that entry. The case must match all entries.\nAt most 10 entries are allowed; a request with more is rejected with a 400\n`INVALID_ARGUMENT`.\n",
           "type": "array",
+          "maxItems": 10,
           "items": {
             "$ref": "#/components/schemas/CaseStageFilter"
           }
@@ -35708,7 +35778,8 @@
         "BPMN_ELEMENT",
         "EXECUTION_LISTENER",
         "TASK_LISTENER",
-        "AD_HOC_SUB_PROCESS"
+        "AD_HOC_SUB_PROCESS",
+        "CALL_ACTIVITY_STUB"
       ]
     },
     "JobKindExactMatch": {
@@ -42472,7 +42543,7 @@
           "type": "object"
         },
         "local": {
-          "description": "If set to `true`, the variables are merged strictly into the local scope (as specified\nby the `elementInstanceKey`). Otherwise, the variables are propagated to upper scopes\nand set at the outermost one.\n\nLet's consider the following example:\nThere are two scopes '1' and '2'. Scope '1' is the parent scope of '2'. The effective\nvariables of the scopes are:\n1 => { \"foo\" : 2 }\n2 => { \"bar\" : 1 }\n\nAn update request with elementInstanceKey as '2', variables { \"foo\": 5 }, and local set\nto `true` leaves scope '1' unchanged and adjusts scope '2' to { \"bar\": 1, \"foo\": 5 }. By\ndefault, with local set to `false`, scope '1' will be { \"foo\": 5 } and scope '2' will be\n{ \"bar\": 1 }.",
+          "description": "If set to `true`, the variables are written only to the scope given by the\n`elementInstanceKey`. Parent scopes are not changed.\n\nIf set to `false`, each variable is written to the closest scope that already has a\nvariable with that name. The search starts at the given scope and continues through its\nparent scopes up to the process instance. If no scope has such a variable, it is created\nin the process instance scope.\n\nLet's consider the following example:\nThere are two scopes '1' and '2'. Scope '1' is the parent scope of '2'. The effective\nvariables of the scopes are:\n1 => { \"foo\" : 2 }\n2 => { \"bar\" : 1 }\n\nAn update request with elementInstanceKey as '2', variables { \"foo\": 5 }, and local set\nto `true` leaves scope '1' unchanged and adjusts scope '2' to { \"bar\": 1, \"foo\": 5 }. By\ndefault, with local set to `false`, scope '1' will be { \"foo\": 5 } and scope '2' will be\n{ \"bar\": 1 }.",
           "type": "boolean",
           "default": false
         },
@@ -46197,8 +46268,8 @@
   "integrity": {
     "totalSemanticKeys": 48,
     "totalUnions": 81,
-    "totalOperations": 255,
-    "totalEventuallyConsistent": 98,
+    "totalOperations": 256,
+    "totalEventuallyConsistent": 99,
     "totalDeprecatedEnumSchemas": 2,
     "totalSemanticProviders": 23,
     "totalSchemas": 832
