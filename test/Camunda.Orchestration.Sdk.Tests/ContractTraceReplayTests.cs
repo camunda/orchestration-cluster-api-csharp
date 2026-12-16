@@ -29,6 +29,20 @@ public class ContractTraceReplayTests
     public static IEnumerable<object[]> SettleCases() => Cases("settle");
     public static IEnumerable<object[]> HandlerCases() => Cases("handler");
 
+    // The initiation admission limiter (cap / overflow, Ada #85) is not implemented in this SDK:
+    // its enabled-limiter cases are not replayed until it is (see the follow-up issue in
+    // ContractTraces/README.md). Every other initiation case is.
+    private static readonly string[] UnportedInitiationCases =
+    [
+        "cap-fail-fast",
+        "cap-block-with-deadline",
+        "cap-block-expired-wait-rejected-on-free-slot",
+        "cap-block-zero-wait-is-fail-fast",
+    ];
+
+    public static IEnumerable<object[]> InitiationCases() =>
+        Cases("initiation").Where(c => !UnportedInitiationCases.Contains((string)c[0]));
+
     [Fact]
     public void EveryTraceFileHasCasesAndNamesTheExpectedMachine()
     {
@@ -42,6 +56,7 @@ public class ContractTraceReplayTests
             ["http_gate"] = "httpGate",
             ["settle"] = "settle",
             ["handler"] = "handler",
+            ["initiation"] = "initiation",
         };
         foreach (var (file, machine) in machines)
         {
@@ -49,6 +64,15 @@ public class ContractTraceReplayTests
             Assert.Equal(machine, root["machine"]!.GetValue<string>());
             Assert.NotEmpty(root["cases"]!.AsArray());
         }
+
+        // Exactly the unported cases are skipped, and each of them uses the admission limiter.
+        var initiation = Load("initiation")["cases"]!.AsArray();
+        Assert.All(UnportedInitiationCases, n => Assert.True(
+            initiation.Single(c => c!["name"]!.GetValue<string>() == n)!["initial"]!["enabled"]!.GetValue<bool>(), n));
+        Assert.Equal(
+            UnportedInitiationCases.OrderBy(n => n, StringComparer.Ordinal),
+            initiation.Where(c => c!["initial"]!["enabled"]!.GetValue<bool>())
+                .Select(c => c!["name"]!.GetValue<string>()).OrderBy(n => n, StringComparer.Ordinal));
 
         // Every vendored trace file is replayed: a newly vendored machine fails here until it has a replay.
         var vendored = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "ContractTraces"), "*.json")
@@ -187,6 +211,8 @@ public class ContractTraceReplayTests
                 case "classifyStatus":
                     output["isRetryable"] = Kernel.IsRetryableStatus(Long(ev, "status"));
                     output["isBackpressure"] = Kernel.IsBackpressureStatus(Long(ev, "status"));
+                    output["notApplied"] = Kernel.IsNotAppliedStatus(Long(ev, "status"));
+                    output["outcomeUnknown"] = Kernel.IsOutcomeUnknownStatus(Long(ev, "status"));
                     break;
                 case "classifyJobCommand":
                     output["retryable"] = Kernel.IsJobCommandRetryable(Long(ev, "status"), Bool(ev, "requestSent"));
@@ -218,7 +244,9 @@ public class ContractTraceReplayTests
                         },
                         Bool(ev, "fenced"),
                         Bool(ev, "sawUnknown"),
-                        Bool(ev, "withinCutoff"));
+                        Bool(ev, "withinCutoff"),
+                        ev["idempotent"]?.GetValue<bool>() ?? true,
+                        ev["retryUnknownOutcome"]?.GetValue<bool>() ?? false);
                     output["action"] = d.Action switch
                     {
                         RetryAction.Done => "done",
@@ -240,6 +268,93 @@ public class ContractTraceReplayTests
                     throw Unknown(ev);
             }
             return (output, new JsonObject());
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(InitiationCases))]
+    public void Initiation(string name)
+    {
+        var c = Case("initiation", name);
+        var init = c["initial"]!;
+        Assert.False(Bool(init, "enabled"));
+        // Initiating calls are ungated: they never touch the activation HTTP gate.
+        var gate = HttpGateState.Make(false);
+        Replay(c, ev =>
+        {
+            var output = new JsonObject();
+            switch (Type(ev))
+            {
+                case "acquire":
+                    // Limiter off: always admitted, nothing counted.
+                    output["admission"] = "admitted";
+                    break;
+                case "release":
+                    break;
+                case "step":
+                    var d = Kernel.InitiationStep(
+                        Long(ev, "attempt"), Long(ev, "status"), Bool(ev, "requestSent"),
+                        Long(init, "maxAttempts"), Long(init, "baseMs"), Long(init, "maxDelayMs"),
+                        sawUnknown: Bool(ev, "sawUnknown"),
+                        idempotent: ev["idempotent"]?.GetValue<bool>() ?? false,
+                        retryUnknownOutcome: Bool(ev, "retryUnknownOutcome"),
+                        retryBackpressure: Bool(ev, "retryBackpressure"));
+                    output["action"] = d.Action switch
+                    {
+                        RetryAction.Done => "done",
+                        RetryAction.Retry => "retry",
+                        _ => "giveUp",
+                    };
+                    output["reason"] = d.Reason switch
+                    {
+                        GiveUpReason.None => "none",
+                        GiveUpReason.Exhausted => "exhausted",
+                        GiveUpReason.OutcomeUnknown => "outcomeUnknown",
+                        GiveUpReason.NotFound => "notFound",
+                        _ => "terminal",
+                    };
+                    output["delayMs"] = d.DelayMs;
+                    output["nextAttempt"] = d.NextAttempt;
+                    break;
+                case "outcome":
+                    // Activation outcomes feed the activation gate; initiating outcomes go to the
+                    // caller; exempt calls feed nothing.
+                    var cls = Str(ev, "class");
+                    var status = Long(ev, "status");
+                    if (cls == "activation")
+                    {
+                        if (Kernel.IsBackpressureStatus(status))
+                            gate.OnHttpBackpressure(Long(ev, "nowMs"));
+                        else if (status is >= 200 and <= 299)
+                            gate.OnHttpHealthy(Long(ev, "nowMs"));
+                    }
+                    output["route"] = cls switch
+                    {
+                        "activation" => "httpGate",
+                        "initiation" => "caller",
+                        "exempt" => "none",
+                        var other => throw new InvalidOperationException($"unknown class {other}"),
+                    };
+                    break;
+                default:
+                    throw Unknown(ev);
+            }
+            return (output, new JsonObject
+            {
+                ["enabled"] = false,
+                ["cap"] = Long(init, "cap"),
+                ["overflow"] = Str(init, "overflow"),
+                ["maxWaitMs"] = Long(init, "maxWaitMs"),
+                ["inFlight"] = 0,
+                ["activationGate"] = new JsonObject
+                {
+                    ["unlimited"] = gate.Unlimited,
+                    ["permitsMax"] = gate.ReportedPermitsMax,
+                    ["inFlight"] = gate.InFlight,
+                    ["severity"] = Severity(gate.Severity),
+                    ["consecutive"] = gate.Consecutive,
+                },
+            });
         });
     }
 

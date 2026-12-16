@@ -6,26 +6,26 @@
       "name": "status-classification",
       "initial": {},
       "steps": [
-        { "event": { "type": "classifyStatus", "status": -1 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 0 }, "output": { "isRetryable": true, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 1 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 200 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 201 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 204 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 400 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 401 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 403 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 404 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 408 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 409 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 429 }, "output": { "isRetryable": true, "isBackpressure": true }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 500 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 501 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 502 }, "output": { "isRetryable": true, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 503 }, "output": { "isRetryable": true, "isBackpressure": true }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 504 }, "output": { "isRetryable": true, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 505 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} },
-        { "event": { "type": "classifyStatus", "status": 599 }, "output": { "isRetryable": false, "isBackpressure": false }, "state": {} }
+        { "event": { "type": "classifyStatus", "status": -1 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 0 }, "output": { "isRetryable": true, "isBackpressure": false, "notApplied": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 1 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 200 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 201 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 204 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 400 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 401 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 403 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 404 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 408 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 409 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 429 }, "output": { "isRetryable": true, "isBackpressure": true, "notApplied": true, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 500 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": true }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 501 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": true }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 502 }, "output": { "isRetryable": true, "isBackpressure": false, "notApplied": false, "outcomeUnknown": true }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 503 }, "output": { "isRetryable": true, "isBackpressure": true, "notApplied": true, "outcomeUnknown": false }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 504 }, "output": { "isRetryable": true, "isBackpressure": false, "notApplied": false, "outcomeUnknown": true }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 505 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": true }, "state": {} },
+        { "event": { "type": "classifyStatus", "status": 599 }, "output": { "isRetryable": false, "isBackpressure": false, "notApplied": false, "outcomeUnknown": true }, "state": {} }
       ]
     },
     {
@@ -222,74 +222,145 @@
       "name": "ordinary-429-then-success",
       "initial": { "class": "ordinary", "maxAttempts": 4, "baseMs": 100, "maxDelayMs": 2000 },
       "steps": [
-        { "event": { "type": "step", "attempt": 1, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
-        { "event": { "type": "step", "attempt": 2, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": {} },
-        { "event": { "type": "step", "attempt": 3, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 400, "nextAttempt": 4 }, "state": {} },
-        { "event": { "type": "step", "attempt": 4, "status": 200, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 4 }, "state": {} }
+        { "event": { "type": "step", "attempt": 1, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": {} },
+        { "event": { "type": "step", "attempt": 3, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 400, "nextAttempt": 4 }, "state": {} },
+        { "event": { "type": "step", "attempt": 4, "status": 200, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 4 }, "state": {} }
       ]
     },
     {
       "name": "ordinary-504-then-exhausted",
       "initial": { "class": "ordinary", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
       "steps": [
-        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
-        { "event": { "type": "step", "attempt": 2, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": {} },
-        { "event": { "type": "step", "attempt": 3, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "giveUp", "reason": "exhausted", "delayMs": 0, "nextAttempt": 3 }, "state": {} }
+        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": {} },
+        { "event": { "type": "step", "attempt": 3, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "giveUp", "reason": "exhausted", "delayMs": 0, "nextAttempt": 3 }, "state": {} }
       ]
     },
     {
       "name": "ordinary-400-terminal",
       "initial": { "class": "ordinary", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
       "steps": [
-        { "event": { "type": "step", "attempt": 1, "status": 400, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "giveUp", "reason": "terminal", "delayMs": 0, "nextAttempt": 1 }, "state": {} }
+        { "event": { "type": "step", "attempt": 1, "status": 400, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "giveUp", "reason": "terminal", "delayMs": 0, "nextAttempt": 1 }, "state": {} }
+      ]
+    },
+    {
+      "name": "create-504-no-retry",
+      "initial": { "class": "ordinary", "maxAttempts": 4, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": false, "retryUnknownOutcome": false }, "output": { "action": "giveUp", "reason": "outcomeUnknown", "delayMs": 0, "nextAttempt": 1 }, "state": {} }
+      ]
+    },
+    {
+      "name": "create-502-no-retry",
+      "initial": { "class": "ordinary", "maxAttempts": 4, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 502, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": false, "retryUnknownOutcome": false }, "output": { "action": "giveUp", "reason": "outcomeUnknown", "delayMs": 0, "nextAttempt": 1 }, "state": {} }
+      ]
+    },
+    {
+      "name": "create-500-outcome-unknown",
+      "initial": { "class": "ordinary", "maxAttempts": 4, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 500, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": false, "retryUnknownOutcome": false }, "output": { "action": "giveUp", "reason": "outcomeUnknown", "delayMs": 0, "nextAttempt": 1 }, "state": {} }
+      ]
+    },
+    {
+      "name": "create-connect-refused-retried",
+      "initial": { "class": "ordinary", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 0, "requestSent": false, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": false, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 200, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": false, "retryUnknownOutcome": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 2 }, "state": {} }
+      ]
+    },
+    {
+      "name": "create-reset-after-send-no-retry",
+      "initial": { "class": "ordinary", "maxAttempts": 4, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 0, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": false, "retryUnknownOutcome": false }, "output": { "action": "giveUp", "reason": "outcomeUnknown", "delayMs": 0, "nextAttempt": 1 }, "state": {} }
+      ]
+    },
+    {
+      "name": "search-504-retried",
+      "initial": { "class": "ordinary", "maxAttempts": 4, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": {} },
+        { "event": { "type": "step", "attempt": 3, "status": 200, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 3 }, "state": {} }
+      ]
+    },
+    {
+      "name": "search-reset-after-send-retried",
+      "initial": { "class": "ordinary", "maxAttempts": 4, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 0, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 200, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 2 }, "state": {} }
+      ]
+    },
+    {
+      "name": "create-504-opt-in-retried",
+      "initial": { "class": "ordinary", "maxAttempts": 4, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": false, "retryUnknownOutcome": true }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": true, "withinCutoff": false, "idempotent": false, "retryUnknownOutcome": true }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": {} },
+        { "event": { "type": "step", "attempt": 3, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": true, "withinCutoff": false, "idempotent": false, "retryUnknownOutcome": true }, "output": { "action": "retry", "reason": "none", "delayMs": 400, "nextAttempt": 4 }, "state": {} },
+        { "event": { "type": "step", "attempt": 4, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": true, "withinCutoff": false, "idempotent": false, "retryUnknownOutcome": true }, "output": { "action": "giveUp", "reason": "outcomeUnknown", "delayMs": 0, "nextAttempt": 4 }, "state": {} }
+      ]
+    },
+    {
+      "name": "create-504-opt-in-then-success",
+      "initial": { "class": "ordinary", "maxAttempts": 4, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": false, "retryUnknownOutcome": true }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 201, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": true, "withinCutoff": false, "idempotent": false, "retryUnknownOutcome": true }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 2 }, "state": {} }
       ]
     },
     {
       "name": "job-504-outcome-unknown-unfenced-fail",
       "initial": { "class": "jobCommand", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
       "steps": [
-        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "command": "fail", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "giveUp", "reason": "outcomeUnknown", "delayMs": 0, "nextAttempt": 1 }, "state": {} }
+        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "command": "fail", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "giveUp", "reason": "outcomeUnknown", "delayMs": 0, "nextAttempt": 1 }, "state": {} }
       ]
     },
     {
       "name": "job-504-complete-retries",
       "initial": { "class": "jobCommand", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
       "steps": [
-        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
-        { "event": { "type": "step", "attempt": 2, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": true, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": {} },
-        { "event": { "type": "step", "attempt": 3, "status": 200, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": true, "withinCutoff": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 3 }, "state": {} }
+        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 504, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": true, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": {} },
+        { "event": { "type": "step", "attempt": 3, "status": 200, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": true, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 3 }, "state": {} }
       ]
     },
     {
       "name": "job-429-then-exhausted",
       "initial": { "class": "jobCommand", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
       "steps": [
-        { "event": { "type": "step", "attempt": 1, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
-        { "event": { "type": "step", "attempt": 2, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": {} },
-        { "event": { "type": "step", "attempt": 3, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "giveUp", "reason": "exhausted", "delayMs": 0, "nextAttempt": 3 }, "state": {} }
+        { "event": { "type": "step", "attempt": 1, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": {} },
+        { "event": { "type": "step", "attempt": 3, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "giveUp", "reason": "exhausted", "delayMs": 0, "nextAttempt": 3 }, "state": {} }
       ]
     },
     {
       "name": "job-404-first-attempt-not-found",
       "initial": { "class": "jobCommand", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
       "steps": [
-        { "event": { "type": "step", "attempt": 1, "status": 404, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "giveUp", "reason": "notFound", "delayMs": 0, "nextAttempt": 1 }, "state": {} }
+        { "event": { "type": "step", "attempt": 1, "status": 404, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "giveUp", "reason": "notFound", "delayMs": 0, "nextAttempt": 1 }, "state": {} }
       ]
     },
     {
       "name": "job-429-then-404-done-on-retry",
       "initial": { "class": "jobCommand", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
       "steps": [
-        { "event": { "type": "step", "attempt": 1, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
-        { "event": { "type": "step", "attempt": 2, "status": 404, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 2 }, "state": {} }
+        { "event": { "type": "step", "attempt": 1, "status": 429, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 404, "requestSent": true, "command": "complete", "fenced": false, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 2 }, "state": {} }
       ]
     },
     {
       "name": "job-429-then-409-fenced-superseded",
       "initial": { "class": "jobCommand", "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
       "steps": [
-        { "event": { "type": "step", "attempt": 1, "status": 429, "requestSent": true, "command": "complete", "fenced": true, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
-        { "event": { "type": "step", "attempt": 2, "status": 409, "requestSent": true, "command": "complete", "fenced": true, "sawUnknown": false, "withinCutoff": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 2 }, "state": {} }
+        { "event": { "type": "step", "attempt": 1, "status": 429, "requestSent": true, "command": "complete", "fenced": true, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": {} },
+        { "event": { "type": "step", "attempt": 2, "status": 409, "requestSent": true, "command": "complete", "fenced": true, "sawUnknown": false, "withinCutoff": false, "idempotent": true, "retryUnknownOutcome": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 2 }, "state": {} }
       ]
     }
   ]

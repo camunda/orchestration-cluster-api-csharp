@@ -70,6 +70,14 @@ public sealed class HttpRetryConfig
     /// then fails with <see cref="OutcomeUnknownException"/> after one attempt.
     /// </summary>
     public bool RetryUnknownOutcome { get; init; } = ConfigSchema.BoolDefault(ConfigKeys.RetryUnknownOutcome);
+
+    /// <summary>
+    /// Whether an initiating call (createProcessInstance, createDeployment, publishMessage,
+    /// broadcastSignal) answered 429/503 is retried with this backoff and budget. Off by default:
+    /// the call is sent once and fails with <see cref="BackpressureException"/>. With it on, a
+    /// spent budget still raises <see cref="BackpressureException"/>.
+    /// </summary>
+    public bool RetryInitiationBackpressure { get; init; } = ConfigSchema.BoolDefault(ConfigKeys.InitiationRetryBackpressure);
 }
 
 public sealed class BackpressureConfig

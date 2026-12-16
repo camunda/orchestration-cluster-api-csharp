@@ -238,6 +238,12 @@ internal static class Kernel
 
     public static bool IsBackpressureStatus(long status) => status is 429 or 503;
 
+    /// <summary>A status that proves the call was not applied: 429 or 503.</summary>
+    public static bool IsNotAppliedStatus(long status) => status is 429 or 503;
+
+    /// <summary>A status whose outcome is unknown: a 5xx other than 503.</summary>
+    public static bool IsOutcomeUnknownStatus(long status) => status >= 500 && status != 503;
+
     /// <summary>Delay before the retry that follows attempt <paramref name="attempt"/> (1-based), no jitter.</summary>
     public static int RetryDelayMs(long attempt, long baseMs, long maxDelayMs)
     {
@@ -276,7 +282,9 @@ internal static class Kernel
         RetryCommand command = RetryCommand.Complete,
         bool fenced = false,
         bool sawUnknown = false,
-        bool withinCutoff = false)
+        bool withinCutoff = false,
+        bool idempotent = true,
+        bool retryUnknownOutcome = false)
     {
         var a = KernelLimits.Clamp(attempt, 1, KernelLimits.MaxAttempts);
         var cap = KernelLimits.Clamp(maxAttempts, 1, KernelLimits.MaxAttempts);
@@ -312,6 +320,21 @@ internal static class Kernel
             return Stop(GiveUpReason.Terminal);
         }
 
+        if (!idempotent)
+        {
+            // A non-idempotent call is resent only when it was certainly not applied, or after an
+            // unknown outcome when opted in (call.no-retry-after-unknown).
+            if (IsJobCommandRetryable(status, requestSent)
+                || (retryUnknownOutcome && IsRetryableStatus(status) && IsJobCommandOutcomeUnknown(status, requestSent)))
+            {
+                if (a < cap && a < KernelLimits.MaxAttempts)
+                    return RetryNow();
+                return Stop(unknownNow ? GiveUpReason.OutcomeUnknown : GiveUpReason.Exhausted);
+            }
+            // A later rejection does not show the earlier unknown attempt was not applied.
+            return Stop(unknownNow ? GiveUpReason.OutcomeUnknown : GiveUpReason.Terminal);
+        }
+
         if (IsRetryableStatus(status))
         {
             if (a < cap && a < KernelLimits.MaxAttempts)
@@ -319,6 +342,34 @@ internal static class Kernel
             return Stop(GiveUpReason.Exhausted);
         }
         return Stop(GiveUpReason.Terminal);
+    }
+
+    /// <summary>
+    /// The retry step of an initiating call (createProcessInstance, createDeployment,
+    /// publishMessage, broadcastSignal): a 429/503 fails fast (initiate.fail-fast) unless
+    /// <paramref name="retryBackpressure"/> is set (initiate.retry-backpressure); everything
+    /// else is <see cref="Step"/> for an ordinary call.
+    /// </summary>
+    public static KernelRetryDecision InitiationStep(
+        long attempt,
+        long status,
+        bool requestSent,
+        long maxAttempts,
+        long baseMs,
+        long maxDelayMs,
+        bool sawUnknown = false,
+        bool idempotent = false,
+        bool retryUnknownOutcome = false,
+        bool retryBackpressure = false)
+    {
+        if (IsBackpressureStatus(status) && !retryBackpressure)
+            return new KernelRetryDecision(
+                RetryAction.GiveUp,
+                sawUnknown ? GiveUpReason.OutcomeUnknown : GiveUpReason.Terminal,
+                0,
+                KernelLimits.Clamp(attempt, 1, KernelLimits.MaxAttempts));
+        return Step(CallClass.Ordinary, attempt, status, requestSent, maxAttempts, baseMs, maxDelayMs,
+            sawUnknown: sawUnknown, idempotent: idempotent, retryUnknownOutcome: retryUnknownOutcome);
     }
 
     // -- gate clock ---------------------------------------------------------

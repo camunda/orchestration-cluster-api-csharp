@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "machine": "initiation",
+  "cases": [
+    {
+      "name": "default-is-ungated-no-admission-wait",
+      "initial": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "admitted" }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "admitted" }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "admitted" }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "admitted" }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "admitted" }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "release" }, "output": {}, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } }
+      ]
+    },
+    {
+      "name": "default-backpressure-fails-fast",
+      "initial": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "admitted" }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "step", "attempt": 1, "status": 429, "requestSent": true, "sawUnknown": false, "retryUnknownOutcome": false, "retryBackpressure": false }, "output": { "action": "giveUp", "reason": "terminal", "delayMs": 0, "nextAttempt": 1 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "step", "attempt": 1, "status": 503, "requestSent": true, "sawUnknown": false, "retryUnknownOutcome": false, "retryBackpressure": false }, "output": { "action": "giveUp", "reason": "terminal", "delayMs": 0, "nextAttempt": 1 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "step", "attempt": 2, "status": 429, "requestSent": true, "sawUnknown": true, "retryUnknownOutcome": false, "retryBackpressure": false }, "output": { "action": "giveUp", "reason": "outcomeUnknown", "delayMs": 0, "nextAttempt": 2 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } }
+      ]
+    },
+    {
+      "name": "create-503-fails-fast",
+      "initial": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 503, "requestSent": true, "sawUnknown": false, "retryUnknownOutcome": false, "retryBackpressure": false }, "output": { "action": "giveUp", "reason": "terminal", "delayMs": 0, "nextAttempt": 1 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } }
+      ]
+    },
+    {
+      "name": "opt-in-create-503-retried",
+      "initial": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 503, "requestSent": true, "sawUnknown": false, "retryUnknownOutcome": false, "retryBackpressure": true }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "step", "attempt": 2, "status": 429, "requestSent": true, "sawUnknown": false, "retryUnknownOutcome": false, "retryBackpressure": true }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "step", "attempt": 3, "status": 200, "requestSent": true, "sawUnknown": false, "retryUnknownOutcome": false, "retryBackpressure": true }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 3 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } }
+      ]
+    },
+    {
+      "name": "opt-in-create-503-exhausted",
+      "initial": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 503, "requestSent": true, "sawUnknown": false, "retryUnknownOutcome": false, "retryBackpressure": true }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "step", "attempt": 2, "status": 503, "requestSent": true, "sawUnknown": false, "retryUnknownOutcome": false, "retryBackpressure": true }, "output": { "action": "retry", "reason": "none", "delayMs": 200, "nextAttempt": 3 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "step", "attempt": 3, "status": 503, "requestSent": true, "sawUnknown": false, "retryUnknownOutcome": false, "retryBackpressure": true }, "output": { "action": "giveUp", "reason": "exhausted", "delayMs": 0, "nextAttempt": 3 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } }
+      ]
+    },
+    {
+      "name": "default-other-statuses-follow-retry-kernel",
+      "initial": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "step", "attempt": 1, "status": 200, "requestSent": true, "sawUnknown": false, "retryUnknownOutcome": false, "retryBackpressure": false }, "output": { "action": "done", "reason": "none", "delayMs": 0, "nextAttempt": 1 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "step", "attempt": 1, "status": 0, "requestSent": false, "sawUnknown": false, "retryUnknownOutcome": false, "retryBackpressure": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "sawUnknown": false, "retryUnknownOutcome": false, "retryBackpressure": false }, "output": { "action": "giveUp", "reason": "outcomeUnknown", "delayMs": 0, "nextAttempt": 1 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "step", "attempt": 1, "status": 504, "requestSent": true, "sawUnknown": false, "retryUnknownOutcome": true, "retryBackpressure": false }, "output": { "action": "retry", "reason": "none", "delayMs": 100, "nextAttempt": 2 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "step", "attempt": 1, "status": 400, "requestSent": true, "sawUnknown": false, "retryUnknownOutcome": false, "retryBackpressure": false }, "output": { "action": "giveUp", "reason": "terminal", "delayMs": 0, "nextAttempt": 1 }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } }
+      ]
+    },
+    {
+      "name": "routing-create-429-leaves-activation-gate",
+      "initial": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "outcome", "class": "initiation", "status": 429, "nowMs": 100 }, "output": { "route": "caller" }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "outcome", "class": "initiation", "status": 503, "nowMs": 110 }, "output": { "route": "caller" }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "outcome", "class": "exempt", "status": 429, "nowMs": 120 }, "output": { "route": "none" }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "outcome", "class": "initiation", "status": 200, "nowMs": 130 }, "output": { "route": "caller" }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "outcome", "class": "activation", "status": 429, "nowMs": 140 }, "output": { "route": "httpGate" }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": false, "permitsMax": 12, "inFlight": 0, "severity": "soft", "consecutive": 1 } } },
+        { "event": { "type": "outcome", "class": "initiation", "status": 429, "nowMs": 150 }, "output": { "route": "caller" }, "state": { "enabled": false, "cap": 256, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": false, "permitsMax": 12, "inFlight": 0, "severity": "soft", "consecutive": 1 } } }
+      ]
+    },
+    {
+      "name": "cap-fail-fast",
+      "initial": { "enabled": true, "cap": 2, "overflow": "failFast", "maxWaitMs": 0, "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "admitted" }, "state": { "enabled": true, "cap": 2, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 1, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "admitted" }, "state": { "enabled": true, "cap": 2, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 2, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "rejected" }, "state": { "enabled": true, "cap": 2, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 2, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 1000 }, "output": { "admission": "rejected" }, "state": { "enabled": true, "cap": 2, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 2, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "release" }, "output": {}, "state": { "enabled": true, "cap": 2, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 1, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "admitted" }, "state": { "enabled": true, "cap": 2, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 2, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "release" }, "output": {}, "state": { "enabled": true, "cap": 2, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 1, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "release" }, "output": {}, "state": { "enabled": true, "cap": 2, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "release" }, "output": {}, "state": { "enabled": true, "cap": 2, "overflow": "failFast", "maxWaitMs": 0, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } }
+      ]
+    },
+    {
+      "name": "cap-block-with-deadline",
+      "initial": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 50, "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "admitted" }, "state": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 50, "inFlight": 1, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "wait" }, "state": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 50, "inFlight": 1, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 49 }, "output": { "admission": "wait" }, "state": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 50, "inFlight": 1, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 50 }, "output": { "admission": "rejected" }, "state": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 50, "inFlight": 1, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "release" }, "output": {}, "state": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 50, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 10 }, "output": { "admission": "admitted" }, "state": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 50, "inFlight": 1, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } }
+      ]
+    },
+    {
+      "name": "cap-block-expired-wait-rejected-on-free-slot",
+      "initial": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 50, "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "admitted" }, "state": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 50, "inFlight": 1, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 20 }, "output": { "admission": "wait" }, "state": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 50, "inFlight": 1, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "release" }, "output": {}, "state": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 50, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 55 }, "output": { "admission": "rejected" }, "state": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 50, "inFlight": 0, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "admitted" }, "state": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 50, "inFlight": 1, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } }
+      ]
+    },
+    {
+      "name": "cap-block-zero-wait-is-fail-fast",
+      "initial": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 0, "maxAttempts": 3, "baseMs": 100, "maxDelayMs": 2000 },
+      "steps": [
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "admitted" }, "state": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 0, "inFlight": 1, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } },
+        { "event": { "type": "acquire", "waitedMs": 0 }, "output": { "admission": "rejected" }, "state": { "enabled": true, "cap": 1, "overflow": "block", "maxWaitMs": 0, "inFlight": 1, "activationGate": { "unlimited": true, "permitsMax": 0, "inFlight": 0, "severity": "healthy", "consecutive": 0 } } }
+      ]
+    }
+  ]
+}
+

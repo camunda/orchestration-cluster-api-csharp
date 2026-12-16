@@ -18,6 +18,8 @@ public class MultipartSendTests : IDisposable
             Config = new Dictionary<string, string>
             {
                 ["CAMUNDA_REST_ADDRESS"] = "https://mock.local",
+                // createDeployment fails fast on 503 by default (#719); the rewind tests need a retry.
+                ["CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE"] = "true",
             },
             HttpMessageHandler = _handler,
         });

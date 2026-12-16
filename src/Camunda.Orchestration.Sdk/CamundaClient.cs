@@ -151,6 +151,9 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 unknownOutcome: HttpRetryExecutor.NonIdempotentOperationIds.Contains(operationId)
                     ? new UnknownOutcomePolicy(operationId, retryUnknownOutcome ?? _config.HttpRetry.RetryUnknownOutcome)
                     : null,
+                initiation: HttpRetryExecutor.InitiatingOperationIds.Contains(operationId)
+                    ? new InitiationPolicy(operationId, _config.HttpRetry.RetryInitiationBackpressure)
+                    : null,
                 ct: ct);
 
             _bp.RecordHealthy();

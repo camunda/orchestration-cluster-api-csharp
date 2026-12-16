@@ -27,6 +27,7 @@ internal static class HttpRetryExecutor
         Action<Exception>? onFailure = null,
         JobRetryContext? job = null,
         UnknownOutcomePolicy? unknownOutcome = null,
+        InitiationPolicy? initiation = null,
         CancellationToken ct = default)
     {
         var attempt = 1;
@@ -63,9 +64,16 @@ internal static class HttpRetryExecutor
                 var unfencedUnknown = false;
                 if (job is null)
                 {
+                    var ordinaryStatus = OrdinaryStatus(ex);
                     decision = Kernel.Step(
-                        CallClass.Ordinary, attempt, OrdinaryStatus(ex), RequestSent(ex),
+                        CallClass.Ordinary, attempt, ordinaryStatus, RequestSent(ex),
                         config.MaxAttempts, config.BaseDelayMs, config.MaxDelayMs);
+
+                    // An initiating call rejected with backpressure fails fast unless opted in
+                    // (initiate.fail-fast / initiate.retry-backpressure, #719): no hidden queue.
+                    var initiationBackpressure = initiation is not null && Kernel.IsBackpressureStatus(ordinaryStatus);
+                    if (initiationBackpressure && !initiation!.RetryBackpressure)
+                        decision = new KernelRetryDecision(RetryAction.GiveUp, GiveUpReason.Terminal, 0, attempt);
 
                     // A non-idempotent call may already have been applied: never resend it after
                     // an unknown outcome unless opted in, and surface the distinct error (#717).
@@ -94,6 +102,14 @@ internal static class HttpRetryExecutor
                                     policy.OperationId, attempt);
                             throw Unknown(policy, attempt, ex, StatusOf(ex));
                         }
+                    }
+
+                    if (initiationBackpressure && decision.Action != RetryAction.Retry)
+                    {
+                        if (logger.IsEnabled(LogLevel.Debug))
+                            logger.LogDebug("Not retrying {Operation} after attempt {Attempt}: backpressure",
+                                initiation!.OperationId, attempt);
+                        throw Backpressure(initiation!, attempt, ex);
                     }
                 }
                 else
@@ -160,6 +176,20 @@ internal static class HttpRetryExecutor
         new($"{policy.OperationId}: outcome unknown after {attempts} attempt(s) ({ex.Message}); "
             + "the request may have been applied, reconcile before retrying",
             policy.OperationId, status, attempts, ex);
+
+    private static BackpressureException Backpressure(InitiationPolicy policy, int attempts, Exception ex) =>
+        new($"{policy.OperationId}: rejected with backpressure after {attempts} attempt(s) ({ex.Message}); "
+            + (policy.RetryBackpressure
+                ? "the retry budget is spent"
+                : "not applied and not retried, try again later or enable RetryInitiationBackpressure"),
+            policy.OperationId, StatusOf(ex), attempts, ex);
+
+    /// <summary>
+    /// Operation ids of initiating calls: on 429/503 they fail fast with
+    /// <see cref="BackpressureException"/> unless <see cref="HttpRetryConfig.RetryInitiationBackpressure"/> is set.
+    /// </summary>
+    internal static readonly IReadOnlySet<string> InitiatingOperationIds =
+        new HashSet<string>(StringComparer.Ordinal) { "createProcessInstance", "createDeployment", "publishMessage", "broadcastSignal" };
 
     /// <summary>The HTTP status a failure carries, from either SDK or HttpRequestException.</summary>
     internal static int? StatusOf(Exception ex) => ex switch
@@ -320,6 +350,9 @@ internal sealed class JobRetryContext
 
 /// <summary>Unknown-outcome handling for a non-idempotent call.</summary>
 internal sealed record UnknownOutcomePolicy(string OperationId, bool Retry);
+
+/// <summary>Backpressure handling for an initiating call (#719).</summary>
+internal sealed record InitiationPolicy(string OperationId, bool RetryBackpressure);
 
 /// <summary>A retry classification: whether a failure is retryable, and why.</summary>
 public readonly record struct RetryDecision(bool Retryable, string Reason);
