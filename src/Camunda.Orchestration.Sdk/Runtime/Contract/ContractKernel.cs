@@ -325,7 +325,7 @@ internal static class Kernel
             // A non-idempotent call is resent only when it was certainly not applied, or after an
             // unknown outcome when opted in (call.no-retry-after-unknown).
             if (IsJobCommandRetryable(status, requestSent)
-                || (retryUnknownOutcome && IsRetryableStatus(status) && IsJobCommandOutcomeUnknown(status, requestSent)))
+                || (retryUnknownOutcome && IsJobCommandOutcomeUnknown(status, requestSent)))
             {
                 if (a < cap && a < KernelLimits.MaxAttempts)
                     return RetryNow();

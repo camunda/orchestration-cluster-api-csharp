@@ -1,4 +1,5 @@
 using System.Net;
+using Camunda.Orchestration.Sdk.Contract;
 using Microsoft.Extensions.Configuration;
 
 namespace Camunda.Orchestration.Sdk.Tests;
@@ -226,5 +227,25 @@ public class CreateProcessInstanceUnknownOutcomeTests
         Assert.Equal(4, h.Requests.Count);
         // Exactly one public CreateProcessInstanceAsync: the override lives under its own name.
         Assert.Single(typeof(CamundaClient).GetMethods(), m => m.Name == nameof(CamundaClient.CreateProcessInstanceAsync));
+    }
+
+    [Theory]
+    [InlineData(500, true)]
+    [InlineData(502, true)]
+    [InlineData(504, true)]
+    [InlineData(0, true)]
+    public void Kernel_OptedInUnknownOutcome_RetriesEveryUnknownStatus(int status, bool sent)
+    {
+        // The kernel must agree with the executor: once opted in, every unknown outcome (a plain
+        // 500 included) may use the remaining budget.
+        var d = Kernel.Step(
+            CallClass.Ordinary, 1, status, sent, 3, 1, 10,
+            idempotent: false, retryUnknownOutcome: true);
+        Assert.Equal(RetryAction.Retry, d.Action);
+
+        var off = Kernel.Step(
+            CallClass.Ordinary, 1, status, sent, 3, 1, 10,
+            idempotent: false, retryUnknownOutcome: false);
+        Assert.NotEqual(RetryAction.Retry, off.Action);
     }
 }

@@ -32,6 +32,9 @@ internal static class HttpRetryExecutor
     {
         var attempt = 1;
         var sawUnknown = false;
+        // Any initiating call (not only non-idempotent ones) whose earlier attempt had an unknown
+        // outcome must not later be reported as "not applied" backpressure.
+        var initiationSawUnknown = false;
         int? lastStatus = null;
 
         while (true)
@@ -104,12 +107,28 @@ internal static class HttpRetryExecutor
                         }
                     }
 
+                    if (initiationBackpressure && decision.Action != RetryAction.Retry && initiationSawUnknown)
+                    {
+                        if (logger.IsEnabled(LogLevel.Debug))
+                            logger.LogDebug("Not retrying {Operation} after attempt {Attempt}: backpressure after an unknown outcome",
+                                initiation!.OperationId, attempt);
+                        throw Unknown(new UnknownOutcomePolicy(initiation!.OperationId, false), attempt, ex,
+                            StatusOf(ex) ?? lastStatus);
+                    }
+
                     if (initiationBackpressure && decision.Action != RetryAction.Retry)
                     {
                         if (logger.IsEnabled(LogLevel.Debug))
                             logger.LogDebug("Not retrying {Operation} after attempt {Attempt}: backpressure",
                                 initiation!.OperationId, attempt);
                         throw Backpressure(initiation!, attempt, ex);
+                    }
+
+                    if (initiation is not null && IsOutcomeUnknownOrdinary(ex))
+                    {
+                        initiationSawUnknown = true;
+                        if (StatusOf(ex) is { } ius)
+                            lastStatus = ius;
                     }
                 }
                 else

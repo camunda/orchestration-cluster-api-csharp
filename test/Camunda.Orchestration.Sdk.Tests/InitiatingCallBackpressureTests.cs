@@ -19,6 +19,7 @@ public class InitiatingCallBackpressureTests
     private const string ResourceExhausted500 = """{"type":"about:blank","title":"RESOURCE_EXHAUSTED","status":500,"detail":"busy"}""";
 
     private static readonly string[] InitiatingOps = ["createProcessInstance", "createDeployment", "publishMessage", "broadcastSignal"];
+    private static readonly string[] UnknownKinds = ["504", "transport"];
     private static readonly string[] Signals = ["429", "503", "500-RESOURCE_EXHAUSTED"];
 
     public static IEnumerable<object[]> Operations() => InitiatingOps.Select(o => new object[] { o });
@@ -180,6 +181,33 @@ public class InitiatingCallBackpressureTests
 
         Assert.Equal(2, h.Requests.Count);
         Assert.Equal(429, ex.Status);
+    }
+
+    public static IEnumerable<object[]> RetriedInitiatingOpsUnknownsAndSignals() =>
+        from op in InitiatingOps.Where(o => o != "createProcessInstance")
+        from unknown in UnknownKinds
+        from signal in Signals
+        select new object[] { op, unknown, signal };
+
+    [Theory]
+    [MemberData(nameof(RetriedInitiatingOpsUnknownsAndSignals))]
+    public async Task UnknownOutcomeThenBackpressure_AnyInitiatingCall_IsOutcomeUnknown(string op, string unknown, string signal)
+    {
+        // Deployments, messages and signals are retried after an unknown outcome; a later
+        // backpressure rejection must not claim the call was not applied.
+        var h = new MockHttpMessageHandler();
+        if (unknown == "504")
+            h.Enqueue(HttpStatusCode.GatewayTimeout, """{"title":"x","status":504}""");
+        else
+            h.Enqueue(new Func<HttpRequestMessage, HttpResponseMessage>(_ => throw new HttpRequestException(HttpRequestError.ResponseEnded, "reset")));
+        Enqueue(h, 3, signal);
+        using var client = CreateClient(h);
+
+        var ex = await Assert.ThrowsAsync<OutcomeUnknownException>(() => Call(client, op));
+
+        Assert.Equal(2, h.Requests.Count);
+        Assert.Equal(op, ex.OperationId);
+        Assert.Equal(signal == "429" ? 429 : signal == "503" ? 503 : 500, ex.Status);
     }
 
     [Theory]

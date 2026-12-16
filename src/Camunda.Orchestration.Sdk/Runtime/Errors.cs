@@ -55,8 +55,8 @@ public sealed class OutcomeUnknownException : CamundaSdkException
 /// <summary>
 /// Thrown when an initiating call (createProcessInstance, createDeployment, publishMessage,
 /// broadcastSignal) was rejected with backpressure (429, 503, or 500 RESOURCE_EXHAUSTED). The
-/// server did not apply it. By default the SDK sends such a call once and does not queue or retry
-/// it, so the caller decides when to try again; with <c>RetryInitiationBackpressure</c>
+/// server did not apply it. By default the SDK does not retry such a call, so the caller decides when
+/// to try again (it may still wait for a permit from the adaptive backpressure gate before it is sent); with <c>RetryInitiationBackpressure</c>
 /// (<c>CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE</c>) it is retried within the HTTP retry budget
 /// and this is raised once the budget is spent. <see cref="Exception.InnerException"/> is the last
 /// underlying failure.
