@@ -506,7 +506,7 @@ All other operations keep the retry policy above.
 | `CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS` | `3` | Total attempts (initial + retries) |
 | `CAMUNDA_SDK_HTTP_RETRY_BASE_DELAY_MS` | `100` | Base backoff delay (ms) |
 | `CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS` | `2000` | Maximum backoff cap (ms) |
-| `CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME` | `false` | Resend non-idempotent `createProcessInstance` after an unknown outcome (500/502/504, timeout or reset after send). Off: one attempt, then `OutcomeUnknownException`. Per call: `CreateProcessInstanceAsync(body, retryUnknownOutcome: true)` |
+| `CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME` | `false` | Resend non-idempotent `createProcessInstance` after an unknown outcome (500/502/504, timeout or reset after send). Off: one attempt, then `OutcomeUnknownException`. Per call: `CreateProcessInstanceWithUnknownOutcomeRetryAsync(body, retryUnknownOutcome: true)` |
 
 ### Global Backpressure (Adaptive Concurrency)
 

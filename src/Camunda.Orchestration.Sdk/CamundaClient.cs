@@ -169,7 +169,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     /// request was sent fails at once with <see cref="OutcomeUnknownException"/>; with true, the
     /// call is resent within the retry budget (it may then create a duplicate instance).
     /// </summary>
-    public async Task<CreateProcessInstanceResult> CreateProcessInstanceAsync(
+    public async Task<CreateProcessInstanceResult> CreateProcessInstanceWithUnknownOutcomeRetryAsync(
         ProcessInstanceCreationInstruction body, bool retryUnknownOutcome, CancellationToken ct = default)
     {
         var path = "/process-instances";

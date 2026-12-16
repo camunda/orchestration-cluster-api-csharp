@@ -47,6 +47,7 @@ public class DefaultTenantConformanceTests
         ["createProcessInstance:ById"] = (c, e) => c.CreateProcessInstanceAsync(new ProcessInstanceCreationInstructionById { TenantId = Tenant(e) }),
         ["createProcessInstance:ByKey"] = (c, e) => c.CreateProcessInstanceAsync(new ProcessInstanceCreationInstructionByKey { TenantId = Tenant(e) }),
         ["createProcessInstance:ByVersionTag"] = (c, e) => c.CreateProcessInstanceAsync(new ProcessInstanceCreationInstructionByVersionTag { TenantId = Tenant(e) }),
+        ["createProcessInstanceWithUnknownOutcomeRetry:ById"] = (c, e) => c.CreateProcessInstanceWithUnknownOutcomeRetryAsync(new ProcessInstanceCreationInstructionById { TenantId = Tenant(e) }, retryUnknownOutcome: false),
         ["createProbe"] = (c, e) => c.CreateProbeAsync(new ProbeCreationRequest
         {
             ProbeId = ProbeId.AssumeExists("health"),

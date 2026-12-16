@@ -187,7 +187,7 @@ public class CreateProcessInstanceUnknownOutcomeTests
         EnqueueMany(h, 4, HttpStatusCode.GatewayTimeout);
         using var client = CreateClient(h, new() { ["CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME"] = configValue });
 
-        await Assert.ThrowsAsync<OutcomeUnknownException>(() => client.CreateProcessInstanceAsync(Body(), retryUnknownOutcome: perCall));
+        await Assert.ThrowsAsync<OutcomeUnknownException>(() => client.CreateProcessInstanceWithUnknownOutcomeRetryAsync(Body(), retryUnknownOutcome: perCall));
 
         Assert.Equal(expectedAttempts, h.Requests.Count);
     }
@@ -203,5 +203,26 @@ public class CreateProcessInstanceUnknownOutcomeTests
         await client.SearchProcessInstancesAsync(new ProcessInstanceSearchQuery());
 
         Assert.Equal(3, h.Requests.Count);
+    }
+
+    [Fact]
+    public async Task ExistingCallShapes_StillBindToOriginalOverload()
+    {
+        // Compile-time guard: these call forms were valid before the opt-in override existed
+        // and must still compile unchanged (no ambiguity with the per-call override method).
+        var h = new MockHttpMessageHandler();
+        for (var i = 0; i < 4; i++)
+            h.Enqueue(HttpStatusCode.OK, """{"processDefinitionKey":"1","processDefinitionId":"p","processDefinitionVersion":1,"processInstanceKey":"2","tenantId":"<default>","variables":{}}""");
+        using var client = CreateClient(h);
+        using var cts = new CancellationTokenSource();
+
+        await client.CreateProcessInstanceAsync(Body());
+        await client.CreateProcessInstanceAsync(Body(), default);
+        await client.CreateProcessInstanceAsync(Body(), cts.Token);
+        await client.CreateProcessInstanceAsync(Body(), ct: cts.Token);
+
+        Assert.Equal(4, h.Requests.Count);
+        // Exactly one public CreateProcessInstanceAsync: the override lives under its own name.
+        Assert.Single(typeof(CamundaClient).GetMethods(), m => m.Name == nameof(CamundaClient.CreateProcessInstanceAsync));
     }
 }
