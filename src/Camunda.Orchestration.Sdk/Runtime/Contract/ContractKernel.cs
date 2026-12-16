@@ -368,8 +368,13 @@ internal static class Kernel
                 sawUnknown ? GiveUpReason.OutcomeUnknown : GiveUpReason.Terminal,
                 0,
                 KernelLimits.Clamp(attempt, 1, KernelLimits.MaxAttempts));
-        return Step(CallClass.Ordinary, attempt, status, requestSent, maxAttempts, baseMs, maxDelayMs,
+        var decision = Step(CallClass.Ordinary, attempt, status, requestSent, maxAttempts, baseMs, maxDelayMs,
             sawUnknown: sawUnknown, idempotent: idempotent, retryUnknownOutcome: retryUnknownOutcome);
+        // Backpressure ending the call does not show an earlier unknown attempt was not applied,
+        // whatever the call's idempotency.
+        if (sawUnknown && IsBackpressureStatus(status) && decision.Action == RetryAction.GiveUp)
+            return decision with { Reason = GiveUpReason.OutcomeUnknown };
+        return decision;
     }
 
     // -- gate clock ---------------------------------------------------------

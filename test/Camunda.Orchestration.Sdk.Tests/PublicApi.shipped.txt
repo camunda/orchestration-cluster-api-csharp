@@ -2112,6 +2112,7 @@ TYPE Camunda.Orchestration.Sdk.CamundaClient : class interfaces=[Camunda.Orchest
   METHOD System.Threading.Tasks.ValueTask DisposeAsync()
   METHOD System.Void Dispose()
   METHOD static Camunda.Orchestration.Sdk.CamundaClient Create(Camunda.Orchestration.Sdk.CamundaOptions? options = null)
+  METHOD static System.IDisposable OverrideInitiationBackpressureRetry(System.Boolean retryBackpressure)
 
 TYPE Camunda.Orchestration.Sdk.CamundaConfig : sealed class
   CTOR ()

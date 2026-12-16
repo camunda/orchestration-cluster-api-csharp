@@ -1,4 +1,5 @@
 using System.Net;
+using Camunda.Orchestration.Sdk.Contract;
 using Microsoft.Extensions.Configuration;
 
 namespace Camunda.Orchestration.Sdk.Tests;
@@ -119,6 +120,53 @@ public class InitiatingCallBackpressureTests
         Assert.Equal(4, h.Requests.Count);
         Assert.Equal(4, ex.Attempts);
         Assert.Equal(op, ex.OperationId);
+    }
+
+    [Theory]
+    [MemberData(nameof(Operations))]
+    public async Task PerCallOverride_EnablesRetry_WhenConfigOff(string op)
+    {
+        var h = new MockHttpMessageHandler();
+        Enqueue(h, 4, "429");
+        using var client = CreateClient(h);
+
+        BackpressureException ex;
+        using (CamundaClient.OverrideInitiationBackpressureRetry(true))
+            ex = await Assert.ThrowsAsync<BackpressureException>(() => Call(client, op));
+
+        Assert.Equal(4, h.Requests.Count);
+        Assert.Equal(4, ex.Attempts);
+    }
+
+    [Theory]
+    [MemberData(nameof(Operations))]
+    public async Task PerCallOverride_DisablesRetry_WhenConfigOn_AndIsScoped(string op)
+    {
+        var h = new MockHttpMessageHandler();
+        Enqueue(h, 5, "503");
+        using var client = CreateClient(h, OptIn);
+
+        using (CamundaClient.OverrideInitiationBackpressureRetry(false))
+            await Assert.ThrowsAsync<BackpressureException>(() => Call(client, op));
+        Assert.Single(h.Requests);
+
+        // Disposed: the configured value applies again.
+        await Assert.ThrowsAsync<BackpressureException>(() => Call(client, op));
+        Assert.Equal(5, h.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData(429L)]
+    [InlineData(503L)]
+    public void Kernel_UnknownThenBackpressureExhausted_IsOutcomeUnknown_AnyIdempotency(long status)
+    {
+        foreach (var idempotent in new[] { true, false })
+        {
+            var d = Kernel.InitiationStep(4, status, true, 4, 0, 0,
+                sawUnknown: true, idempotent: idempotent, retryUnknownOutcome: true, retryBackpressure: true);
+            Assert.Equal(RetryAction.GiveUp, d.Action);
+            Assert.Equal(GiveUpReason.OutcomeUnknown, d.Reason);
+        }
     }
 
     [Theory]
