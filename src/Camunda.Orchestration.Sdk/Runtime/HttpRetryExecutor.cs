@@ -48,8 +48,12 @@ internal static class HttpRetryExecutor
                 // must still tell the caller the call may have landed.
                 if (ct.IsCancellationRequested)
                 {
-                    if (sawUnknown && unknownOutcome is { } cancelPolicy)
-                        throw Unknown(cancelPolicy, attempt, ex, lastStatus);
+                    // The current failure counts too: a 5xx or post-send transport failure that
+                    // races with the cancel may already have created the resource.
+                    if (job is null && unknownOutcome is { } cancelPolicy
+                        && (sawUnknown || (ex is not OperationCanceledException && IsOutcomeUnknownOrdinary(ex))))
+                        throw Unknown(cancelPolicy, attempt, ex,
+                            ex is HttpSdkException { Status: { } cs } ? cs : lastStatus);
                     throw;
                 }
 
@@ -68,7 +72,8 @@ internal static class HttpRetryExecutor
                     if (unknownOutcome is { } policy)
                     {
                         var unknownNow = IsOutcomeUnknownOrdinary(ex);
-                        if (unknownNow && policy.Retry && attempt < config.MaxAttempts
+                        if (unknownNow && policy.Retry
+                            && attempt < Math.Clamp(config.MaxAttempts, 1, KernelLimits.MaxAttempts)
                             && decision.Action != RetryAction.Retry)
                         {
                             // Opted in: an unknown outcome (e.g. a plain 500, terminal for ordinary
