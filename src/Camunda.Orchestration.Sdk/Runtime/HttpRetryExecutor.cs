@@ -58,9 +58,22 @@ internal static class HttpRetryExecutor
 
                     // A non-idempotent call may already have been applied: never resend it after
                     // an unknown outcome unless opted in, and surface the distinct error (#717).
-                    if (unknownOutcome is { } policy && IsOutcomeUnknownOrdinary(ex))
+                    if (unknownOutcome is { } policy)
                     {
-                        if (!policy.Retry || decision.Action != RetryAction.Retry)
+                        var unknownNow = IsOutcomeUnknownOrdinary(ex);
+                        if (unknownNow && policy.Retry && attempt < config.MaxAttempts
+                            && decision.Action != RetryAction.Retry)
+                        {
+                            // Opted in: an unknown outcome (e.g. a plain 500, terminal for ordinary
+                            // calls) may use the remaining budget.
+                            decision = new KernelRetryDecision(
+                                RetryAction.Retry, decision.Reason,
+                                Kernel.RetryDelayMs(attempt, config.BaseDelayMs, config.MaxDelayMs), attempt + 1);
+                        }
+                        sawUnknown |= unknownNow;
+                        // Once any attempt had an unknown outcome, every way the call ends without
+                        // success needs reconciliation: report it however the last attempt failed.
+                        if (sawUnknown && (!policy.Retry || decision.Action != RetryAction.Retry))
                         {
                             if (logger.IsEnabled(LogLevel.Debug))
                                 logger.LogDebug("Not retrying {Operation} after attempt {Attempt}: unknown outcome",

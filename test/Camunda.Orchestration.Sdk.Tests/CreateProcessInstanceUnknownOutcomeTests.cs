@@ -113,6 +113,41 @@ public class CreateProcessInstanceUnknownOutcomeTests
         Assert.Equal(4, ex.Attempts);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.GatewayTimeout)]
+    public async Task OptIn_EveryUnknownOutcomeStatus_ResendsToBudget(HttpStatusCode status)
+    {
+        var h = new MockHttpMessageHandler();
+        EnqueueMany(h, 4, status);
+        using var client = CreateClient(h, new() { ["CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME"] = "true" });
+
+        var ex = await Assert.ThrowsAsync<OutcomeUnknownException>(() => client.CreateProcessInstanceAsync(Body()));
+
+        Assert.Equal(4, h.Requests.Count);
+        Assert.Equal(4, ex.Attempts);
+        Assert.Equal((int)status, ex.Status);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.BadRequest)]
+    public async Task OptIn_EarlierUnknownOutcome_IsRememberedWhenRetriesEnd(HttpStatusCode last)
+    {
+        // An earlier attempt may have landed: however the retries end, the caller must reconcile.
+        var h = new MockHttpMessageHandler();
+        EnqueueMany(h, 1, HttpStatusCode.GatewayTimeout);
+        EnqueueMany(h, last == HttpStatusCode.BadRequest ? 1 : 3, last);
+        using var client = CreateClient(h, new() { ["CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME"] = "true" });
+
+        var ex = await Assert.ThrowsAsync<OutcomeUnknownException>(() => client.CreateProcessInstanceAsync(Body()));
+
+        Assert.Equal(last == HttpStatusCode.BadRequest ? 2 : 4, h.Requests.Count);
+        Assert.Equal(h.Requests.Count, ex.Attempts);
+        Assert.Equal((int)last, ex.Status);
+    }
+
     [Fact]
     public async Task OptIn_ViaClientSetting_ResendsToBudget()
     {
