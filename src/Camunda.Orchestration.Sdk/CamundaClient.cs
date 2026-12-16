@@ -791,9 +791,12 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
 
         var message = title ?? detail ?? $"HTTP {(int)statusCode}";
+        // The RESOURCE_EXHAUSTED marker may appear in either title or detail; accept both
+        // on 503 and 500 so load shedding is never misread as an unknown outcome.
+        var marked = title?.Contains("RESOURCE_EXHAUSTED", StringComparison.Ordinal) == true ||
+                     detail?.Contains("RESOURCE_EXHAUSTED", StringComparison.Ordinal) == true;
         var isBp = statusCode == HttpStatusCode.TooManyRequests ||
-                   (statusCode == HttpStatusCode.ServiceUnavailable && title == "RESOURCE_EXHAUSTED") ||
-                   (statusCode == HttpStatusCode.InternalServerError && detail?.Contains("RESOURCE_EXHAUSTED") == true);
+                   ((statusCode == HttpStatusCode.ServiceUnavailable || statusCode == HttpStatusCode.InternalServerError) && marked);
 
         return new HttpSdkException(message, (int)statusCode, path)
         {

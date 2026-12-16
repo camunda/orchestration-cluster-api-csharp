@@ -88,6 +88,36 @@ public class HttpSdkExceptionRetryTests
         Assert.False(decision.Retryable, $"HTTP {status} surfaced as HttpSdkException should not be retryable");
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, "RESOURCE_EXHAUSTED", "plain")]
+    [InlineData(HttpStatusCode.InternalServerError, "Internal Server Error", "RESOURCE_EXHAUSTED: queue full")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "RESOURCE_EXHAUSTED", "plain")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "Service Unavailable", "RESOURCE_EXHAUSTED")]
+    public async Task SendAsync_ResourceExhaustedMarkerInTitleOrDetail_IsBackpressure(
+        HttpStatusCode status, string title, string detail)
+    {
+        // The RESOURCE_EXHAUSTED marker may sit in title or detail; either must classify the
+        // response as load shedding (retryable even for non-idempotent creation calls).
+        var handler = new MockHttpMessageHandler();
+        using var client = CreateClient(handler, new Dictionary<string, string>
+        {
+            ["CAMUNDA_SDK_HTTP_RETRY_BASE_DELAY_MS"] = "1",
+            ["CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS"] = "5",
+        });
+        var body = $$"""{"type":"about:blank","title":"{{title}}","status":{{(int)status}},"detail":"{{detail}}"}""";
+        for (var i = 0; i < 3; i++)
+            handler.Enqueue(status, body);
+
+        var ex = await Assert.ThrowsAsync<HttpSdkException>(() =>
+            client.CreateProcessInstanceAsync(new ProcessInstanceCreationInstructionById
+            {
+                ProcessDefinitionId = ProcessDefinitionId.AssumeExists("p"),
+            }));
+
+        Assert.True(ex.IsBackpressure);
+        Assert.Equal(3, handler.Requests.Count);
+    }
+
     [Fact]
     public async Task SendAsync_Retries503ResourceExhausted_UpToMaxAttempts()
     {
