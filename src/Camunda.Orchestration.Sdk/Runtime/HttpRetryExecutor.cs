@@ -26,6 +26,7 @@ internal static class HttpRetryExecutor
         IRandomSource randomSource,
         Action<Exception>? onFailure = null,
         JobRetryContext? job = null,
+        UnknownOutcomePolicy? unknownOutcome = null,
         CancellationToken ct = default)
     {
         var attempt = 1;
@@ -54,6 +55,22 @@ internal static class HttpRetryExecutor
                     decision = Kernel.Step(
                         CallClass.Ordinary, attempt, OrdinaryStatus(ex), RequestSent(ex),
                         config.MaxAttempts, config.BaseDelayMs, config.MaxDelayMs);
+
+                    // A non-idempotent call may already have been applied: never resend it after
+                    // an unknown outcome unless opted in, and surface the distinct error (#717).
+                    if (unknownOutcome is { } policy && IsOutcomeUnknownOrdinary(ex))
+                    {
+                        if (!policy.Retry || decision.Action != RetryAction.Retry)
+                        {
+                            if (logger.IsEnabled(LogLevel.Debug))
+                                logger.LogDebug("Not retrying {Operation} after attempt {Attempt}: unknown outcome",
+                                    policy.OperationId, attempt);
+                            throw new OutcomeUnknownException(
+                                $"{policy.OperationId}: outcome unknown after {attempt} attempt(s) ({ex.Message}); "
+                                + "the request may have been applied, reconcile before retrying",
+                                policy.OperationId, ex is HttpSdkException { Status: { } st } ? st : null, attempt, ex);
+                        }
+                    }
                 }
                 else
                 {
@@ -155,6 +172,20 @@ internal static class HttpRetryExecutor
     };
 
     /// <summary>
+    /// Whether a failed ordinary call has an unknown outcome: a 5xx other than 503 (a 500 marked
+    /// RESOURCE_EXHAUSTED counts as 503), a client timeout, or a transport failure after sending.
+    /// </summary>
+    internal static bool IsOutcomeUnknownOrdinary(Exception ex) =>
+        Kernel.IsJobCommandOutcomeUnknown(OrdinaryStatus(ex), RequestSent(ex));
+
+    /// <summary>
+    /// Operation ids of non-idempotent ordinary calls: not resent after an unknown outcome
+    /// unless <see cref="HttpRetryConfig.RetryUnknownOutcome"/> (or a per-call override) is set.
+    /// </summary>
+    internal static readonly IReadOnlySet<string> NonIdempotentOperationIds =
+        new HashSet<string>(StringComparer.Ordinal) { "createProcessInstance" };
+
+    /// <summary>
     /// Whether an ordinary call would be retried after this failure (for one attempt with budget left).
     /// </summary>
     public static RetryDecision DefaultClassify(Exception ex)
@@ -227,6 +258,9 @@ internal sealed class JobRetryContext
     /// </summary>
     public void OnDoneOnRetry(Exception ex, bool sawUnknown) => _onDoneOnRetry(ex, sawUnknown);
 }
+
+/// <summary>Unknown-outcome handling for a non-idempotent call.</summary>
+internal sealed record UnknownOutcomePolicy(string OperationId, bool Retry);
 
 /// <summary>A retry classification: whether a failure is retryable, and why.</summary>
 public readonly record struct RetryDecision(bool Retryable, string Reason);

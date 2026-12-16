@@ -197,6 +197,7 @@ CAMUNDA_OAUTH_URL=https://login.cloud.camunda.io/oauth/token
 | `HttpRetry:MaxAttempts` | `CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS` |
 | `HttpRetry:BaseDelayMs` | `CAMUNDA_SDK_HTTP_RETRY_BASE_DELAY_MS` |
 | `HttpRetry:MaxDelayMs` | `CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS` |
+| `HttpRetry:RetryUnknownOutcome` | `CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME` |
 | `Backpressure:Profile` | `CAMUNDA_SDK_BACKPRESSURE_PROFILE` |
 | `Backpressure:InitialMax` | `CAMUNDA_SDK_BACKPRESSURE_INITIAL_MAX` |
 | `Backpressure:SoftFactor` | `CAMUNDA_SDK_BACKPRESSURE_SOFT_FACTOR` |
@@ -308,6 +309,7 @@ The SDK uses environment variables for configuration, matching the [JS SDK](http
 | `CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS` | Total HTTP retry attempts (initial + retries) | `3` |
 | `CAMUNDA_SDK_HTTP_RETRY_BASE_DELAY_MS` | HTTP retry base backoff (ms) | `100` |
 | `CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS` | HTTP retry max backoff cap (ms) | `2000` |
+| `CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME` | Resend `createProcessInstance` after an unknown outcome (500/502/504, timeout or reset after send); off raises `OutcomeUnknownException` | `false` |
 | `CAMUNDA_JOB_COMMAND_RETRY_UNFENCED` | Retry unfenced failJob/throwError after an unknown outcome: `off` or `within-lease` | `off` |
 | `CAMUNDA_JOB_COMMAND_RETRY_LEASE_MARGIN_MS` | Margin before the job deadline at which `within-lease` retries stop (ms) | `2000` |
 | `CAMUNDA_SDK_EVENTUAL_POLL_DEFAULT_MS` | Default eventual consistency poll interval (ms) | `500` |
@@ -504,6 +506,7 @@ All other operations keep the retry policy above.
 | `CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS` | `3` | Total attempts (initial + retries) |
 | `CAMUNDA_SDK_HTTP_RETRY_BASE_DELAY_MS` | `100` | Base backoff delay (ms) |
 | `CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS` | `2000` | Maximum backoff cap (ms) |
+| `CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME` | `false` | Resend non-idempotent `createProcessInstance` after an unknown outcome (500/502/504, timeout or reset after send). Off: one attempt, then `OutcomeUnknownException`. Per call: `CreateProcessInstanceAsync(body, retryUnknownOutcome: true)` |
 
 ### Global Backpressure (Adaptive Concurrency)
 

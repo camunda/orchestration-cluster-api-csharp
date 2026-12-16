@@ -34,6 +34,25 @@ public sealed class HttpSdkException : CamundaSdkException
 }
 
 /// <summary>
+/// Thrown when a non-idempotent call (createProcessInstance) failed with an unknown outcome:
+/// a 500/502/504, or a timeout or connection reset after the request was sent. The server may
+/// have applied it (e.g. the process instance may exist), so the SDK does not resend it unless
+/// <c>RetryUnknownOutcome</c> is enabled. Reconcile before trying again, e.g. by searching for
+/// the instance. <see cref="Exception.InnerException"/> is the last underlying failure.
+/// </summary>
+public sealed class OutcomeUnknownException : CamundaSdkException
+{
+    /// <summary>The number of attempts made.</summary>
+    public int Attempts { get; init; }
+
+    public OutcomeUnknownException(string message, string? operationId, int? status, int attempts, Exception inner)
+        : base(message, operationId, status, inner)
+    {
+        Attempts = attempts;
+    }
+}
+
+/// <summary>
 /// Thrown when an eventually consistent endpoint times out waiting for data.
 /// </summary>
 public sealed class EventualConsistencyTimeoutException : CamundaSdkException

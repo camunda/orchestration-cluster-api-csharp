@@ -31,6 +31,7 @@ internal static class ConfigKeys
     public const string HttpRetryMaxAttempts = "CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS";
     public const string HttpRetryBaseDelayMs = "CAMUNDA_SDK_HTTP_RETRY_BASE_DELAY_MS";
     public const string HttpRetryMaxDelayMs = "CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS";
+    public const string RetryUnknownOutcome = "CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME";
     public const string BackpressureProfile = "CAMUNDA_SDK_BACKPRESSURE_PROFILE";
     public const string BackpressureInitialMax = "CAMUNDA_SDK_BACKPRESSURE_INITIAL_MAX";
     public const string BackpressureSoftFactor = "CAMUNDA_SDK_BACKPRESSURE_SOFT_FACTOR";
@@ -132,6 +133,7 @@ internal static class ConfigSchema
         new() { EnvVar = ConfigKeys.HttpRetryMaxAttempts, Type = ConfigValueType.Int, Default = "3", ConfigPaths = ["HttpRetry:MaxAttempts"], Doc = "Maximum total HTTP attempts for transient failures." },
         new() { EnvVar = ConfigKeys.HttpRetryBaseDelayMs, Type = ConfigValueType.Int, Default = "100", ConfigPaths = ["HttpRetry:BaseDelayMs"], Doc = "Base delay (ms) for HTTP retry backoff." },
         new() { EnvVar = ConfigKeys.HttpRetryMaxDelayMs, Type = ConfigValueType.Int, Default = "2000", ConfigPaths = ["HttpRetry:MaxDelayMs"], Doc = "Maximum delay cap (ms) for HTTP retry backoff." },
+        new() { EnvVar = ConfigKeys.RetryUnknownOutcome, Type = ConfigValueType.Bool, Default = "false", ConfigPaths = ["HttpRetry:RetryUnknownOutcome"], Doc = "When true, resend non-idempotent calls (createProcessInstance) after an unknown outcome (500/502/504, timeout or reset after send) within the retry budget. Off by default: such a failure raises OutcomeUnknownException." },
         new() { EnvVar = ConfigKeys.BackpressureProfile, Type = ConfigValueType.Enum, Choices = ["BALANCED", "CONSERVATIVE", "AGGRESSIVE", "LEGACY"], Default = "BALANCED", ConfigPaths = ["Backpressure:Profile"], Doc = "Preset profile for backpressure tuning." },
         new() { EnvVar = ConfigKeys.BackpressureInitialMax, Type = ConfigValueType.Int, Default = "16", ConfigPaths = ["Backpressure:InitialMax"], Doc = "Initial bootstrap concurrency cap." },
         new() { EnvVar = ConfigKeys.BackpressureSoftFactor, Type = ConfigValueType.Int, Default = "70", ConfigPaths = ["Backpressure:SoftFactor"], Doc = "Percentage multiplier on soft backpressure (e.g. 70 => 0.7x)." },
