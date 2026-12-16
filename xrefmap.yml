@@ -14746,6 +14746,21 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CamundaClient.CreateProcessInstanceAsync
   fullName: Camunda.Orchestration.Sdk.CamundaClient.CreateProcessInstanceAsync
   nameWithType: CamundaClient.CreateProcessInstanceAsync
+- uid: Camunda.Orchestration.Sdk.CamundaClient.CreateProcessInstanceWithUnknownOutcomeRetryAsync(Camunda.Orchestration.Sdk.ProcessInstanceCreationInstruction,System.Boolean,System.Threading.CancellationToken)
+  name: CreateProcessInstanceWithUnknownOutcomeRetryAsync(ProcessInstanceCreationInstruction, bool, CancellationToken)
+  href: api/Camunda.Orchestration.Sdk.CamundaClient.CreateProcessInstanceWithUnknownOutcomeRetryAsync.html#Camunda_Orchestration_Sdk_CamundaClient_CreateProcessInstanceWithUnknownOutcomeRetryAsync_Camunda_Orchestration_Sdk_ProcessInstanceCreationInstruction_System_Boolean_System_Threading_CancellationToken_
+  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.CreateProcessInstanceWithUnknownOutcomeRetryAsync(Camunda.Orchestration.Sdk.ProcessInstanceCreationInstruction,System.Boolean,System.Threading.CancellationToken)
+  name.vb: CreateProcessInstanceWithUnknownOutcomeRetryAsync(ProcessInstanceCreationInstruction, Boolean, CancellationToken)
+  fullName: Camunda.Orchestration.Sdk.CamundaClient.CreateProcessInstanceWithUnknownOutcomeRetryAsync(Camunda.Orchestration.Sdk.ProcessInstanceCreationInstruction, bool, System.Threading.CancellationToken)
+  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.CreateProcessInstanceWithUnknownOutcomeRetryAsync(Camunda.Orchestration.Sdk.ProcessInstanceCreationInstruction, Boolean, System.Threading.CancellationToken)
+  nameWithType: CamundaClient.CreateProcessInstanceWithUnknownOutcomeRetryAsync(ProcessInstanceCreationInstruction, bool, CancellationToken)
+  nameWithType.vb: CamundaClient.CreateProcessInstanceWithUnknownOutcomeRetryAsync(ProcessInstanceCreationInstruction, Boolean, CancellationToken)
+- uid: Camunda.Orchestration.Sdk.CamundaClient.CreateProcessInstanceWithUnknownOutcomeRetryAsync*
+  name: CreateProcessInstanceWithUnknownOutcomeRetryAsync
+  href: api/Camunda.Orchestration.Sdk.CamundaClient.CreateProcessInstanceWithUnknownOutcomeRetryAsync.html
+  commentId: Overload:Camunda.Orchestration.Sdk.CamundaClient.CreateProcessInstanceWithUnknownOutcomeRetryAsync
+  fullName: Camunda.Orchestration.Sdk.CamundaClient.CreateProcessInstanceWithUnknownOutcomeRetryAsync
+  nameWithType: CamundaClient.CreateProcessInstanceWithUnknownOutcomeRetryAsync
 - uid: Camunda.Orchestration.Sdk.CamundaClient.CreateRoleAsync(Camunda.Orchestration.Sdk.RoleCreateRequest,System.Threading.CancellationToken)
   name: CreateRoleAsync(RoleCreateRequest?, CancellationToken)
   href: api/Camunda.Orchestration.Sdk.CamundaClient.CreateRoleAsync.html#Camunda_Orchestration_Sdk_CamundaClient_CreateRoleAsync_Camunda_Orchestration_Sdk_RoleCreateRequest_System_Threading_CancellationToken_
@@ -15268,6 +15283,21 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CamundaClient.GetBatchOperationAsync
   fullName: Camunda.Orchestration.Sdk.CamundaClient.GetBatchOperationAsync
   nameWithType: CamundaClient.GetBatchOperationAsync
+- uid: Camunda.Orchestration.Sdk.CamundaClient.GetCaseAsync(Camunda.Orchestration.Sdk.CaseKey,Camunda.Orchestration.Sdk.ConsistencyOptions{Camunda.Orchestration.Sdk.CaseResult},System.Threading.CancellationToken)
+  name: GetCaseAsync(CaseKey, ConsistencyOptions<CaseResult>?, CancellationToken)
+  href: api/Camunda.Orchestration.Sdk.CamundaClient.GetCaseAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetCaseAsync_Camunda_Orchestration_Sdk_CaseKey_Camunda_Orchestration_Sdk_ConsistencyOptions_Camunda_Orchestration_Sdk_CaseResult__System_Threading_CancellationToken_
+  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.GetCaseAsync(Camunda.Orchestration.Sdk.CaseKey,Camunda.Orchestration.Sdk.ConsistencyOptions{Camunda.Orchestration.Sdk.CaseResult},System.Threading.CancellationToken)
+  name.vb: GetCaseAsync(CaseKey, ConsistencyOptions(Of CaseResult), CancellationToken)
+  fullName: Camunda.Orchestration.Sdk.CamundaClient.GetCaseAsync(Camunda.Orchestration.Sdk.CaseKey, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.CaseResult>?, System.Threading.CancellationToken)
+  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.GetCaseAsync(Camunda.Orchestration.Sdk.CaseKey, Camunda.Orchestration.Sdk.ConsistencyOptions(Of Camunda.Orchestration.Sdk.CaseResult), System.Threading.CancellationToken)
+  nameWithType: CamundaClient.GetCaseAsync(CaseKey, ConsistencyOptions<CaseResult>?, CancellationToken)
+  nameWithType.vb: CamundaClient.GetCaseAsync(CaseKey, ConsistencyOptions(Of CaseResult), CancellationToken)
+- uid: Camunda.Orchestration.Sdk.CamundaClient.GetCaseAsync*
+  name: GetCaseAsync
+  href: api/Camunda.Orchestration.Sdk.CamundaClient.GetCaseAsync.html
+  commentId: Overload:Camunda.Orchestration.Sdk.CamundaClient.GetCaseAsync
+  fullName: Camunda.Orchestration.Sdk.CamundaClient.GetCaseAsync
+  nameWithType: CamundaClient.GetCaseAsync
 - uid: Camunda.Orchestration.Sdk.CamundaClient.GetClockAsync(System.Threading.CancellationToken)
   name: GetClockAsync(CancellationToken)
   href: api/Camunda.Orchestration.Sdk.CamundaClient.GetClockAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetClockAsync_System_Threading_CancellationToken_
@@ -33808,6 +33838,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.HttpRetryConfig.MaxDelayMs
   fullName: Camunda.Orchestration.Sdk.HttpRetryConfig.MaxDelayMs
   nameWithType: HttpRetryConfig.MaxDelayMs
+- uid: Camunda.Orchestration.Sdk.HttpRetryConfig.RetryUnknownOutcome
+  name: RetryUnknownOutcome
+  href: api/Camunda.Orchestration.Sdk.HttpRetryConfig.RetryUnknownOutcome.html#Camunda_Orchestration_Sdk_HttpRetryConfig_RetryUnknownOutcome
+  commentId: P:Camunda.Orchestration.Sdk.HttpRetryConfig.RetryUnknownOutcome
+  fullName: Camunda.Orchestration.Sdk.HttpRetryConfig.RetryUnknownOutcome
+  nameWithType: HttpRetryConfig.RetryUnknownOutcome
+- uid: Camunda.Orchestration.Sdk.HttpRetryConfig.RetryUnknownOutcome*
+  name: RetryUnknownOutcome
+  href: api/Camunda.Orchestration.Sdk.HttpRetryConfig.RetryUnknownOutcome.html
+  commentId: Overload:Camunda.Orchestration.Sdk.HttpRetryConfig.RetryUnknownOutcome
+  fullName: Camunda.Orchestration.Sdk.HttpRetryConfig.RetryUnknownOutcome
+  nameWithType: HttpRetryConfig.RetryUnknownOutcome
 - uid: Camunda.Orchestration.Sdk.HttpSdkException
   name: HttpSdkException
   href: api/Camunda.Orchestration.Sdk.HttpSdkException.html
@@ -36829,6 +36871,12 @@ references:
   commentId: F:Camunda.Orchestration.Sdk.JobKindEnum.BPMNELEMENT
   fullName: Camunda.Orchestration.Sdk.JobKindEnum.BPMNELEMENT
   nameWithType: JobKindEnum.BPMNELEMENT
+- uid: Camunda.Orchestration.Sdk.JobKindEnum.CALLACTIVITYSTUB
+  name: CALLACTIVITYSTUB
+  href: api/Camunda.Orchestration.Sdk.JobKindEnum.html#Camunda_Orchestration_Sdk_JobKindEnum_CALLACTIVITYSTUB
+  commentId: F:Camunda.Orchestration.Sdk.JobKindEnum.CALLACTIVITYSTUB
+  fullName: Camunda.Orchestration.Sdk.JobKindEnum.CALLACTIVITYSTUB
+  nameWithType: JobKindEnum.CALLACTIVITYSTUB
 - uid: Camunda.Orchestration.Sdk.JobKindEnum.EXECUTIONLISTENER
   name: EXECUTIONLISTENER
   href: api/Camunda.Orchestration.Sdk.JobKindEnum.html#Camunda_Orchestration_Sdk_JobKindEnum_EXECUTIONLISTENER
@@ -42265,6 +42313,42 @@ references:
   fullName.vb: Camunda.Orchestration.Sdk.OperationTypeFilterProperty.CType
   nameWithType: OperationTypeFilterProperty.implicit operator
   nameWithType.vb: OperationTypeFilterProperty.CType
+- uid: Camunda.Orchestration.Sdk.OutcomeUnknownException
+  name: OutcomeUnknownException
+  href: api/Camunda.Orchestration.Sdk.OutcomeUnknownException.html
+  commentId: T:Camunda.Orchestration.Sdk.OutcomeUnknownException
+  fullName: Camunda.Orchestration.Sdk.OutcomeUnknownException
+  nameWithType: OutcomeUnknownException
+- uid: Camunda.Orchestration.Sdk.OutcomeUnknownException.#ctor(System.String,System.String,System.Nullable{System.Int32},System.Int32,System.Exception)
+  name: OutcomeUnknownException(string, string?, int?, int, Exception)
+  href: api/Camunda.Orchestration.Sdk.OutcomeUnknownException.-ctor.html#Camunda_Orchestration_Sdk_OutcomeUnknownException__ctor_System_String_System_String_System_Nullable_System_Int32__System_Int32_System_Exception_
+  commentId: M:Camunda.Orchestration.Sdk.OutcomeUnknownException.#ctor(System.String,System.String,System.Nullable{System.Int32},System.Int32,System.Exception)
+  name.vb: New(String, String, Integer?, Integer, Exception)
+  fullName: Camunda.Orchestration.Sdk.OutcomeUnknownException.OutcomeUnknownException(string, string?, int?, int, System.Exception)
+  fullName.vb: Camunda.Orchestration.Sdk.OutcomeUnknownException.New(String, String, Integer?, Integer, System.Exception)
+  nameWithType: OutcomeUnknownException.OutcomeUnknownException(string, string?, int?, int, Exception)
+  nameWithType.vb: OutcomeUnknownException.New(String, String, Integer?, Integer, Exception)
+- uid: Camunda.Orchestration.Sdk.OutcomeUnknownException.#ctor*
+  name: OutcomeUnknownException
+  href: api/Camunda.Orchestration.Sdk.OutcomeUnknownException.-ctor.html
+  commentId: Overload:Camunda.Orchestration.Sdk.OutcomeUnknownException.#ctor
+  name.vb: New
+  fullName: Camunda.Orchestration.Sdk.OutcomeUnknownException.OutcomeUnknownException
+  fullName.vb: Camunda.Orchestration.Sdk.OutcomeUnknownException.New
+  nameWithType: OutcomeUnknownException.OutcomeUnknownException
+  nameWithType.vb: OutcomeUnknownException.New
+- uid: Camunda.Orchestration.Sdk.OutcomeUnknownException.Attempts
+  name: Attempts
+  href: api/Camunda.Orchestration.Sdk.OutcomeUnknownException.Attempts.html#Camunda_Orchestration_Sdk_OutcomeUnknownException_Attempts
+  commentId: P:Camunda.Orchestration.Sdk.OutcomeUnknownException.Attempts
+  fullName: Camunda.Orchestration.Sdk.OutcomeUnknownException.Attempts
+  nameWithType: OutcomeUnknownException.Attempts
+- uid: Camunda.Orchestration.Sdk.OutcomeUnknownException.Attempts*
+  name: Attempts
+  href: api/Camunda.Orchestration.Sdk.OutcomeUnknownException.Attempts.html
+  commentId: Overload:Camunda.Orchestration.Sdk.OutcomeUnknownException.Attempts
+  fullName: Camunda.Orchestration.Sdk.OutcomeUnknownException.Attempts
+  nameWithType: OutcomeUnknownException.Attempts
 - uid: Camunda.Orchestration.Sdk.OwnAuthorizationSearchResult
   name: OwnAuthorizationSearchResult
   href: api/Camunda.Orchestration.Sdk.OwnAuthorizationSearchResult.html

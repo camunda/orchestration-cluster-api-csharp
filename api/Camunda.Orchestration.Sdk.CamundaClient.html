@@ -589,6 +589,15 @@ when awaitCompletion is enabled.</p>
 </dd>
   </dl>
   <dl class="jumplist">
+    <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.CreateProcessInstanceWithUnknownOutcomeRetryAsync.html#Camunda_Orchestration_Sdk_CamundaClient_CreateProcessInstanceWithUnknownOutcomeRetryAsync_Camunda_Orchestration_Sdk_ProcessInstanceCreationInstruction_System_Boolean_System_Threading_CancellationToken_">CreateProcessInstanceWithUnknownOutcomeRetryAsync(ProcessInstanceCreationInstruction, bool, CancellationToken)</a></dt>
+    <dd><p>Create a process instance, overriding <a class="xref" href="Camunda.Orchestration.Sdk.HttpRetryConfig.RetryUnknownOutcome.html#Camunda_Orchestration_Sdk_HttpRetryConfig_RetryUnknownOutcome">RetryUnknownOutcome</a>
+(and <code>CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME</code>) for this call. With
+<code class="paramref">retryUnknownOutcome</code> false, a 500/502/504 or a timeout/reset after the
+request was sent fails at once with <a class="xref" href="Camunda.Orchestration.Sdk.OutcomeUnknownException.html">OutcomeUnknownException</a>; with true, the
+call is resent within the retry budget (it may then create a duplicate instance).</p>
+</dd>
+  </dl>
+  <dl class="jumplist">
     <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.CreateRoleAsync.html#Camunda_Orchestration_Sdk_CamundaClient_CreateRoleAsync_Camunda_Orchestration_Sdk_RoleCreateRequest_System_Threading_CancellationToken_">CreateRoleAsync(RoleCreateRequest?, CancellationToken)</a></dt>
     <dd><p>Create role
 Create a new role.</p>
@@ -868,6 +877,12 @@ Get authorization by the given key.</p>
     <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.GetBatchOperationAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetBatchOperationAsync_Camunda_Orchestration_Sdk_BatchOperationKey_Camunda_Orchestration_Sdk_ConsistencyOptions_Camunda_Orchestration_Sdk_BatchOperationResponse__System_Threading_CancellationToken_">GetBatchOperationAsync(BatchOperationKey, ConsistencyOptions&lt;BatchOperationResponse&gt;?, CancellationToken)</a></dt>
     <dd><p>Get batch operation
 Get batch operation by key.</p>
+</dd>
+  </dl>
+  <dl class="jumplist">
+    <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.GetCaseAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetCaseAsync_Camunda_Orchestration_Sdk_CaseKey_Camunda_Orchestration_Sdk_ConsistencyOptions_Camunda_Orchestration_Sdk_CaseResult__System_Threading_CancellationToken_">GetCaseAsync(CaseKey, ConsistencyOptions&lt;CaseResult&gt;?, CancellationToken)</a></dt>
+    <dd><p>Get case
+Returns the case with its stages and stage graph.</p>
 </dd>
   </dl>
   <dl class="jumplist">

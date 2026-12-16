@@ -96,7 +96,7 @@
 
   <h1 id="Camunda_Orchestration_Sdk_SetVariableRequest" data-uid="Camunda.Orchestration.Sdk.SetVariableRequest" class="text-break">
     <span dir="auto">Class SetVariableRequest</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L30023"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L30027"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -164,9 +164,12 @@
 
   <dl class="jumplist">
     <dt><a class="xref" href="Camunda.Orchestration.Sdk.SetVariableRequest.Local.html#Camunda_Orchestration_Sdk_SetVariableRequest_Local">Local</a></dt>
-    <dd><p>If set to <code>true</code>, the variables are merged strictly into the local scope (as specified
-by the <code>elementInstanceKey</code>). Otherwise, the variables are propagated to upper scopes
-and set at the outermost one.</p>
+    <dd><p>If set to <code>true</code>, the variables are written only to the scope given by the
+<code>elementInstanceKey</code>. Parent scopes are not changed.</p>
+<p>If set to <code>false</code>, each variable is written to the closest scope that already has a
+variable with that name. The search starts at the given scope and continues through its
+parent scopes up to the process instance. If no scope has such a variable, it is created
+in the process instance scope.</p>
 <p>Let's consider the following example:
 There are two scopes '1' and '2'. Scope '1' is the parent scope of '2'. The effective
 variables of the scopes are:
@@ -195,7 +198,7 @@ Must be &gt; 0 if provided.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L30023" class="edit-link">Edit this page</a>
+          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L30027" class="edit-link">Edit this page</a>
         </div>
 
 

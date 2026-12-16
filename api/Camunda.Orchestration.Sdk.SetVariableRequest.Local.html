@@ -98,7 +98,7 @@
 
 <h1 id="Camunda_Orchestration_Sdk_SetVariableRequest_Local_" data-uid="Camunda.Orchestration.Sdk.SetVariableRequest.Local*" class="text-break">
   <span dir="auto">Property Local</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L30047"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L30055"><i class="bi bi-code-slash"></i></a>
 </h1>
 
 <div class="facts text-secondary">
@@ -128,12 +128,15 @@
 
 <h3 id="Camunda_Orchestration_Sdk_SetVariableRequest_Local" data-uid="Camunda.Orchestration.Sdk.SetVariableRequest.Local">
   <span dir="auto">Local</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L30047"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L30055"><i class="bi bi-code-slash"></i></a>
 </h3>
 
-<div class="markdown level1 summary"><p>If set to <code>true</code>, the variables are merged strictly into the local scope (as specified
-by the <code>elementInstanceKey</code>). Otherwise, the variables are propagated to upper scopes
-and set at the outermost one.</p>
+<div class="markdown level1 summary"><p>If set to <code>true</code>, the variables are written only to the scope given by the
+<code>elementInstanceKey</code>. Parent scopes are not changed.</p>
+<p>If set to <code>false</code>, each variable is written to the closest scope that already has a
+variable with that name. The search starts at the given scope and continues through its
+parent scopes up to the process instance. If no scope has such a variable, it is created
+in the process instance scope.</p>
 <p>Let's consider the following example:
 There are two scopes '1' and '2'. Scope '1' is the parent scope of '2'. The effective
 variables of the scopes are:
@@ -171,7 +174,7 @@ public bool? Local { get; set; }</code></pre>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L30047" class="edit-link">Edit this page</a>
+          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L30055" class="edit-link">Edit this page</a>
         </div>
 
 

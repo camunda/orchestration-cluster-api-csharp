@@ -173,6 +173,13 @@
     <dt><a class="xref" href="Camunda.Orchestration.Sdk.HttpRetryConfig.MaxDelayMs.html#Camunda_Orchestration_Sdk_HttpRetryConfig_MaxDelayMs">MaxDelayMs</a></dt>
     <dd></dd>
   </dl>
+  <dl class="jumplist">
+    <dt><a class="xref" href="Camunda.Orchestration.Sdk.HttpRetryConfig.RetryUnknownOutcome.html#Camunda_Orchestration_Sdk_HttpRetryConfig_RetryUnknownOutcome">RetryUnknownOutcome</a></dt>
+    <dd><p>Whether a non-idempotent call (createProcessInstance) is resent after an unknown outcome
+(500/502/504, or a timeout or reset after the request was sent). Off by default: the call
+then fails with <a class="xref" href="Camunda.Orchestration.Sdk.OutcomeUnknownException.html">OutcomeUnknownException</a> after one attempt.</p>
+</dd>
+  </dl>
 
 
 

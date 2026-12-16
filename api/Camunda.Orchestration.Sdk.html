@@ -2484,6 +2484,15 @@ correlated with.</p>
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Camunda.Orchestration.Sdk.OutcomeUnknownException.html">OutcomeUnknownException</a></dt>
+      <dd><p>Thrown when a non-idempotent call (createProcessInstance) failed with an unknown outcome:
+a 500/502/504, or a timeout or connection reset after the request was sent. The server may
+have applied it (e.g. the process instance may exist), so the SDK does not resend it unless
+<code>RetryUnknownOutcome</code> is enabled. Reconcile before trying again, e.g. by searching for
+the instance. <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.exception.innerexception">InnerException</a> is the last underlying failure.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Camunda.Orchestration.Sdk.OwnAuthorizationSearchResult.html">OwnAuthorizationSearchResult</a></dt>
       <dd><p>OwnAuthorizationSearchResult</p>
 </dd>
