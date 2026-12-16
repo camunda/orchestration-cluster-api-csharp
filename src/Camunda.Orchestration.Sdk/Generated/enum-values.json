@@ -589,6 +589,7 @@
   "JobKindEnum": {
     "AD_HOC_SUB_PROCESS": 3,
     "BPMN_ELEMENT": 0,
+    "CALL_ACTIVITY_STUB": 4,
     "EXECUTION_LISTENER": 1,
     "TASK_LISTENER": 2
   },

@@ -63,6 +63,13 @@ public sealed class HttpRetryConfig
     public int MaxAttempts { get; init; } = ConfigSchema.IntDefault(ConfigKeys.HttpRetryMaxAttempts);
     public int BaseDelayMs { get; init; } = ConfigSchema.IntDefault(ConfigKeys.HttpRetryBaseDelayMs);
     public int MaxDelayMs { get; init; } = ConfigSchema.IntDefault(ConfigKeys.HttpRetryMaxDelayMs);
+
+    /// <summary>
+    /// Whether a non-idempotent call (createProcessInstance) is resent after an unknown outcome
+    /// (500/502/504, or a timeout or reset after the request was sent). Off by default: the call
+    /// then fails with <see cref="OutcomeUnknownException"/> after one attempt.
+    /// </summary>
+    public bool RetryUnknownOutcome { get; init; } = ConfigSchema.BoolDefault(ConfigKeys.RetryUnknownOutcome);
 }
 
 public sealed class BackpressureConfig

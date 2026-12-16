@@ -113,7 +113,19 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         Func<Task<T>> operation,
         string operationId,
         bool exempt = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        await InvokeWithRetryAsync(operation, operationId, exempt, retryUnknownOutcome: null, ct);
+
+    /// <summary>
+    /// As above, with a per-call override of <see cref="HttpRetryConfig.RetryUnknownOutcome"/>
+    /// for non-idempotent operations (null: use the configured value).
+    /// </summary>
+    internal async Task<T> InvokeWithRetryAsync<T>(
+        Func<Task<T>> operation,
+        string operationId,
+        bool exempt,
+        bool? retryUnknownOutcome,
+        CancellationToken ct)
     {
         // Job commands free capacity: they never wait for a permit and never feed the gate
         // (contract kernel: only initiating RPCs go through the backpressure gate).
@@ -136,6 +148,9 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                     if (IsBackpressureSignal(ex))
                         _bp.RecordBackpressure();
                 },
+                unknownOutcome: HttpRetryExecutor.NonIdempotentOperationIds.Contains(operationId)
+                    ? new UnknownOutcomePolicy(operationId, retryUnknownOutcome ?? _config.HttpRetry.RetryUnknownOutcome)
+                    : null,
                 ct: ct);
 
             _bp.RecordHealthy();
@@ -145,6 +160,24 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         {
             _bp.Release(ref permit);
         }
+    }
+
+    /// <summary>
+    /// Create a process instance, overriding <see cref="HttpRetryConfig.RetryUnknownOutcome"/>
+    /// (and <c>CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME</c>) for this call. With
+    /// <paramref name="retryUnknownOutcome"/> false, a 500/502/504 or a timeout/reset after the
+    /// request was sent fails at once with <see cref="OutcomeUnknownException"/>; with true, the
+    /// call is resent within the retry budget (it may then create a duplicate instance).
+    /// </summary>
+    public async Task<CreateProcessInstanceResult> CreateProcessInstanceWithUnknownOutcomeRetryAsync(
+        ProcessInstanceCreationInstruction body, bool retryUnknownOutcome, CancellationToken ct = default)
+    {
+        var path = "/process-instances";
+        if (body is ITenantIdSettable t)
+            t.SetDefaultTenantId(_config.DefaultTenantId);
+        return await InvokeWithRetryAsync(
+            () => SendAsync<CreateProcessInstanceResult>(HttpMethod.Post, path, body, useRootServer: false, ct),
+            "createProcessInstance", false, retryUnknownOutcome, ct);
     }
 
     /// <summary>
@@ -758,9 +791,12 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
 
         var message = title ?? detail ?? $"HTTP {(int)statusCode}";
+        // The RESOURCE_EXHAUSTED marker may appear in either title or detail; accept both
+        // on 503 and 500 so load shedding is never misread as an unknown outcome.
+        var marked = title?.Contains("RESOURCE_EXHAUSTED", StringComparison.Ordinal) == true ||
+                     detail?.Contains("RESOURCE_EXHAUSTED", StringComparison.Ordinal) == true;
         var isBp = statusCode == HttpStatusCode.TooManyRequests ||
-                   (statusCode == HttpStatusCode.ServiceUnavailable && title == "RESOURCE_EXHAUSTED") ||
-                   (statusCode == HttpStatusCode.InternalServerError && detail?.Contains("RESOURCE_EXHAUSTED") == true);
+                   ((statusCode == HttpStatusCode.ServiceUnavailable || statusCode == HttpStatusCode.InternalServerError) && marked);
 
         return new HttpSdkException(message, (int)statusCode, path)
         {

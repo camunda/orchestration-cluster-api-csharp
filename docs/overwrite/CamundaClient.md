@@ -461,6 +461,16 @@ example:
 
 
 ---
+uid: Camunda.Orchestration.Sdk.CamundaClient.CreateProcessInstanceWithUnknownOutcomeRetryAsync(Camunda.Orchestration.Sdk.ProcessInstanceCreationInstruction,System.Boolean,System.Threading.CancellationToken)
+example:
+- *content
+---
+
+
+[!code-csharp[](../../examples/ProcessInstance.cs#CreateProcessInstanceWithUnknownOutcomeRetry)]
+
+
+---
 uid: Camunda.Orchestration.Sdk.CamundaClient.CreateRoleAsync(Camunda.Orchestration.Sdk.RoleCreateRequest,System.Threading.CancellationToken)
 example:
 - *content
@@ -2631,3 +2641,12 @@ example:
 
 [!code-csharp[](../../examples/UserTask.cs#UpdateUserTask)]
 
+
+---
+uid: Camunda.Orchestration.Sdk.CamundaClient.GetCaseAsync(Camunda.Orchestration.Sdk.CaseKey,Camunda.Orchestration.Sdk.ConsistencyOptions{Camunda.Orchestration.Sdk.CaseResult},System.Threading.CancellationToken)
+example:
+- *content
+---
+
+
+[!code-csharp[](../../examples/Case.cs#GetCase)]

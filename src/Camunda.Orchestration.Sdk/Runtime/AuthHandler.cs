@@ -51,19 +51,30 @@ internal sealed class AuthHandler : DelegatingHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
-        if (_oauth != null)
+        try
         {
-            var token = await _oauth.GetTokenAsync(GetTokenClient(), ct);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            if (_oauth != null)
+            {
+                var token = await _oauth.GetTokenAsync(GetTokenClient(), ct);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+            else if (_staticHeader != null)
+            {
+                request.Headers.TryAddWithoutValidation("Authorization", _staticHeader);
+            }
+
+            // Authentication may have waited (token fetch): an unfenced job command whose lease
+            // lapsed meanwhile must not reach the wire (#606).
+            JobCommandLedger.EnsureHeldAtTransport(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
         }
-        else if (_staticHeader != null)
+        catch (Exception ex)
         {
-            request.Headers.TryAddWithoutValidation("Authorization", _staticHeader);
+            // Nothing reached the wire yet: a timeout or failure here (e.g. waiting for the
+            // OAuth refresh lock) proves the call was not applied, so it stays retryable (#717).
+            ex.Data[HttpRetryExecutor.NotSentDataKey] = true;
+            throw;
         }
 
-        // Authentication may have waited (token fetch): an unfenced job command whose lease
-        // lapsed meanwhile must not reach the wire (#606).
-        JobCommandLedger.EnsureHeldAtTransport(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
         return await base.SendAsync(request, ct);
     }
 

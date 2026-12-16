@@ -3584,6 +3584,52 @@ public partial class CamundaClient
     }
 
     /// <summary>
+    /// Get case
+    /// Returns the case with its stages and stage graph.
+    /// </summary>
+    /// <remarks>
+    /// Operation: getCase
+    /// <para><b>Example:</b></para>
+    /// <code>
+    /// public static async Task GetCaseExample(CaseKey caseKey)
+    /// {
+    ///     using var client = CamundaClient.Create();
+    /// 
+    ///     var caseResult = await client.GetCaseAsync(caseKey);
+    /// 
+    ///     Console.WriteLine(
+    ///         $&quot;Case: {caseResult.CaseKey}, title: {caseResult.Title}, state: {caseResult.State}&quot;);
+    /// }
+    /// </code>
+    /// </remarks>
+    /// <example>
+    /// <para><b>Example:</b></para>
+    /// <code>
+    /// public static async Task GetCaseExample(CaseKey caseKey)
+    /// {
+    ///     using var client = CamundaClient.Create();
+    /// 
+    ///     var caseResult = await client.GetCaseAsync(caseKey);
+    /// 
+    ///     Console.WriteLine(
+    ///         $&quot;Case: {caseResult.CaseKey}, title: {caseResult.Title}, state: {caseResult.State}&quot;);
+    /// }
+    /// </code>
+    /// </example>
+    public async Task<CaseResult> GetCaseAsync(CaseKey caseKey, ConsistencyOptions<CaseResult>? consistency = null, CancellationToken ct = default)
+    {
+        var path = $"/cases/{Uri.EscapeDataString(FormatParam(caseKey))}";
+        if (consistency != null && consistency.WaitUpToMs > 0)
+        {
+            return await EventualPoller.PollAsync("getCase", true,
+                () => InvokeWithRetryAsync(() => SendAsync<CaseResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getCase", false, ct),
+                consistency!, _logger, _timeProvider, ct);
+        }
+
+        return await InvokeWithRetryAsync(() => SendAsync<CaseResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getCase", false, ct);
+    }
+
+    /// <summary>
     /// Get internal clock
     /// Returns the current time of the Zeebe engine&apos;s internal clock.
     /// If the clock is pinned, this is the pinned time. Otherwise, the clock ticks in real time

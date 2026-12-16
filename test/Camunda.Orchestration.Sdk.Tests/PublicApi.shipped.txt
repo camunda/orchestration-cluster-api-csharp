@@ -1945,6 +1945,7 @@ TYPE Camunda.Orchestration.Sdk.CamundaClient : class interfaces=[Camunda.Orchest
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.BatchOperationResponse> GetBatchOperationAsync(Camunda.Orchestration.Sdk.BatchOperationKey batchOperationKey, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.BatchOperationResponse>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.BatchOperationSearchQueryResult> SearchBatchOperationsAsync(Camunda.Orchestration.Sdk.BatchOperationSearchQuery? body = null, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.BatchOperationSearchQueryResult>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.CamundaUserResult> GetAuthenticationAsync(System.Threading.CancellationToken ct = null)
+  METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.CaseResult> GetCaseAsync(Camunda.Orchestration.Sdk.CaseKey caseKey, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.CaseResult>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.CaseSearchQueryResult> SearchCasesAsync(Camunda.Orchestration.Sdk.CaseSearchQuery? body = null, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.CaseSearchQueryResult>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.ClockResult> AddClockAsync(Camunda.Orchestration.Sdk.ClockAddRequest body, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.ClockResult> GetClockAsync(System.Threading.CancellationToken ct = null)
@@ -1972,6 +1973,7 @@ TYPE Camunda.Orchestration.Sdk.CamundaClient : class interfaces=[Camunda.Orchest
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.ClusterVariableSearchQueryResult> SearchClusterVariablesAsync(Camunda.Orchestration.Sdk.ClusterVariableSearchQueryRequest? body = null, System.Boolean? truncateValues = null, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.ClusterVariableSearchQueryResult>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.CorrelatedMessageSubscriptionSearchQueryResult> SearchCorrelatedMessageSubscriptionsAsync(Camunda.Orchestration.Sdk.CorrelatedMessageSubscriptionSearchQuery? body = null, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.CorrelatedMessageSubscriptionSearchQueryResult>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.CreateProcessInstanceResult> CreateProcessInstanceAsync(Camunda.Orchestration.Sdk.ProcessInstanceCreationInstruction body, System.Threading.CancellationToken ct = null)
+  METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.CreateProcessInstanceResult> CreateProcessInstanceWithUnknownOutcomeRetryAsync(Camunda.Orchestration.Sdk.ProcessInstanceCreationInstruction body, System.Boolean retryUnknownOutcome, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.DecisionDefinitionResult> GetDecisionDefinitionAsync(Camunda.Orchestration.Sdk.DecisionDefinitionKey decisionDefinitionKey, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.DecisionDefinitionResult>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.DecisionDefinitionSearchQueryResult> SearchDecisionDefinitionsAsync(Camunda.Orchestration.Sdk.DecisionDefinitionSearchQuery? body = null, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.DecisionDefinitionSearchQueryResult>? consistency = null, System.Threading.CancellationToken ct = null)
   METHOD System.Threading.Tasks.Task<Camunda.Orchestration.Sdk.DecisionInstanceGetQueryResult> GetDecisionInstanceAsync(Camunda.Orchestration.Sdk.DecisionEvaluationInstanceKey decisionEvaluationInstanceKey, Camunda.Orchestration.Sdk.ConsistencyOptions<Camunda.Orchestration.Sdk.DecisionInstanceGetQueryResult>? consistency = null, System.Threading.CancellationToken ct = null)
@@ -4341,6 +4343,7 @@ TYPE Camunda.Orchestration.Sdk.HistoryItemId : struct interfaces=[Camunda.Orches
 
 TYPE Camunda.Orchestration.Sdk.HttpRetryConfig : sealed class
   CTOR ()
+  PROP System.Boolean RetryUnknownOutcome { get; init; }
   PROP System.Int32 BaseDelayMs { get; init; }
   PROP System.Int32 MaxAttempts { get; init; }
   PROP System.Int32 MaxDelayMs { get; init; }
@@ -4758,6 +4761,7 @@ TYPE Camunda.Orchestration.Sdk.JobKindEnum : enum interfaces=[System.IComparable
   MEMBER EXECUTIONLISTENER = 1 json="EXECUTION_LISTENER"
   MEMBER TASKLISTENER = 2 json="TASK_LISTENER"
   MEMBER ADHOCSUBPROCESS = 3 json="AD_HOC_SUB_PROCESS"
+  MEMBER CALLACTIVITYSTUB = 4 json="CALL_ACTIVITY_STUB"
 
 TYPE Camunda.Orchestration.Sdk.JobKindExactMatch : struct interfaces=[Camunda.Orchestration.Sdk.ICamundaKey,System.IEquatable<Camunda.Orchestration.Sdk.JobKindExactMatch>]
   PROP System.String Value { get; }
@@ -5489,6 +5493,10 @@ TYPE Camunda.Orchestration.Sdk.OperationTypeFilterProperty : sealed class
   PROP Camunda.Orchestration.Sdk.LikeFilter? Like { get; set; } [JsonPropertyName("$like")]
   PROP System.Boolean? Exists { get; set; } [JsonPropertyName("$exists")]
   PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.AuditLogOperationTypeEnum>? In { get; set; } [JsonPropertyName("$in")]
+
+TYPE Camunda.Orchestration.Sdk.OutcomeUnknownException : sealed class base=Camunda.Orchestration.Sdk.CamundaSdkException interfaces=[System.Runtime.Serialization.ISerializable]
+  CTOR (System.String message, System.String? operationId, System.Int32? status, System.Int32 attempts, System.Exception inner)
+  PROP System.Int32 Attempts { get; init; }
 
 TYPE Camunda.Orchestration.Sdk.OwnAuthorizationSearchResult : sealed class
   CTOR ()

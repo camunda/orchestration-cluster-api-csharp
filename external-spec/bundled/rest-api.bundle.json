@@ -3508,6 +3508,113 @@
         "x-scope": "physical-tenant"
       }
     },
+    "/cases/{caseKey}": {
+      "get": {
+        "x-eventually-consistent": true,
+        "tags": [
+          "Case"
+        ],
+        "operationId": "getCase",
+        "x-required-permissions": [
+          {
+            "resourceType": "PROCESS_DEFINITION",
+            "permissionType": "READ_PROCESS_INSTANCE"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "summary": "Get case",
+        "description": "Returns the case with its stages and stage graph.",
+        "parameters": [
+          {
+            "name": "caseKey",
+            "in": "path",
+            "required": true,
+            "description": "The key of the case to retrieve.",
+            "schema": {
+              "$ref": "#/components/schemas/CaseKey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The requested case.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The provided data is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request lacks valid authentication credentials.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden. The request is not allowed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The case with the given key was not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An internal error occurred while processing the request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "x-added-in-version": "8.11",
+        "x-scope": "physical-tenant"
+      }
+    },
     "/clock": {
       "get": {
         "x-eventually-consistent": false,
@@ -32189,8 +32296,9 @@
             ]
           },
           "stages": {
-            "description": "Filters cases by their stages. A case matches an entry when at least one of its\nstages matches all properties of that entry. The case must match all entries.\n",
+            "description": "Filters cases by their stages. A case matches an entry when at least one of its\nstages matches all properties of that entry. The case must match all entries.\nAt most 10 entries are allowed; a request with more is rejected with a 400\n`INVALID_ARGUMENT`.\n",
             "type": "array",
+            "maxItems": 10,
             "items": {
               "$ref": "#/components/schemas/CaseStageFilter"
             }
@@ -42600,7 +42708,8 @@
           "BPMN_ELEMENT",
           "EXECUTION_LISTENER",
           "TASK_LISTENER",
-          "AD_HOC_SUB_PROCESS"
+          "AD_HOC_SUB_PROCESS",
+          "CALL_ACTIVITY_STUB"
         ]
       },
       "JobListenerEventTypeEnum": {
@@ -52234,7 +52343,7 @@
             "type": "object"
           },
           "local": {
-            "description": "If set to `true`, the variables are merged strictly into the local scope (as specified\nby the `elementInstanceKey`). Otherwise, the variables are propagated to upper scopes\nand set at the outermost one.\n\nLet's consider the following example:\nThere are two scopes '1' and '2'. Scope '1' is the parent scope of '2'. The effective\nvariables of the scopes are:\n1 => { \"foo\" : 2 }\n2 => { \"bar\" : 1 }\n\nAn update request with elementInstanceKey as '2', variables { \"foo\": 5 }, and local set\nto `true` leaves scope '1' unchanged and adjusts scope '2' to { \"bar\": 1, \"foo\": 5 }. By\ndefault, with local set to `false`, scope '1' will be { \"foo\": 5 } and scope '2' will be\n{ \"bar\": 1 }.",
+            "description": "If set to `true`, the variables are written only to the scope given by the\n`elementInstanceKey`. Parent scopes are not changed.\n\nIf set to `false`, each variable is written to the closest scope that already has a\nvariable with that name. The search starts at the given scope and continues through its\nparent scopes up to the process instance. If no scope has such a variable, it is created\nin the process instance scope.\n\nLet's consider the following example:\nThere are two scopes '1' and '2'. Scope '1' is the parent scope of '2'. The effective\nvariables of the scopes are:\n1 => { \"foo\" : 2 }\n2 => { \"bar\" : 1 }\n\nAn update request with elementInstanceKey as '2', variables { \"foo\": 5 }, and local set\nto `true` leaves scope '1' unchanged and adjusts scope '2' to { \"bar\": 1, \"foo\": 5 }. By\ndefault, with local set to `false`, scope '1' will be { \"foo\": 5 } and scope '2' will be\n{ \"bar\": 1 }.",
             "type": "boolean",
             "default": false
           },
