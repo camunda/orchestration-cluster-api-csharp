@@ -11647,6 +11647,42 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.BackpressureConfig.SoftFactor
   fullName: Camunda.Orchestration.Sdk.BackpressureConfig.SoftFactor
   nameWithType: BackpressureConfig.SoftFactor
+- uid: Camunda.Orchestration.Sdk.BackpressureException
+  name: BackpressureException
+  href: api/Camunda.Orchestration.Sdk.BackpressureException.html
+  commentId: T:Camunda.Orchestration.Sdk.BackpressureException
+  fullName: Camunda.Orchestration.Sdk.BackpressureException
+  nameWithType: BackpressureException
+- uid: Camunda.Orchestration.Sdk.BackpressureException.#ctor(System.String,System.String,System.Nullable{System.Int32},System.Int32,System.Exception)
+  name: BackpressureException(string, string?, int?, int, Exception)
+  href: api/Camunda.Orchestration.Sdk.BackpressureException.-ctor.html#Camunda_Orchestration_Sdk_BackpressureException__ctor_System_String_System_String_System_Nullable_System_Int32__System_Int32_System_Exception_
+  commentId: M:Camunda.Orchestration.Sdk.BackpressureException.#ctor(System.String,System.String,System.Nullable{System.Int32},System.Int32,System.Exception)
+  name.vb: New(String, String, Integer?, Integer, Exception)
+  fullName: Camunda.Orchestration.Sdk.BackpressureException.BackpressureException(string, string?, int?, int, System.Exception)
+  fullName.vb: Camunda.Orchestration.Sdk.BackpressureException.New(String, String, Integer?, Integer, System.Exception)
+  nameWithType: BackpressureException.BackpressureException(string, string?, int?, int, Exception)
+  nameWithType.vb: BackpressureException.New(String, String, Integer?, Integer, Exception)
+- uid: Camunda.Orchestration.Sdk.BackpressureException.#ctor*
+  name: BackpressureException
+  href: api/Camunda.Orchestration.Sdk.BackpressureException.-ctor.html
+  commentId: Overload:Camunda.Orchestration.Sdk.BackpressureException.#ctor
+  name.vb: New
+  fullName: Camunda.Orchestration.Sdk.BackpressureException.BackpressureException
+  fullName.vb: Camunda.Orchestration.Sdk.BackpressureException.New
+  nameWithType: BackpressureException.BackpressureException
+  nameWithType.vb: BackpressureException.New
+- uid: Camunda.Orchestration.Sdk.BackpressureException.Attempts
+  name: Attempts
+  href: api/Camunda.Orchestration.Sdk.BackpressureException.Attempts.html#Camunda_Orchestration_Sdk_BackpressureException_Attempts
+  commentId: P:Camunda.Orchestration.Sdk.BackpressureException.Attempts
+  fullName: Camunda.Orchestration.Sdk.BackpressureException.Attempts
+  nameWithType: BackpressureException.Attempts
+- uid: Camunda.Orchestration.Sdk.BackpressureException.Attempts*
+  name: Attempts
+  href: api/Camunda.Orchestration.Sdk.BackpressureException.Attempts.html
+  commentId: Overload:Camunda.Orchestration.Sdk.BackpressureException.Attempts
+  fullName: Camunda.Orchestration.Sdk.BackpressureException.Attempts
+  nameWithType: BackpressureException.Attempts
 - uid: Camunda.Orchestration.Sdk.BackpressureState
   name: BackpressureState
   href: api/Camunda.Orchestration.Sdk.BackpressureState.html
@@ -16330,6 +16366,21 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CamundaClient.ModifyProcessInstancesBatchOperationAsync
   fullName: Camunda.Orchestration.Sdk.CamundaClient.ModifyProcessInstancesBatchOperationAsync
   nameWithType: CamundaClient.ModifyProcessInstancesBatchOperationAsync
+- uid: Camunda.Orchestration.Sdk.CamundaClient.OverrideInitiationBackpressureRetry(System.Boolean)
+  name: OverrideInitiationBackpressureRetry(bool)
+  href: api/Camunda.Orchestration.Sdk.CamundaClient.OverrideInitiationBackpressureRetry.html#Camunda_Orchestration_Sdk_CamundaClient_OverrideInitiationBackpressureRetry_System_Boolean_
+  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.OverrideInitiationBackpressureRetry(System.Boolean)
+  name.vb: OverrideInitiationBackpressureRetry(Boolean)
+  fullName: Camunda.Orchestration.Sdk.CamundaClient.OverrideInitiationBackpressureRetry(bool)
+  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.OverrideInitiationBackpressureRetry(Boolean)
+  nameWithType: CamundaClient.OverrideInitiationBackpressureRetry(bool)
+  nameWithType.vb: CamundaClient.OverrideInitiationBackpressureRetry(Boolean)
+- uid: Camunda.Orchestration.Sdk.CamundaClient.OverrideInitiationBackpressureRetry*
+  name: OverrideInitiationBackpressureRetry
+  href: api/Camunda.Orchestration.Sdk.CamundaClient.OverrideInitiationBackpressureRetry.html
+  commentId: Overload:Camunda.Orchestration.Sdk.CamundaClient.OverrideInitiationBackpressureRetry
+  fullName: Camunda.Orchestration.Sdk.CamundaClient.OverrideInitiationBackpressureRetry
+  nameWithType: CamundaClient.OverrideInitiationBackpressureRetry
 - uid: Camunda.Orchestration.Sdk.CamundaClient.PauseClusterExportingAsync(System.Nullable{System.Boolean},System.Threading.CancellationToken)
   name: PauseClusterExportingAsync(bool?, CancellationToken)
   href: api/Camunda.Orchestration.Sdk.CamundaClient.PauseClusterExportingAsync.html#Camunda_Orchestration_Sdk_CamundaClient_PauseClusterExportingAsync_System_Nullable_System_Boolean__System_Threading_CancellationToken_
@@ -33838,6 +33889,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.HttpRetryConfig.MaxDelayMs
   fullName: Camunda.Orchestration.Sdk.HttpRetryConfig.MaxDelayMs
   nameWithType: HttpRetryConfig.MaxDelayMs
+- uid: Camunda.Orchestration.Sdk.HttpRetryConfig.RetryInitiationBackpressure
+  name: RetryInitiationBackpressure
+  href: api/Camunda.Orchestration.Sdk.HttpRetryConfig.RetryInitiationBackpressure.html#Camunda_Orchestration_Sdk_HttpRetryConfig_RetryInitiationBackpressure
+  commentId: P:Camunda.Orchestration.Sdk.HttpRetryConfig.RetryInitiationBackpressure
+  fullName: Camunda.Orchestration.Sdk.HttpRetryConfig.RetryInitiationBackpressure
+  nameWithType: HttpRetryConfig.RetryInitiationBackpressure
+- uid: Camunda.Orchestration.Sdk.HttpRetryConfig.RetryInitiationBackpressure*
+  name: RetryInitiationBackpressure
+  href: api/Camunda.Orchestration.Sdk.HttpRetryConfig.RetryInitiationBackpressure.html
+  commentId: Overload:Camunda.Orchestration.Sdk.HttpRetryConfig.RetryInitiationBackpressure
+  fullName: Camunda.Orchestration.Sdk.HttpRetryConfig.RetryInitiationBackpressure
+  nameWithType: HttpRetryConfig.RetryInitiationBackpressure
 - uid: Camunda.Orchestration.Sdk.HttpRetryConfig.RetryUnknownOutcome
   name: RetryUnknownOutcome
   href: api/Camunda.Orchestration.Sdk.HttpRetryConfig.RetryUnknownOutcome.html#Camunda_Orchestration_Sdk_HttpRetryConfig_RetryUnknownOutcome

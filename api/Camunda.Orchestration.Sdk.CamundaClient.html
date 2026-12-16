@@ -1434,6 +1434,17 @@ This is done asynchronously, the progress can be tracked using the batchOperatio
 </dd>
   </dl>
   <dl class="jumplist">
+    <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.OverrideInitiationBackpressureRetry.html#Camunda_Orchestration_Sdk_CamundaClient_OverrideInitiationBackpressureRetry_System_Boolean_">OverrideInitiationBackpressureRetry(bool)</a></dt>
+    <dd><p>Overrides <a class="xref" href="Camunda.Orchestration.Sdk.HttpRetryConfig.RetryInitiationBackpressure.html#Camunda_Orchestration_Sdk_HttpRetryConfig_RetryInitiationBackpressure">RetryInitiationBackpressure</a> (and
+<code>CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE</code>) for the initiating calls
+(createProcessInstance, createDeployment, publishMessage, broadcastSignal) made in the
+current async flow until the returned handle is disposed. The override takes precedence
+over configuration in both directions (contract decision <code>initiate.retry-backpressure</code>).</p>
+<pre><code class="lang-csharp">using (CamundaClient.OverrideInitiationBackpressureRetry(true))
+    await client.PublishMessageAsync(msg);</code></pre>
+</dd>
+  </dl>
+  <dl class="jumplist">
     <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.PauseClusterExportingAsync.html#Camunda_Orchestration_Sdk_CamundaClient_PauseClusterExportingAsync_System_Nullable_System_Boolean__System_Threading_CancellationToken_">PauseClusterExportingAsync(bool?, CancellationToken)</a></dt>
     <dd><p>Pause exporting across the whole cluster
 Pauses exporting on every physical tenant of the cluster in one call. With <code>soft=true</code>, every physical tenant is soft-paused instead.</p>

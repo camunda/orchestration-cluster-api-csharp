@@ -755,6 +755,17 @@ Either an id-based or a property-based authorization can be provided.</p>
       <dd></dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Camunda.Orchestration.Sdk.BackpressureException.html">BackpressureException</a></dt>
+      <dd><p>Thrown when an initiating call (createProcessInstance, createDeployment, publishMessage,
+broadcastSignal) was rejected with backpressure (429, 503, or 500 RESOURCE_EXHAUSTED). The
+server did not apply it. By default the SDK does not retry such a call, so the caller decides when
+to try again (it may still wait for a permit from the adaptive backpressure gate before it is sent); with <code>RetryInitiationBackpressure</code>
+(<code>CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE</code>) it is retried within the HTTP retry budget
+and this is raised once the budget is spent. <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.exception.innerexception">InnerException</a> is the last
+underlying failure.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Camunda.Orchestration.Sdk.BackpressureState.html">BackpressureState</a></dt>
       <dd><p>A snapshot of the client's adaptive backpressure gate.</p>
 </dd>
