@@ -31,6 +31,7 @@ internal static class HttpRetryExecutor
     {
         var attempt = 1;
         var sawUnknown = false;
+        int? lastStatus = null;
 
         while (true)
         {
@@ -43,8 +44,14 @@ internal static class HttpRetryExecutor
                 // A caller-initiated cancellation is not a transient failure: never
                 // classify or retry it, or a cancelled operation would be re-run (and a
                 // still-blocked attempt would hang forever). Rethrow it immediately.
+                // After an earlier unknown outcome of a non-idempotent call, the cancellation
+                // must still tell the caller the call may have landed.
                 if (ct.IsCancellationRequested)
+                {
+                    if (sawUnknown && unknownOutcome is { } cancelPolicy)
+                        throw Unknown(cancelPolicy, attempt, ex, lastStatus);
                     throw;
+                }
 
                 onFailure?.Invoke(ex);
 
@@ -71,6 +78,8 @@ internal static class HttpRetryExecutor
                                 Kernel.RetryDelayMs(attempt, config.BaseDelayMs, config.MaxDelayMs), attempt + 1);
                         }
                         sawUnknown |= unknownNow;
+                        if (unknownNow && ex is HttpSdkException { Status: { } us })
+                            lastStatus = us;
                         // Once any attempt had an unknown outcome, every way the call ends without
                         // success needs reconciliation: report it however the last attempt failed.
                         if (sawUnknown && (!policy.Retry || decision.Action != RetryAction.Retry))
@@ -78,10 +87,7 @@ internal static class HttpRetryExecutor
                             if (logger.IsEnabled(LogLevel.Debug))
                                 logger.LogDebug("Not retrying {Operation} after attempt {Attempt}: unknown outcome",
                                     policy.OperationId, attempt);
-                            throw new OutcomeUnknownException(
-                                $"{policy.OperationId}: outcome unknown after {attempt} attempt(s) ({ex.Message}); "
-                                + "the request may have been applied, reconcile before retrying",
-                                policy.OperationId, ex is HttpSdkException { Status: { } st } ? st : null, attempt, ex);
+                            throw Unknown(policy, attempt, ex, ex is HttpSdkException { Status: { } st } ? st : null);
                         }
                     }
                 }
@@ -122,7 +128,14 @@ internal static class HttpRetryExecutor
                     logger.LogDebug("Retry attempt {Attempt}/{Max} after {Delay}ms",
                         decision.NextAttempt, config.MaxAttempts, sleepMs);
 
-                await Task.Delay(TimeSpan.FromMilliseconds(sleepMs), timeProvider, ct);
+                try
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(sleepMs), timeProvider, ct);
+                }
+                catch (OperationCanceledException oce) when (sawUnknown && unknownOutcome is not null)
+                {
+                    throw Unknown(unknownOutcome, attempt, oce, lastStatus);
+                }
 
                 // The delay can resume later than planned (e.g. thread-pool pressure): recheck the
                 // cutoff with no remaining delay before the next attempt starts.
@@ -137,6 +150,11 @@ internal static class HttpRetryExecutor
             }
         }
     }
+
+    private static OutcomeUnknownException Unknown(UnknownOutcomePolicy policy, int attempts, Exception ex, int? status) =>
+        new($"{policy.OperationId}: outcome unknown after {attempts} attempt(s) ({ex.Message}); "
+            + "the request may have been applied, reconcile before retrying",
+            policy.OperationId, status, attempts, ex);
 
     // A nonpositive base delay is honoured as "no delay" (the kernel's range starts at 1 ms).
     private static int DelayMs(HttpRetryConfig config, int kernelDelayMs) =>

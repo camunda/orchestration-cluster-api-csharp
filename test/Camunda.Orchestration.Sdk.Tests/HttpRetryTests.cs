@@ -94,3 +94,58 @@ public class HttpRetryTests
         Assert.False(decision.Retryable);
     }
 }
+
+public class UnknownOutcomeCancellationTests
+{
+    private static readonly HttpRetryConfig Config = new() { MaxAttempts = 4, BaseDelayMs = 60_000, MaxDelayMs = 60_000, RetryUnknownOutcome = true };
+
+    [Fact]
+    public async Task CancelDuringBackoff_AfterUnknownOutcome_IsOutcomeUnknown()
+    {
+        using var cts = new CancellationTokenSource();
+        var attempts = 0;
+        var task = HttpRetryExecutor.ExecuteWithRetryAsync<int>(
+            () => { attempts++; cts.CancelAfter(50); throw new HttpSdkException("gw", 504); },
+            Config, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, TimeProvider.System,
+            CamundaRandomSource.Live, unknownOutcome: new UnknownOutcomePolicy("createProcessInstance", true), ct: cts.Token);
+
+        var ex = await Assert.ThrowsAsync<OutcomeUnknownException>(() => task);
+        Assert.Equal(1, attempts);
+        Assert.Equal(504, ex.Status);
+        Assert.IsAssignableFrom<OperationCanceledException>(ex.InnerException);
+    }
+
+    [Fact]
+    public async Task CancelDuringNextAttempt_AfterUnknownOutcome_IsOutcomeUnknown()
+    {
+        using var cts = new CancellationTokenSource();
+        var attempts = 0;
+        var task = HttpRetryExecutor.ExecuteWithRetryAsync<int>(
+            async () =>
+            {
+                attempts++;
+                if (attempts == 1)
+                    throw new HttpSdkException("gw", 504);
+                cts.Cancel();
+                await Task.Delay(Timeout.Infinite, cts.Token);
+                return 0;
+            },
+            new HttpRetryConfig { MaxAttempts = 4, BaseDelayMs = 0, MaxDelayMs = 0, RetryUnknownOutcome = true }, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, TimeProvider.System,
+            CamundaRandomSource.Live, unknownOutcome: new UnknownOutcomePolicy("createProcessInstance", true), ct: cts.Token);
+
+        var ex = await Assert.ThrowsAsync<OutcomeUnknownException>(() => task);
+        Assert.Equal(2, attempts);
+    }
+
+    [Fact]
+    public async Task CancelWithoutUnknownOutcome_StaysCancellation()
+    {
+        using var cts = new CancellationTokenSource();
+        var task = HttpRetryExecutor.ExecuteWithRetryAsync<int>(
+            () => { cts.CancelAfter(50); throw new HttpSdkException("busy", 503); },
+            Config, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, TimeProvider.System,
+            CamundaRandomSource.Live, unknownOutcome: new UnknownOutcomePolicy("createProcessInstance", true), ct: cts.Token);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+    }
+}
