@@ -1,3 +1,10 @@
+# [11.0.0-alpha.44](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.43...v11.0.0-alpha.44) (2026-12-16)
+
+
+### Bug Fixes
+
+* don't auto-retry createProcessInstance after an unknown outcome ([#718](https://github.com/camunda/orchestration-cluster-api-csharp/issues/718)) ([57ae81a](https://github.com/camunda/orchestration-cluster-api-csharp/commit/57ae81a5290aa9dcd93b5bfd9efff5d000e084ec)), closes [#717](https://github.com/camunda/orchestration-cluster-api-csharp/issues/717)
+
 # [11.0.0-alpha.43](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.42...v11.0.0-alpha.43) (2026-12-14)
 
 
