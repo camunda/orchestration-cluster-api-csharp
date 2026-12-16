@@ -1,3 +1,10 @@
+# [11.0.0-alpha.45](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.44...v11.0.0-alpha.45) (2026-12-16)
+
+
+### Features
+
+* fail fast on backpressure for initiating calls ([#721](https://github.com/camunda/orchestration-cluster-api-csharp/issues/721)) ([eadf56e](https://github.com/camunda/orchestration-cluster-api-csharp/commit/eadf56e8bf813e4a8cbd17cb3092108752bf5844)), closes [camunda/orchestration-cluster-api-ada#99](https://github.com/camunda/orchestration-cluster-api-ada/issues/99)
+
 # [11.0.0-alpha.44](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.43...v11.0.0-alpha.44) (2026-12-16)
 
 
