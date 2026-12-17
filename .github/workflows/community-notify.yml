@@ -32,7 +32,7 @@ jobs:
       issues: write
       pull-requests: write
       id-token: write # mint GitHub OIDC token for Vault JWT auth
-    uses: camunda/sdk-infra/.github/workflows/sdk-slack-community-notify.yml@f8374c6c03faf96cbabd8d1db000166749db74e5 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-slack-community-notify.yml@4a5d0b829353cadbfa7c23770e1a1010d4feb5c7 # v1
     with:
       repo-name: orchestration-cluster-api-csharp
       mention-group: ${{ vars.SLACK_MENTION_GROUP }}
