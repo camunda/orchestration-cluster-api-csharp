@@ -23815,6 +23815,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CreateProcessInstanceResult.ProcessInstanceKey
   fullName: Camunda.Orchestration.Sdk.CreateProcessInstanceResult.ProcessInstanceKey
   nameWithType: CreateProcessInstanceResult.ProcessInstanceKey
+- uid: Camunda.Orchestration.Sdk.CreateProcessInstanceResult.ProcessName
+  name: ProcessName
+  href: api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.ProcessName.html#Camunda_Orchestration_Sdk_CreateProcessInstanceResult_ProcessName
+  commentId: P:Camunda.Orchestration.Sdk.CreateProcessInstanceResult.ProcessName
+  fullName: Camunda.Orchestration.Sdk.CreateProcessInstanceResult.ProcessName
+  nameWithType: CreateProcessInstanceResult.ProcessName
+- uid: Camunda.Orchestration.Sdk.CreateProcessInstanceResult.ProcessName*
+  name: ProcessName
+  href: api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.ProcessName.html
+  commentId: Overload:Camunda.Orchestration.Sdk.CreateProcessInstanceResult.ProcessName
+  fullName: Camunda.Orchestration.Sdk.CreateProcessInstanceResult.ProcessName
+  nameWithType: CreateProcessInstanceResult.ProcessName
 - uid: Camunda.Orchestration.Sdk.CreateProcessInstanceResult.Tags
   name: Tags
   href: api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.Tags.html#Camunda_Orchestration_Sdk_CreateProcessInstanceResult_Tags
@@ -27715,6 +27727,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.DeploymentProcessResult.ProcessDefinitionVersion
   fullName: Camunda.Orchestration.Sdk.DeploymentProcessResult.ProcessDefinitionVersion
   nameWithType: DeploymentProcessResult.ProcessDefinitionVersion
+- uid: Camunda.Orchestration.Sdk.DeploymentProcessResult.ProcessName
+  name: ProcessName
+  href: api/Camunda.Orchestration.Sdk.DeploymentProcessResult.ProcessName.html#Camunda_Orchestration_Sdk_DeploymentProcessResult_ProcessName
+  commentId: P:Camunda.Orchestration.Sdk.DeploymentProcessResult.ProcessName
+  fullName: Camunda.Orchestration.Sdk.DeploymentProcessResult.ProcessName
+  nameWithType: DeploymentProcessResult.ProcessName
+- uid: Camunda.Orchestration.Sdk.DeploymentProcessResult.ProcessName*
+  name: ProcessName
+  href: api/Camunda.Orchestration.Sdk.DeploymentProcessResult.ProcessName.html
+  commentId: Overload:Camunda.Orchestration.Sdk.DeploymentProcessResult.ProcessName
+  fullName: Camunda.Orchestration.Sdk.DeploymentProcessResult.ProcessName
+  nameWithType: DeploymentProcessResult.ProcessName
 - uid: Camunda.Orchestration.Sdk.DeploymentProcessResult.ResourceName
   name: ResourceName
   href: api/Camunda.Orchestration.Sdk.DeploymentProcessResult.ResourceName.html#Camunda_Orchestration_Sdk_DeploymentProcessResult_ResourceName

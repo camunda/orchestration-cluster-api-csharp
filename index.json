@@ -7027,7 +7027,7 @@
   "api/Camunda.Orchestration.Sdk.CamundaClient.SpecHash.html": {
     "href": "api/Camunda.Orchestration.Sdk.CamundaClient.SpecHash.html",
     "title": "Field SpecHash | Camunda C# SDK",
-    "summary": "Field SpecHash Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll SHA-256 digest of the OpenAPI spec this SDK was generated from. public const string SpecHash = \"sha256:f309efb6f4f5d814b6d75e7e286f399a1a0c003804c59a28446b2106c90dd087\" Returns string SHA-256 digest of the OpenAPI spec this SDK was generated from."
+    "summary": "Field SpecHash Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll SHA-256 digest of the OpenAPI spec this SDK was generated from. public const string SpecHash = \"sha256:2ba4b2e67922b7989d24c165338dac444efc57bff910ff3dc4effae832b64b94\" Returns string SHA-256 digest of the OpenAPI spec this SDK was generated from."
   },
   "api/Camunda.Orchestration.Sdk.CamundaClient.StopAllWorkersAsync.html": {
     "href": "api/Camunda.Orchestration.Sdk.CamundaClient.StopAllWorkersAsync.html",
@@ -9674,6 +9674,11 @@
     "title": "Property ProcessInstanceKey | Camunda C# SDK",
     "summary": "Property ProcessInstanceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ProcessInstanceKey The unique identifier of the created process instance; to be used wherever a request needs a process instance key (e.g. CancelProcessInstanceRequest). [JsonPropertyName(\"processInstanceKey\")] public ProcessInstanceKey ProcessInstanceKey { get; set; } Property Value ProcessInstanceKey"
   },
+  "api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.ProcessName.html": {
+    "href": "api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.ProcessName.html",
+    "title": "Property ProcessName | Camunda C# SDK",
+    "summary": "Property ProcessName Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ProcessName The name of the process which this instance was created for, as defined in the BPMN. Returns an empty string if no name was defined in the BPMN. [JsonPropertyName(\"processName\")] public string ProcessName { get; set; } Property Value string"
+  },
   "api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.Tags.html": {
     "href": "api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.Tags.html",
     "title": "Property Tags | Camunda C# SDK",
@@ -9692,7 +9697,7 @@
   "api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.html": {
     "href": "api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.html",
     "title": "Class CreateProcessInstanceResult | Camunda C# SDK",
-    "summary": "Class CreateProcessInstanceResult Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll CreateProcessInstanceResult public sealed class CreateProcessInstanceResult Inheritance object CreateProcessInstanceResult Inherited Members object.Equals(object) object.Equals(object, object) object.GetHashCode() object.GetType() object.ReferenceEquals(object, object) object.ToString() Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Properties BusinessId Business id as provided on creation. ProcessDefinitionId The BPMN process id of the process definition which was used to create the process. instance ProcessDefinitionKey The key of the process definition which was used to create the process instance. ProcessDefinitionVersion The version of the process definition which was used to create the process instance. ProcessInstanceKey The unique identifier of the created process instance; to be used wherever a request needs a process instance key (e.g. CancelProcessInstanceRequest). Tags List of tags. Tags need to start with a letter; then alphanumerics, _, -, :, or .; length ≤ 100. TenantId The tenant id of the created process instance. Variables The result variables of the process instance. Only filled when the request sets awaitCompletion to true; otherwise this is an empty object. Use fetchVariables to limit which variables are returned."
+    "summary": "Class CreateProcessInstanceResult Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll CreateProcessInstanceResult public sealed class CreateProcessInstanceResult Inheritance object CreateProcessInstanceResult Inherited Members object.Equals(object) object.Equals(object, object) object.GetHashCode() object.GetType() object.ReferenceEquals(object, object) object.ToString() Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Properties BusinessId Business id as provided on creation. ProcessDefinitionId The BPMN process id of the process definition which was used to create the process. instance ProcessDefinitionKey The key of the process definition which was used to create the process instance. ProcessDefinitionVersion The version of the process definition which was used to create the process instance. ProcessInstanceKey The unique identifier of the created process instance; to be used wherever a request needs a process instance key (e.g. CancelProcessInstanceRequest). ProcessName The name of the process which this instance was created for, as defined in the BPMN. Returns an empty string if no name was defined in the BPMN. Tags List of tags. Tags need to start with a letter; then alphanumerics, _, -, :, or .; length ≤ 100. TenantId The tenant id of the created process instance. Variables The result variables of the process instance. Only filled when the request sets awaitCompletion to true; otherwise this is an empty object. Use fetchVariables to limit which variables are returned."
   },
   "api/Camunda.Orchestration.Sdk.CursorBackwardPagination.Before.html": {
     "href": "api/Camunda.Orchestration.Sdk.CursorBackwardPagination.Before.html",
@@ -11294,6 +11299,11 @@
     "title": "Property ProcessDefinitionVersion | Camunda C# SDK",
     "summary": "Property ProcessDefinitionVersion Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ProcessDefinitionVersion The assigned process version. [JsonPropertyName(\"processDefinitionVersion\")] public int ProcessDefinitionVersion { get; set; } Property Value int"
   },
+  "api/Camunda.Orchestration.Sdk.DeploymentProcessResult.ProcessName.html": {
+    "href": "api/Camunda.Orchestration.Sdk.DeploymentProcessResult.ProcessName.html",
+    "title": "Property ProcessName | Camunda C# SDK",
+    "summary": "Property ProcessName Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ProcessName The name of the process. [JsonPropertyName(\"processName\")] public string? ProcessName { get; set; } Property Value string"
+  },
   "api/Camunda.Orchestration.Sdk.DeploymentProcessResult.ResourceName.html": {
     "href": "api/Camunda.Orchestration.Sdk.DeploymentProcessResult.ResourceName.html",
     "title": "Property ResourceName | Camunda C# SDK",
@@ -11307,7 +11317,7 @@
   "api/Camunda.Orchestration.Sdk.DeploymentProcessResult.html": {
     "href": "api/Camunda.Orchestration.Sdk.DeploymentProcessResult.html",
     "title": "Class DeploymentProcessResult | Camunda C# SDK",
-    "summary": "Class DeploymentProcessResult Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll A deployed process. public sealed class DeploymentProcessResult Inheritance object DeploymentProcessResult Inherited Members object.Equals(object) object.Equals(object, object) object.GetHashCode() object.GetType() object.ReferenceEquals(object, object) object.ToString() Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Properties ProcessDefinitionId The bpmn process ID, as parsed during deployment, together with the version forms a unique identifier for a specific process definition. ProcessDefinitionKey The assigned key, which acts as a unique identifier for this process. ProcessDefinitionVersion The assigned process version. ResourceName The resource name from which this process was parsed. TenantId The tenant ID of the deployed process."
+    "summary": "Class DeploymentProcessResult Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll A deployed process. public sealed class DeploymentProcessResult Inheritance object DeploymentProcessResult Inherited Members object.Equals(object) object.Equals(object, object) object.GetHashCode() object.GetType() object.ReferenceEquals(object, object) object.ToString() Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Properties ProcessDefinitionId The bpmn process ID, as parsed during deployment, together with the version forms a unique identifier for a specific process definition. ProcessDefinitionKey The assigned key, which acts as a unique identifier for this process. ProcessDefinitionVersion The assigned process version. ProcessName The name of the process. ResourceName The resource name from which this process was parsed. TenantId The tenant ID of the deployed process."
   },
   "api/Camunda.Orchestration.Sdk.DeploymentResourceResult.ResourceId.html": {
     "href": "api/Camunda.Orchestration.Sdk.DeploymentResourceResult.ResourceId.html",
