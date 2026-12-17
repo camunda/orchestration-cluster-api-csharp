@@ -2975,6 +2975,7 @@ TYPE Camunda.Orchestration.Sdk.CreateProcessInstanceResult : sealed class
   PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.Tag> Tags { get; set; } [JsonPropertyName("tags")]
   PROP System.Int32 ProcessDefinitionVersion { get; set; } [JsonPropertyName("processDefinitionVersion")]
   PROP System.Object Variables { get; set; } [JsonPropertyName("variables")]
+  PROP System.String ProcessName { get; set; } [JsonPropertyName("processName")]
 
 TYPE Camunda.Orchestration.Sdk.CursorBackwardPagination : sealed class base=Camunda.Orchestration.Sdk.SearchQueryPageRequest
   CTOR ()
@@ -3482,6 +3483,7 @@ TYPE Camunda.Orchestration.Sdk.DeploymentProcessResult : sealed class
   PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
   PROP System.Int32 ProcessDefinitionVersion { get; set; } [JsonPropertyName("processDefinitionVersion")]
   PROP System.String ResourceName { get; set; } [JsonPropertyName("resourceName")]
+  PROP System.String? ProcessName { get; set; } [JsonPropertyName("processName")]
 
 TYPE Camunda.Orchestration.Sdk.DeploymentResourceResult : sealed class
   CTOR ()
