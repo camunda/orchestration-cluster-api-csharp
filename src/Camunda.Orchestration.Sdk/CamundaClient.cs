@@ -125,7 +125,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         string operationId,
         bool exempt,
         bool? retryUnknownOutcome,
-        CancellationToken ct)
+        CancellationToken ct,
+        HttpRetryConfig? retryConfig = null)
     {
         // Job commands free capacity: they never wait for a permit and never feed the gate
         // (contract kernel: only initiating RPCs go through the backpressure gate).
@@ -137,7 +138,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         {
             var result = await HttpRetryExecutor.ExecuteWithRetryAsync(
                 operation,
-                _config.HttpRetry,
+                retryConfig ?? _config.HttpRetry,
                 _logger,
                 _timeProvider,
                 _randomSource,
@@ -165,6 +166,30 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         {
             _bp.Release(ref permit);
         }
+    }
+
+    /// <summary>
+    /// Job activation for the job worker: a single HTTP attempt, so the worker's poll loop
+    /// owns every retry of a failed activation (contract rule <c>activate.error-backoff</c>).
+    /// Backpressure is still acquired and recorded as for <see cref="ActivateJobsAsync"/>.
+    /// </summary>
+    internal async Task<JobActivationResult> ActivateJobsSingleAttemptAsync(JobActivationRequest body, CancellationToken ct = default)
+    {
+        const string path = "/jobs/activation";
+        if (body is ITenantIdsSettable ts)
+            ts.SetDefaultTenantIds(_config.DefaultTenantId);
+        var retry = _config.HttpRetry;
+        var singleAttempt = new HttpRetryConfig
+        {
+            MaxAttempts = 1,
+            BaseDelayMs = retry.BaseDelayMs,
+            MaxDelayMs = retry.MaxDelayMs,
+            RetryUnknownOutcome = retry.RetryUnknownOutcome,
+            RetryInitiationBackpressure = retry.RetryInitiationBackpressure,
+        };
+        return await InvokeWithRetryAsync(
+            () => SendAsync<JobActivationResult>(HttpMethod.Post, path, body, useRootServer: false, ct),
+            "activateJobs", exempt: false, retryUnknownOutcome: null, ct, singleAttempt);
     }
 
     private static readonly AsyncLocal<bool?> InitiationBackpressureOverride = new();

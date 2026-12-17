@@ -717,7 +717,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                     JobActivationResult response;
                     try
                     {
-                        response = await _client.ActivateJobsAsync(new JobActivationRequest
+                        response = await _client.ActivateJobsSingleAttemptAsync(new JobActivationRequest
                         {
                             Type = _config.JobType,
                             Worker = _name,

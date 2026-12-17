@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Camunda.Orchestration.Sdk.Tests;
 
@@ -60,6 +59,13 @@ public class ActivationErrorBackoffTests
     }
 
     [Fact]
+    public void TransportCancellationIsTransient()
+    {
+        Assert.True(ActivationErrorBackoff.IsTransient(new OperationCanceledException("timeout")));
+        Assert.True(ActivationErrorBackoff.IsTransient(new TaskCanceledException("timeout")));
+    }
+
+    [Fact]
     public void TransportFailureIsTransient()
     {
         Assert.True(ActivationErrorBackoff.IsTransient(new HttpRequestException("connection refused")));
@@ -74,25 +80,22 @@ public class ActivationErrorBackoffTests
     private static readonly string Problem503 = """{"type":"about:blank","title":"Unavailable","status":503,"detail":"down"}""";
     private static readonly string Problem401 = """{"type":"about:blank","title":"Unauthorized","status":401,"detail":"no"}""";
 
-    private sealed class ScriptHandler(FakeTimeProvider clock, Func<int, HttpResponseMessage> script) : HttpMessageHandler
+    private sealed class ScriptHandler(Func<int, HttpResponseMessage> script) : HttpMessageHandler
     {
         private int _n;
-        public List<DateTimeOffset> Activations { get; } = [];
+        private readonly object _lock = new();
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             if (!request.RequestUri!.AbsolutePath.EndsWith("/jobs/activation", StringComparison.Ordinal))
                 return Task.FromResult(Status(HttpStatusCode.NoContent, ""));
             int i;
-            lock (Activations)
-            {
-                Activations.Add(clock.GetUtcNow());
+            lock (_lock)
                 i = _n++;
-            }
             return Task.FromResult(script(i));
         }
 
-        public int Count { get { lock (Activations) return Activations.Count; } }
+        public int Count { get { lock (_lock) return _n; } }
     }
 
     private static async Task<bool> WaitFor(Func<bool> condition, int timeoutMs = 5_000)
@@ -119,8 +122,8 @@ public class ActivationErrorBackoffTests
     [InlineData(new[] { 503, 401, 503 }, new[] { 1000, 500, 2000 })]
     public async Task WorkerGapsFollowTheErrorBackoff(int[] statuses, int[] expectedGaps)
     {
-        var clock = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
-        var handler = new ScriptHandler(clock, i => i < statuses.Length
+        var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch);
+        var handler = new ScriptHandler(i => i < statuses.Length
             ? statuses[i] switch
             {
                 200 => Status(HttpStatusCode.OK, """{"jobs":[]}"""),
@@ -129,13 +132,14 @@ public class ActivationErrorBackoffTests
             }
             : Status(HttpStatusCode.OK, """{"jobs":[]}"""));
 
+        // Default HTTP retry settings: the worker's activation must not retry inside the
+        // client, so every retry is one of the poll loop's backoff gaps.
         using var client = CamundaClient.Create(new CamundaOptions
         {
             Config = new Dictionary<string, string>
             {
                 ["CAMUNDA_REST_ADDRESS"] = "http://localhost:8080/v2",
                 ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
-                ["CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS"] = "1",
             },
             HttpMessageHandler = handler,
             TimeProvider = clock,
@@ -145,17 +149,19 @@ public class ActivationErrorBackoffTests
             new JobWorkerConfig { JobType = "backoff-test", JobTimeoutMs = 60_000, PollIntervalMs = 500, StartupJitterMaxSeconds = 0 },
             (job, ct) => Task.FromResult<object?>(null));
 
+        var timers = 0;
         Assert.True(await WaitFor(() => handler.Count >= 1), "first activation");
         for (var g = 0; g < expectedGaps.Length; g++)
         {
             var before = handler.Count;
-            // Let the loop reach its delay, then step to just before the expected gap.
-            await Task.Delay(50);
-            clock.Advance(TimeSpan.FromMilliseconds(expectedGaps[g] - 1));
-            await Task.Delay(100);
-            Assert.True(handler.Count == before, $"gap {g}: activation came before {expectedGaps[g]} ms");
-            clock.Advance(TimeSpan.FromMilliseconds(1));
+            // Readiness signal: the loop has registered the timer for this gap.
+            await clock.WaitForTimersAsync(timers + 1);
+            timers = clock.TimersCreated;
+            Assert.Equal(TimeSpan.FromMilliseconds(expectedGaps[g]), clock.DueTimes[timers - 1]);
+            Assert.Equal(before, handler.Count);
+            clock.Advance(TimeSpan.FromMilliseconds(expectedGaps[g]));
             Assert.True(await WaitFor(() => handler.Count > before), $"gap {g}: no activation at {expectedGaps[g]} ms");
+            Assert.Equal(before + 1, handler.Count);
         }
 
         await worker.StopAsync();

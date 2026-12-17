@@ -68,7 +68,9 @@ internal sealed class ActivationErrorBackoff
         {
             CamundaSdkException sdk => sdk.Status,
             HttpRequestException http => http.StatusCode is { } code ? (int)code : 0,
-            TaskCanceledException or TimeoutException => 0,
+            // A transport timeout may surface as a bare OperationCanceledException; the poll
+            // loop handles worker-requested cancellation before classifying the failure.
+            OperationCanceledException or TimeoutException => 0,
             _ => null,
         };
         if (status is null && ex is CamundaSdkException { InnerException: { } inner })
