@@ -1,5 +1,8 @@
-# Resolves the auto-filed "Missing example coverage" issues (label `new-operations`)
-# by running the Copilot CLI in CI and opening a pull request with the result.
+# Resolves a "Missing example coverage" issue by running the Copilot CLI in CI and
+# opening a pull request with the result. Manual only: new operations reach this repo
+# through the Spec sync PR (spec-sync.yml), which adds their examples on its own branch
+# through the follow-up agent, so the auto-filed `new-operations` issues no longer
+# start a run that would refresh the spec in a second PR.
 #
 # The mechanics live in camunda/sdk-infra so all five SDKs share one implementation;
 # this file supplies only what is genuinely repo-specific: the toolchain to install
@@ -8,10 +11,6 @@
 name: Agent — example coverage
 
 on:
-  issues:
-    # `labeled` only: creating an issue with labels fires BOTH `opened` and
-    # `labeled`, which ran the agent twice for every auto-filed issue.
-    types: [labeled]
   workflow_dispatch:
     inputs:
       issue-number:
@@ -23,9 +22,6 @@ permissions: {}
 
 jobs:
   implement:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.action == 'labeled' && github.event.label.name == 'new-operations')
     permissions:
       contents: read           # checkout; the app token does the pushing
       id-token: write          # mint GitHub OIDC token for Vault JWT auth
@@ -40,7 +36,7 @@ jobs:
       VAULT_JWT_ROLE: ${{ secrets.VAULT_JWT_ROLE }}
       VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
     with:
-      issue-number: ${{ github.event.issue.number || inputs.issue-number }}
+      issue-number: ${{ inputs.issue-number }}
       # Stated up front rather than left to be discovered by a failing
       # check-overwrite-completeness run at the end of the agent's work.
       extra-instructions: |

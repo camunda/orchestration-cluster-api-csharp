@@ -67,16 +67,23 @@ Upstream dependencies — when they misbehave, fix them at the source rather tha
 
 ### Key flows (what to run)
 
-- Build (fetches upstream spec): `bash scripts/build.sh`
-- Build pinned to a specific spec ref: `SPEC_REF=my-branch bash scripts/build.sh`
-- Build using already-fetched spec (fast local iteration): `bash scripts/build-local.sh`
-- Only fetch & bundle spec: `bash scripts/bundle-spec.sh`
-- Only bundle (skip fetch, use local spec): `CAMUNDA_SDK_SKIP_FETCH_SPEC=1 bash scripts/bundle-spec.sh`
+- Build from the committed spec bundle (what CI and releases do): `bash scripts/build-local.sh`
+- Refresh the committed spec bundle from upstream: `bash scripts/bundle-spec.sh` (then `bash scripts/build-local.sh`)
+- Refresh pinned to a specific spec ref: `SPEC_REF=my-branch bash scripts/bundle-spec.sh`
+- Refresh and build in one go: `bash scripts/build.sh`
 - Only regenerate SDK sources: `dotnet run --project src/Camunda.Orchestration.Sdk.Generator`
+
+CI and releases never fetch the spec: they generate from the committed
+`external-spec/bundled/`. Upstream changes reach `main` and `stable/*` only through the
+**Spec sync** PR (`.github/workflows/spec-sync.yml`, branch `spec-sync/<branch>`), which
+runs `spec-refresh-commands` from `.github/sdk-agent.yml`, then `regenerate` from
+`.github/backport.yml`, and is titled with the conventional commit that releases it.
+Its follow-up agent (`agent-pr-followup-spec-sync.yml`) adds examples and DocFX
+overwrites for new operations on the same branch.
 
 ### Pipeline (high level)
 
-1. `scripts/bundle-spec.sh` → uses `camunda-schema-bundler` to fetch & bundle upstream spec → `external-spec/bundled/rest-api.bundle.json`
+1. (spec refresh only) `scripts/bundle-spec.sh` → uses `camunda-schema-bundler` to fetch & bundle upstream spec → `external-spec/bundled/rest-api.bundle.json`
 2. `dotnet run --project src/Camunda.Orchestration.Sdk.Generator` → generate `src/Camunda.Orchestration.Sdk/Generated/*`
 3. `dotnet format src/Camunda.Orchestration.Sdk/Camunda.Orchestration.Sdk.csproj --no-restore` → auto-fix generated code style
 4. `dotnet build` → compile library + tests
@@ -89,7 +96,7 @@ Spec bundling uses the shared `camunda-schema-bundler` npm package which handles
 - Schema augmentation from all upstream YAML files
 - Path-local `$ref` normalization via signature matching
 - Path-local `$ref` dereferencing (`--deref-path-local`, required for `Microsoft.OpenApi`)
-- `SPEC_REF` env var pass-through for CI overrides
+- `SPEC_REF` env var to fetch another upstream ref
 
 ### Where things live
 
@@ -120,7 +127,8 @@ Runtime components:
 ## Versioning
 
 Uses [semantic-release](https://github.com/semantic-release/semantic-release) for automated versioning and publishing (same config as JS SDK):
-- Standard semantic versioning: `fix:`/`perf:`/`revert:` → patch, `feat:` → minor, `BREAKING CHANGE` → major
+- Standard semantic versioning: `fix:`/`perf:`/`revert:` → patch, `feat:` → minor, `!` in the header (`feat!:`) → major
+- Tag-only releases: the release tags the commit CI tested and commits nothing to the branch. `scripts/prepare-release.sh` stamps the `.csproj` version in the release workspace, so the committed `<Version>` is not bumped. Release notes are on GitHub Releases; `CHANGELOG.md` is frozen.
 - `chore:`, `docs:`, `ci:` commits produce no release
 - Branch model: `main` = alpha prereleases, `stable/<major>` (current) = stable releases, `stable/<major>` (older) = maintenance
 - Branch-role-swapping: the release config is evaluated per-branch. On `main`, `main` is prerelease(alpha) and `stable/N` is the release branch. On `stable/N`, the roles swap — `stable/N` gets `range: N.x` (maintenance) and `main` becomes a plain release branch to satisfy semantic-release's ≥1 release branch requirement. Published versions are identical in both models.
@@ -143,11 +151,9 @@ We use Conventional Commits (enforced by commitlint in CI).
 Format:
 
 ```
-<type>(optional scope): <subject>
+<type>(optional scope)[!]: <subject>
 
 <body>
-
-BREAKING CHANGE: <explanation>
 ```
 
 Allowed type values (common set):
@@ -171,24 +177,25 @@ Rules:
 - Use imperative mood ("add support", not "added support").
 - Lowercase subject (except proper nouns). No PascalCase subjects.
 - Keep subject concise; body can include details, rationale, links.
-- Prefix breaking changes with `BREAKING CHANGE:` either in body or footer.
+- Mark a breaking change with `!` before the colon (`feat!:`, `feat(api)!:`) and explain the break in the body. It releases a new major version and needs the `breaking-change-approved` label. A `BREAKING CHANGE:` footer no longer counts, and the breaking-change guard rejects it.
+- PRs are squash-merged with the PR title as the commit header, so the PR title decides the release. The `pr-checks.yml` workflow lints it.
 
 ### Review-comment fix-ups
 
 Commits that address PR review comments must use the `chore` type (e.g. `chore:` or `chore(<scope>):`), **not** the `fix` type.
-`fix` commits trigger a patch release and a CHANGELOG entry — review iterations are not user-facing bug fixes.
+`fix` commits trigger a patch release — review iterations are not user-facing bug fixes.
 
 ```
 # Correct
 chore: address review comments — use logger.json for dry-run
 
-# Wrong — will pollute the CHANGELOG
+# Wrong — will pollute the release notes
 fix: address review comments — use logger.json for dry-run
 ```
 
 ### Breaking change commits
 
-Breaking change markers (`BREAKING CHANGE:` in the body/footer) trigger a major version bump and a CHANGELOG entry. **Never** use these markers for intra-branch corrections on a feature branch — they pollute the release history and cause unnecessary major version increments.
+A breaking change marker (`!` in a commit header or the PR title, e.g. `feat!:`) triggers a major version bump. **Never** use it for intra-branch corrections on a feature branch — they pollute the release history and cause unnecessary major version increments.
 
 PR CI includes a breaking change guard that fails when it detects these markers. If the breaking change is intentional, add the `breaking-change-approved` label to the PR. Otherwise, rewrite the commit history to remove the markers before merging.
 
@@ -240,7 +247,9 @@ If regenerating fails, the bot comments on the backport PR. If the change depend
 
 ### Releases
 
-The release workflow (`.github/workflows/release.yml`) runs on every push to `stable/**`. It regenerates `Generated/`, commits any drift as `fix(gen): regenerate artifacts [skip ci]`, and then publishes a patch via semantic-release when a release-triggering commit lands (`fix:`/`perf:`). Backports keep the source PR's title, so a `fix:` backport releases a patch. A `chore:` one releases nothing ("No release required" is expected) *unless* the release-time regeneration finds drift: the `fix(gen)` commit then releases a patch. On `stable/9`, which re-bundles from upstream `stable/8.9`, that happens whenever upstream has moved. Renovate raises only patch updates on `stable/9` and `stable/10` (`stable/9` is held on `camunda-schema-bundler` 1.x), and a backported generator fix is often what unblocks a stuck stable-branch update.
+On `main`, the release workflow is tag-only (see Versioning): its `generate` job fails if generating from the committed spec changes any committed file, and `publish` tags the tested commit. `stable/9` and `stable/10` keep the earlier flow below until they are moved over.
+
+On those branches the release workflow (`.github/workflows/release.yml`) runs on every push to `stable/**`. It regenerates `Generated/`, commits any drift as `fix(gen): regenerate artifacts [skip ci]`, and then publishes a patch via semantic-release when a release-triggering commit lands (`fix:`/`perf:`). Backports keep the source PR's title, so a `fix:` backport releases a patch. A `chore:` one releases nothing ("No release required" is expected) *unless* the release-time regeneration finds drift: the `fix(gen)` commit then releases a patch. On `stable/9`, which re-bundles from upstream `stable/8.9`, that happens whenever upstream has moved. Renovate raises only patch updates on `stable/9` and `stable/10` (`stable/9` is held on `camunda-schema-bundler` 1.x), and a backported generator fix is often what unblocks a stuck stable-branch update.
 
 `publish` also needs the `security-gate` job (camunda/sdk-infra's shared `sdk-security-gate.yml`). It checks the pushed commit for open code scanning and Dependabot alerts at or above `high`, and for any open secret scanning alert, which has no severity. Dependabot only reports the default branch, so on `stable/**` that check is skipped with a warning. It enforces: findings block the release, while infrastructure errors (Vault, the App token, the GitHub API) only warn. To release past a finding, set the `SECURITY_GATE_OVERRIDE_REASON` and `SECURITY_GATE_OVERRIDE_EXPIRES` (`YYYY-MM-DD`, at most 30 days ahead) repo variables, and delete them after the release.
 
@@ -250,10 +259,10 @@ The release workflow (`.github/workflows/release.yml`) runs on every push to `st
 
 It runs in two places:
 
-- CI, as the `api-compat` job on every PR. It regenerates from the fetched spec first, so it also catches breaks caused by upstream spec drift.
+- CI, as the `api-compat` job on every PR. It regenerates from the committed spec first, so on a Spec sync PR it also catches breaks caused by upstream spec changes.
 - `release.yml`, before unit tests and publishing. A regenerated SDK that breaks the API blocks the release instead of shipping.
 
-`PublicApi.shipped.txt` is a different check. It detects *any* API change and gets refreshed whenever the API changes on purpose. Refreshing it does **not** approve a breaking change.
+`PublicApi.shipped.txt` is a different check. It detects *any* API change and gets refreshed whenever the API changes on purpose (`scripts/update-public-api-baseline.sh` after a Release build; Spec sync and backport PRs run it as part of `regenerate`). Refreshing it does **not** approve a breaking change.
 
 **Approving an intentional break** (for example, a bug fix that needs one):
 
@@ -277,7 +286,7 @@ Standing operator decision (2026-12-07, https://github.com/jwulf/friction/issues
 
 Before pushing any commits, **always** run a full build. This:
 
-1. Regenerates `src/Camunda.Orchestration.Sdk/Generated/` from the bundled spec
+1. Regenerates `src/Camunda.Orchestration.Sdk/Generated/` from the committed spec bundle (`bash scripts/build-local.sh`)
 2. Compiles the library and tests
 3. Verifies code style (`dotnet format --verify-no-changes`)
 4. Runs the unit tests

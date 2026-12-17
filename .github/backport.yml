@@ -1,4 +1,4 @@
-# Backport configuration for camunda/sdk-infra's sdk-backport.yml
+# Generation settings for camunda/sdk-infra's sdk-backport.yml and sdk-spec-sync.yml
 # (schema: https://github.com/camunda/sdk-infra/blob/main/schema/backport.schema.json).
 # Read from the TARGET branch: keep a copy on main and on every live stable/N.
 language: csharp
@@ -8,11 +8,14 @@ language: csharp
 generated-paths:
   - external-spec
   - src/Camunda.Orchestration.Sdk/Generated
+  # The public API baseline follows the generated code.
+  - test/Camunda.Orchestration.Sdk.Tests/PublicApi.shipped.txt
 
-# Regenerates from the committed spec (no bundle-spec.sh), then formats and builds
-# the solution, tests included, as ci.yml does.
+# Regenerates from the committed spec (no bundle-spec.sh), formats and builds the
+# solution, tests included, as ci.yml does, then refreshes the public API baseline.
 regenerate: >-
   dotnet restore &&
   dotnet run --project src/Camunda.Orchestration.Sdk.Generator &&
   dotnet format src/Camunda.Orchestration.Sdk/Camunda.Orchestration.Sdk.csproj --no-restore &&
-  dotnet build --configuration Release --no-restore
+  dotnet build --configuration Release --no-restore &&
+  bash scripts/update-public-api-baseline.sh
