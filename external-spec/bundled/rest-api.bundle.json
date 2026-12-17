@@ -36335,6 +36335,7 @@
           "processDefinitionId",
           "processDefinitionKey",
           "processDefinitionVersion",
+          "processName",
           "resourceName",
           "tenantId"
         ],
@@ -36356,6 +36357,11 @@
             "type": "string",
             "description": "The resource name from which this process was parsed."
           },
+          "processName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of the process."
+          },
           "tenantId": {
             "description": "The tenant ID of the deployed process.",
             "allOf": [
@@ -36372,7 +36378,13 @@
             ],
             "description": "The assigned key, which acts as a unique identifier for this process."
           }
-        }
+        },
+        "x-properties-added-in-version": [
+          {
+            "propertyName": "processName",
+            "addedInVersion": "8.11"
+          }
+        ]
       },
       "DeploymentDecisionResult": {
         "description": "A deployed decision.",
@@ -47336,6 +47348,7 @@
           "processDefinitionKey",
           "processDefinitionVersion",
           "processInstanceKey",
+          "processName",
           "tags",
           "tenantId",
           "variables"
@@ -47398,6 +47411,11 @@
                 "$ref": "#/components/schemas/BusinessId"
               }
             ]
+          },
+          "processName": {
+            "type": "string",
+            "description": "The name of the process which this instance was created for, as defined in the BPMN.\nReturns an empty string if no name was defined in the BPMN.\n",
+            "example": "My Process"
           }
         },
         "x-properties-added-in-version": [
@@ -47408,6 +47426,10 @@
           {
             "propertyName": "businessId",
             "addedInVersion": "8.9"
+          },
+          {
+            "propertyName": "processName",
+            "addedInVersion": "8.11"
           }
         ]
       },

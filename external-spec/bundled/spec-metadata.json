@@ -1,6 +1,6 @@
 {
   "schemaVersion": "2.2.0",
-  "specHash": "sha256:f309efb6f4f5d814b6d75e7e286f399a1a0c003804c59a28446b2106c90dd087",
+  "specHash": "sha256:2ba4b2e67922b7989d24c165338dac444efc57bff910ff3dc4effae832b64b94",
   "semanticKeys": [
     {
       "name": "AgentDefinitionKey",
@@ -29992,6 +29992,7 @@
         "processDefinitionKey",
         "processDefinitionVersion",
         "processInstanceKey",
+        "processName",
         "tags",
         "tenantId",
         "variables"
@@ -30054,6 +30055,11 @@
               "$ref": "#/components/schemas/BusinessId"
             }
           ]
+        },
+        "processName": {
+          "type": "string",
+          "description": "The name of the process which this instance was created for, as defined in the BPMN.\nReturns an empty string if no name was defined in the BPMN.\n",
+          "example": "My Process"
         }
       },
       "x-properties-added-in-version": [
@@ -30064,6 +30070,10 @@
         {
           "propertyName": "businessId",
           "addedInVersion": "8.9"
+        },
+        {
+          "propertyName": "processName",
+          "addedInVersion": "8.11"
         }
       ]
     },
@@ -31799,6 +31809,7 @@
         "processDefinitionId",
         "processDefinitionKey",
         "processDefinitionVersion",
+        "processName",
         "resourceName",
         "tenantId"
       ],
@@ -31820,6 +31831,11 @@
           "type": "string",
           "description": "The resource name from which this process was parsed."
         },
+        "processName": {
+          "type": "string",
+          "nullable": true,
+          "description": "The name of the process."
+        },
         "tenantId": {
           "description": "The tenant ID of the deployed process.",
           "allOf": [
@@ -31836,7 +31852,13 @@
           ],
           "description": "The assigned key, which acts as a unique identifier for this process."
         }
-      }
+      },
+      "x-properties-added-in-version": [
+        {
+          "propertyName": "processName",
+          "addedInVersion": "8.11"
+        }
+      ]
     },
     "DeploymentResourceResult": {
       "description": "A deployed Resource.",

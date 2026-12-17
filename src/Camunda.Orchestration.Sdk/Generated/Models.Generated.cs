@@ -13066,6 +13066,14 @@ public sealed class CreateProcessInstanceResult
     [JsonPropertyName("businessId")]
     public BusinessId? BusinessId { get; set; }
 
+    /// <summary>
+    /// The name of the process which this instance was created for, as defined in the BPMN.
+    /// Returns an empty string if no name was defined in the BPMN.
+    /// 
+    /// </summary>
+    [JsonPropertyName("processName")]
+    public string ProcessName { get; set; } = null!;
+
 }
 
 /// <summary>
@@ -15579,6 +15587,12 @@ public sealed class DeploymentProcessResult
     /// </summary>
     [JsonPropertyName("resourceName")]
     public string ResourceName { get; set; } = null!;
+
+    /// <summary>
+    /// The name of the process.
+    /// </summary>
+    [JsonPropertyName("processName")]
+    public string? ProcessName { get; set; }
 
     /// <summary>
     /// The tenant ID of the deployed process.
