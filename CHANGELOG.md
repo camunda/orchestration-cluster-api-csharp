@@ -1,3 +1,10 @@
+# [11.0.0-alpha.46](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.45...v11.0.0-alpha.46) (2026-12-17)
+
+
+### Bug Fixes
+
+* **worker:** back off activation exponentially on transient errors ([#733](https://github.com/camunda/orchestration-cluster-api-csharp/issues/733)) ([73381c5](https://github.com/camunda/orchestration-cluster-api-csharp/commit/73381c5e3485cc5f5980b4a165c272e314b1ecf3)), closes [#729](https://github.com/camunda/orchestration-cluster-api-csharp/issues/729)
+
 # [11.0.0-alpha.45](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v11.0.0-alpha.44...v11.0.0-alpha.45) (2026-12-16)
 
 
