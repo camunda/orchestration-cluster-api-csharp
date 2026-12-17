@@ -355,6 +355,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     private readonly List<TenantId>? _resolvedTenantIds;
     private readonly TimeProvider _timeProvider;
     private readonly IRandomSource _randomSource;
+    private readonly ActivationErrorBackoff _activationErrorBackoff = new();
     private readonly JobCommandRetrySettings _jobCommandRetry;
 
     private CancellationTokenSource? _cts;
@@ -557,6 +558,17 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         ct.ThrowIfCancellationRequested();
     }
 
+    /// <summary>
+    /// The delay before the next activation after a failed one. A transient failure
+    /// (status 0, 5xx, 429) grows the error streak and waits the exponential backoff
+    /// (activate.error-backoff); any other failure, including an auth rejection, leaves the
+    /// streak untouched and waits the poll interval.
+    /// </summary>
+    private int ActivationErrorDelayMs(Exception ex) =>
+        ActivationErrorBackoff.IsTransient(ex) && !ActivationErrorBackoff.IsAuthRejection(ex)
+            ? _activationErrorBackoff.OnTransientError(_config.PollIntervalMs, _randomSource)
+            : _config.PollIntervalMs;
+
     private void OnActivationBackpressure()
     {
         lock (_slotLock)
@@ -705,7 +717,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                     JobActivationResult response;
                     try
                     {
-                        response = await _client.ActivateJobsAsync(new JobActivationRequest
+                        response = await _client.ActivateJobsSingleAttemptAsync(new JobActivationRequest
                         {
                             Type = _config.JobType,
                             Worker = _name,
@@ -729,6 +741,8 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                     }
 
                     OnActivationHealthy();
+                    // activate.backoff-reset: any successful activation resets the error streak.
+                    _activationErrorBackoff.Reset();
 
                     if (response?.Jobs == null || response.Jobs.Count == 0)
                     {
@@ -812,12 +826,12 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                     if (_logger.IsEnabled(LogLevel.Debug))
                         _logger.LogDebug("JobWorker '{Name}': activation backpressured ({Message}); backing off",
                             _name, ex.Message);
-                    await Task.Delay(TimeSpan.FromMilliseconds(_config.PollIntervalMs), _timeProvider, ct).ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromMilliseconds(ActivationErrorDelayMs(ex)), _timeProvider, ct).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "JobWorker '{Name}': error during activation poll", _name);
-                    await Task.Delay(TimeSpan.FromMilliseconds(_config.PollIntervalMs), _timeProvider, ct).ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromMilliseconds(ActivationErrorDelayMs(ex)), _timeProvider, ct).ConfigureAwait(false);
                 }
             }
         }

@@ -64,7 +64,22 @@ public class JobWorkerKernelTests
             ["CAMUNDA_SDK_BACKPRESSURE_PROFILE"] = profile,
         },
         HttpMessageHandler = handler,
+        TimeProvider = new CompressedTimeProvider(),
     });
+
+    /// <summary>
+    /// Shrinks every timer delay 1000x. These tests assert batch sizing, not pacing; without
+    /// this, the activation error backoff (activate.error-backoff, seconds per error) would
+    /// make them wait on wall-clock time.
+    /// </summary>
+    private sealed class CompressedTimeProvider : TimeProvider
+    {
+        private static TimeSpan Shrink(TimeSpan t) =>
+            t <= TimeSpan.Zero || t == Timeout.InfiniteTimeSpan ? t : TimeSpan.FromTicks(Math.Max(1, t.Ticks / 1000));
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            System.CreateTimer(callback, state, Shrink(dueTime), Shrink(period));
+    }
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
