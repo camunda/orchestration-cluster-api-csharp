@@ -26,7 +26,7 @@ env:
 
 jobs:
   spec-ref-guard:
-    uses: camunda/sdk-infra/.github/workflows/sdk-spec-ref-guard.yml@4a5d0b829353cadbfa7c23770e1a1010d4feb5c7 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-spec-ref-guard.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
     with:
       spec-ref: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.spec_ref) || vars.SPEC_REF_OVERRIDE || 'main' }}
       default-ref: 'main'

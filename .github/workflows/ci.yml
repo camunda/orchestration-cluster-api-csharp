@@ -21,16 +21,16 @@ env:
 jobs:
   commitlint:
     if: github.event_name == 'pull_request'
-    uses: camunda/sdk-infra/.github/workflows/sdk-commitlint.yml@4a5d0b829353cadbfa7c23770e1a1010d4feb5c7 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-commitlint.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
     with:
       node-version: '24'
 
   breaking-change-guard:
     if: github.event_name == 'pull_request'
-    uses: camunda/sdk-infra/.github/workflows/sdk-breaking-change-guard.yml@4a5d0b829353cadbfa7c23770e1a1010d4feb5c7 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-breaking-change-guard.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
 
   spec-ref-guard:
-    uses: camunda/sdk-infra/.github/workflows/sdk-spec-ref-guard.yml@4a5d0b829353cadbfa7c23770e1a1010d4feb5c7 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-spec-ref-guard.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
     with:
       spec-ref: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.spec_ref) || vars.SPEC_REF_OVERRIDE || 'main' }}
       default-ref: 'main'
@@ -189,7 +189,7 @@ jobs:
         run: dotnet test test/Camunda.Orchestration.Sdk.Tests --configuration Release --no-build --verbosity normal
 
       - name: Start Integration Stack
-        uses: camunda/sdk-infra/actions/start-camunda@4a5d0b829353cadbfa7c23770e1a1010d4feb5c7 # v1
+        uses: camunda/sdk-infra/actions/start-camunda@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
         with:
           stack: ${{ matrix.stack }}
           docker-dir: docker
@@ -199,7 +199,7 @@ jobs:
 
       - name: Stop Integration Stack
         if: always()
-        uses: camunda/sdk-infra/actions/stop-camunda@4a5d0b829353cadbfa7c23770e1a1010d4feb5c7 # v1
+        uses: camunda/sdk-infra/actions/stop-camunda@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
         with:
           stack: ${{ matrix.stack }}
           docker-dir: docker
