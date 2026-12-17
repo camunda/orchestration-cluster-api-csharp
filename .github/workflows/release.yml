@@ -37,7 +37,7 @@ jobs:
       contents: read
       security-events: read
       id-token: write   # Vault login in the gate's read-only collect job
-    uses: camunda/sdk-infra/.github/workflows/sdk-security-gate.yml@f8374c6c03faf96cbabd8d1db000166749db74e5 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-security-gate.yml@4a5d0b829353cadbfa7c23770e1a1010d4feb5c7 # v1
     with:
       # Keep SECURITY_GATE_MODE on the publish job in step with this.
       mode: enforce
