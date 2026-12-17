@@ -11,3 +11,12 @@ verify-commands: |
   dotnet build docs/examples/Examples.csproj --configuration Release
   dotnet format --verify-no-changes
   dotnet test test/Camunda.Orchestration.Sdk.Tests --configuration Release --no-build
+# Refresh the committed spec bundle from upstream. Only the Spec sync workflow
+# (camunda/sdk-infra sdk-spec-sync.yml) and the example-coverage agent run these;
+# builds, CI and releases generate from the committed bundle. bundle-spec.sh fetches
+# SPEC_REF, which defaults to this branch's upstream ref.
+spec-refresh-commands: |
+  npm ci
+  bash scripts/bundle-spec.sh
+spec-refresh-artifacts: |
+  external-spec/bundled/**

@@ -1,0 +1,45 @@
+# Keeps the committed upstream spec current through one pull request per release
+# branch (spec-sync/<branch>), titled with the conventional commit that releases it.
+# Builds, CI and releases use only the committed spec, so a release is exactly what
+# its PR tested and an upstream change no longer turns every open PR red at once
+# (camunda/sdk-infra#157).
+#
+# Each branch's own .github/sdk-agent.yml (spec-refresh-commands) and
+# .github/backport.yml (generated-paths, regenerate) say how. Missing examples for new
+# operations fail the PR's checks; agent-pr-followup-spec-sync.yml adds them, and the
+# spec-sync job in agent-auto-merge.yml merges the PR when its policy allows.
+#
+# Schedules only run on the default branch, so this one file syncs every branch.
+
+name: Spec sync
+
+on:
+  schedule:
+    - cron: '53 * * * *'
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Sync only this branch now (main or a stable/N listed below).'
+        required: false
+        type: string
+
+permissions: {}
+
+jobs:
+  spec-sync:
+    permissions:
+      contents: read
+      pull-requests: read    # is a sync branch's PR still open?
+      id-token: write        # mint GitHub OIDC token for Vault JWT auth (publish job)
+    uses: camunda/sdk-infra/.github/workflows/sdk-spec-sync.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
+    secrets:
+      VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
+      VAULT_JWT_PATH: ${{ secrets.VAULT_JWT_PATH }}
+      VAULT_JWT_ROLE: ${{ secrets.VAULT_JWT_ROLE }}
+      VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
+    with:
+      branches: main
+      # Add stable/N here (synced daily) once that branch carries the spec-sync
+      # settings in .github/sdk-agent.yml and .github/backport.yml.
+      daily-branches: ''
+      branch: ${{ inputs.branch }}

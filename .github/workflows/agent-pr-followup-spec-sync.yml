@@ -1,0 +1,45 @@
+# The PR follow-up agent (agent-pr-followup.yml) for spec-sync PRs (spec-sync.yml):
+# a failing example-coverage or overwrite-completeness check there means the upstream
+# spec added operations, and this agent adds their examples on the branch.
+#
+# A separate workflow rather than a second job in agent-pr-followup.yml: two calls
+# of the shared workflow in one run would share its run-scoped artifacts, so one
+# could overwrite the other's bundle.
+
+name: Agent — spec-sync PR follow-up
+
+on:
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '47 * * * *'
+  workflow_run:
+    workflows: ['PR & Branch CI']
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  followup-spec-sync:
+    # Union of what the shared workflow's triage and fix jobs need; a reusable
+    # workflow cannot elevate beyond what the caller grants.
+    permissions:
+      contents: read
+      id-token: write          # mint GitHub OIDC token for Vault JWT auth
+      copilot-requests: write  # Copilot CLI auth via GITHUB_TOKEN (billed to the org)
+      pull-requests: write     # attempt labels and the outcome comment
+      issues: write            # PR comments go through the Issues API
+      actions: read            # read the failing run's log
+    uses: camunda/sdk-infra/.github/workflows/sdk-agent-pr-followup.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
+    # Explicit rather than `inherit`: the shared workflow needs only Vault auth,
+    # and this job hands the repo to an LLM agent.
+    secrets:
+      VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
+      VAULT_JWT_PATH: ${{ secrets.VAULT_JWT_PATH }}
+      VAULT_JWT_ROLE: ${{ secrets.VAULT_JWT_ROLE }}
+      VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
+    with:
+      agent-branch-prefix: spec-sync/
+      extra-instructions: |
+        Every new public method also needs an entry in `docs/overwrite/CamundaClient.md`
+        — `scripts/check-overwrite-completeness.js` gates this.

@@ -1,0 +1,38 @@
+# Checks a PR's commit messages, title and breaking-change markers: the squash commit
+# is headed by the PR title, so the title decides the release.
+#
+# Separate from ci.yml so that it can also run on edited, labeled and unlabeled:
+# retitling a PR or adding breaking-change-approved re-runs these checks without
+# re-running the build and test jobs. The job names are unchanged, so the rulesets'
+# required checks (commitlint / commitlint, breaking-change-guard /
+# breaking-change-guard) still match.
+
+name: PR checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+    branches:
+      - main
+      - 'stable/**'
+
+permissions:
+  contents: read
+
+# A newer event for the same PR supersedes the checks of an older one.
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  commitlint:
+    uses: camunda/sdk-infra/.github/workflows/sdk-commitlint.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
+    with:
+      node-version: '24'
+
+  breaking-change-guard:
+    uses: camunda/sdk-infra/.github/workflows/sdk-breaking-change-guard.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
+    # The guard reads the PR's labels to honour `breaking-change-approved`.
+    permissions:
+      contents: read
+      pull-requests: read

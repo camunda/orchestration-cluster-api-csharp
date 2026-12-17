@@ -11,25 +11,20 @@ This document covers building, testing, and releasing the C# SDK. For end-user d
 - Docker (for integration tests)
 - Git
 
-### Full build (fetches upstream spec)
-
-```bash
-bash scripts/build.sh
-```
-
-### Pinned to a specific spec ref
-
-If the upstream spec breaks the build, pin to a known-good commit, branch, or tag:
-
-```bash
-SPEC_REF=abc123 bash scripts/build.sh
-SPEC_REF=my-fix-branch bash scripts/build.sh
-```
-
-### Local iteration (uses cached spec)
+### Build from the committed spec (what CI and releases do)
 
 ```bash
 bash scripts/build-local.sh
+```
+
+CI and releases never fetch the spec: they generate from the committed
+`external-spec/bundled/`. See [Upstream spec changes](#upstream-spec-changes-spec-sync).
+
+### Refresh the spec from upstream, then build
+
+```bash
+bash scripts/build.sh
+SPEC_REF=my-fix-branch bash scripts/build.sh   # another upstream ref
 ```
 
 ### Individual steps
@@ -42,7 +37,7 @@ SPEC_REF=my-branch bash scripts/bundle-spec.sh
 # Bundle only (skip fetch, use already-fetched local spec)
 CAMUNDA_SDK_SKIP_FETCH_SPEC=1 bash scripts/bundle-spec.sh
 
-# Generate C# SDK from bundled spec
+# Generate C# SDK from the committed bundle
 dotnet run --project src/Camunda.Orchestration.Sdk.Generator
 
 # Build
@@ -57,7 +52,7 @@ bash scripts/integration-test.sh
 
 ## Generation Pipeline
 
-1. `scripts/bundle-spec.sh` → uses `camunda-schema-bundler` to fetch upstream spec & produce `external-spec/bundled/rest-api.bundle.json`
+1. (spec refresh only) `scripts/bundle-spec.sh` → uses `camunda-schema-bundler` to fetch upstream spec & produce `external-spec/bundled/rest-api.bundle.json`
 2. `dotnet run --project src/Camunda.Orchestration.Sdk.Generator` → generate `src/Camunda.Orchestration.Sdk/Generated/*`
 3. `dotnet format src/Camunda.Orchestration.Sdk/Camunda.Orchestration.Sdk.csproj --no-restore` → auto-fix generated code style
 4. `dotnet build` → compile library + tests
@@ -72,7 +67,7 @@ Spec bundling uses the shared `camunda-schema-bundler` npm package which handles
 - Schema augmentation from all upstream YAML files
 - Path-local `$ref` normalization via signature matching
 - Path-local `$ref` dereferencing (`--deref-path-local`, required for Microsoft.OpenApi)
-- `SPEC_REF` env var pass-through for CI overrides
+- `SPEC_REF` env var to fetch another upstream ref
 
 ## Project Structure
 
@@ -243,37 +238,30 @@ example:
 
 The `scripts/generate-docusaurus-md.py` script resolves these `[!code-csharp]` references by loading the corresponding region-tagged code from `docs/examples/*.cs` and injecting it into the generated API reference Markdown. Region names in overwrite files must match region tags in the example `.cs` files (the filename in the link is not used for resolution — only the region name matters).
 
-## Pinning the Upstream Spec (SPEC_REF)
+## Upstream spec changes (Spec sync)
 
-The default upstream ref is `main` (camunda `main`, the next server minor). If that spec breaks the build, you can pin to a known-good git ref (branch, tag, or commit SHA).
+The committed `external-spec/bundled/` is the only spec CI and releases use. Upstream
+changes reach each release branch through one pull request, `spec-sync/<branch>`, kept
+by `.github/workflows/spec-sync.yml` (camunda/sdk-infra's `sdk-spec-sync.yml`; hourly
+for `main`, daily for the stable branches listed in it). For each branch it runs that
+branch's `spec-refresh-commands` (`.github/sdk-agent.yml`: `npm ci`, `bundle-spec.sh`)
+and `regenerate` (`.github/backport.yml`: generate, format, build, refresh
+`PublicApi.shipped.txt`), and titles the PR with the conventional commit that releases
+it: `chore(gen)`, `fix(gen)`, `feat(gen)` or `feat(gen)!`.
 
-### Locally
+- New operations fail the PR's example-coverage and overwrite-completeness checks;
+  `agent-pr-followup-spec-sync.yml` adds their examples and DocFX overwrites on the branch.
+- `agent-auto-merge.yml` merges the PR once it qualifies: `chore`, `fix` and `feat` on
+  `main`, `chore` and `fix` on `stable/*`. A breaking change always waits for a human.
+- The repo must squash-merge with the PR title as the commit header
+  (Settings → General → "Default to pull request title"), since the title decides the release.
 
-```bash
-SPEC_REF=abc123def bash scripts/build.sh
-```
+### Pinning the upstream ref
 
-### In CI (persistent override)
-
-Set these GitHub repository variables:
-
-| Variable | Value | Purpose |
-|---|---|---|
-| `SPEC_REF_OVERRIDE` | The git ref (e.g. `abc123def`) | Overrides the default `main` for all CI runs |
-| `SPEC_REF_OVERRIDE_ACK` | `true` | Acknowledgement that the override is intentional |
-| `SPEC_REF_OVERRIDE_EXPIRES` | `YYYY-MM-DD` | Expiry date — CI fails if today is past this date |
-
-The expiry guard prevents stale overrides from silently pinning the spec forever.
-
-### In CI (one-off manual run)
-
-Both `ci.yml` and `release.yml` support `workflow_dispatch` with a `spec_ref` input. This takes priority over `SPEC_REF_OVERRIDE` for that single run.
-
-### Priority order
-
-1. `workflow_dispatch` input `spec_ref` (highest — manual trigger only)
-2. `vars.SPEC_REF_OVERRIDE` repo variable (persistent)
-3. `main` (default)
+`scripts/bundle-spec.sh` fetches `SPEC_REF`, defaulting to the branch's upstream ref
+(`main` here, `stable/8.<N>` on `stable/<N>`). The Spec sync runs the branch's own copy,
+so to pin a branch to another ref, change that default in a PR. For a one-off refresh
+from another ref, run `SPEC_REF=<ref> bash scripts/build.sh` and open a PR with the result.
 
 ## Release Strategy
 
@@ -313,7 +301,7 @@ This repo uses standard semantic versioning:
 |---|---|---|
 | `fix:`, `perf:`, `revert:` | **patch** | Bug fixes and performance improvements |
 | `feat:` | **minor** | New features |
-| `BREAKING CHANGE` | **major** | Breaking API changes |
+| `feat!:` (`!` before the colon) | **major** | Breaking API changes |
 | `chore:`, `docs:`, `ci:`, `style:` | no release | No NuGet publish |
 
 ### Commit message format
@@ -321,12 +309,13 @@ This repo uses standard semantic versioning:
 Commit messages must follow [Conventional Commits](https://www.conventionalcommits.org/). Enforced by commitlint in CI on pull requests.
 
 ```
-<type>[optional scope]: <description>
+<type>[optional scope][!]: <description>
 
 [optional body]
-
-[optional footer(s)]
 ```
+
+PRs are squash-merged with the PR title as the commit header, so the PR title decides
+the release. `pr-checks.yml` lints it.
 
 Examples:
 ```
@@ -334,54 +323,57 @@ fix: handle null response in process instance search
 feat: add signal broadcast support
 ```
 
-To signal a **breaking change** (major bump), use a `BREAKING CHANGE:` footer in the commit body — not the `!` shorthand (which may not be recognized depending on the parser version):
-
-```
-feat: release SDK 10 for Camunda server 8.10
-
-BREAKING CHANGE: SDK major version bumped from 9 to 10 to track Camunda server 8.10
-```
+To signal a **breaking change** (major bump), put `!` before the colon in the PR title
+(`feat!: release SDK 12 for Camunda server 8.12`) and add the `breaking-change-approved`
+label. The shared release config reads only the `!`: a `BREAKING CHANGE:` footer no
+longer counts, and the breaking-change guard rejects it.
 
 ### How it works
 
 1. `@semantic-release/commit-analyzer` inspects commits since the last tag
 2. If release-worthy commits exist → determines version bump
-3. `@semantic-release/exec` runs `scripts/prepare-release.sh` (updates .csproj version, builds, tests, packs)
+3. `@semantic-release/exec` runs `scripts/prepare-release.sh` (stamps the .csproj version in the release workspace, builds, tests, packs)
 4. `@semantic-release/exec` runs `scripts/publish-nuget.sh` (pushes to NuGet)
-5. `@semantic-release/git` commits the version bump to the .csproj
+5. semantic-release pushes the `v<version>` tag on the commit the workflow tested
 6. `@semantic-release/github` creates a GitHub Release with `.nupkg` assets
+
+Releases are tag-only (camunda/sdk-infra#157): nothing is committed to the release
+branch. The committed `<Version>` in the .csproj is not bumped and `CHANGELOG.md` is
+frozen; release notes are on GitHub Releases. If the branch moves on during a run,
+semantic-release stands down and the run for the newer commit releases instead.
 
 ### Releasing a new major version (new stable line)
 
 When a new Camunda server minor ships (e.g. 8.11), the SDK bumps its major (e.g. 10 → 11). Follow these steps **in order**. Each one depends on the release state the previous one creates.
 
-1. **Tag the cut point and create the stable branch with the spec pinned.** Put a lightweight `v11.0.0` tag on the current `main` tip. Create `stable/11` from it with one commit that points the default `SPEC_REF` at `stable/8.11` (in `.github/workflows/*.yml` and `scripts/*.sh`), with `[skip ci]` in its message. Every push to `stable/**` starts `release.yml`, which commits any generated drift as a release-worthy `fix(gen)`; skipping CI here means the branch's first release run is the one in step 4, against the pinned spec.
+1. **Tag the cut point and create the stable branch with the spec pinned.** Put a lightweight `v11.0.0` tag on the current `main` tip. Create `stable/11` from it with one `chore:` commit that points the default `SPEC_REF` in `scripts/bundle-spec.sh` at `stable/8.11`. The release run this push starts releases nothing: a `chore` is not release-worthy, and it builds only from the committed spec.
 
    ```bash
    git fetch origin
    X=$(git rev-parse origin/main)
    git tag v11.0.0 "$X" && git push origin v11.0.0
    git checkout -b stable/11 "$X"
-   # Point the SPEC_REF defaults at stable/8.11 (use --allow-empty if they already do).
-   git commit -am "chore: pin the 11.x line to the Camunda 8.11 spec [skip ci]"
+   # Point the SPEC_REF default in scripts/bundle-spec.sh at stable/8.11.
+   git commit -am "chore: pin the 11.x line to the Camunda 8.11 spec"
    git push origin stable/11
-   gh run list --workflow release.yml --branch stable/11   # must list no runs
    ```
+
+   Then add `stable/11` to `daily-branches` in `main`'s `.github/workflows/spec-sync.yml`, so its spec follows `stable/8.11` through Spec sync PRs.
 
 2. **Set the repo variable** `CAMUNDA_SDK_CURRENT_STABLE_MAJOR` to `11` (GitHub → Settings → Variables). Do this only after `stable/11` exists: with the variable set and the branch missing, every `main` release run fails with `ERELEASEBRANCHES`.
 
-3. **Move `main` to the next major.** Merge a PR into `main` (rebase merge, label `breaking-change-approved`) whose commit carries a `BREAKING CHANGE: SDK major version bumped from 11 to 12` footer. CI publishes `12.0.0-alpha.1`. A prerelease branch computes its major from the last release reachable from it; the `v11.0.0` tag is what makes this `12` rather than another `11.0.0-alpha.*`. With the variable at `11`, `scripts/prepare-release.sh` expects major `12` on `main`.
+3. **Move `main` to the next major.** Merge a PR into `main` titled `feat!: release SDK 12 for Camunda server 8.12`, with the label `breaking-change-approved`. It must also set `<Version>` in `src/Camunda.Orchestration.Sdk/Camunda.Orchestration.Sdk.csproj` to `12.0.0-alpha.0`: releases no longer commit the version, and `scripts/check-api-compat.sh` reads the line's major from it. CI publishes `12.0.0-alpha.1`. A prerelease branch computes its major from the last release reachable from it; the `v11.0.0` tag is what makes this `12` rather than another `11.0.0-alpha.*`. With the variable at `11`, `scripts/prepare-release.sh` expects major `12` on `main`.
 
-4. **Release the stable line.** Push a commit to `stable/11` that warrants a release; it is the branch's first push without `[skip ci]`, so do not push anything else to `stable/11` before this step. CI generates from the pinned spec and publishes to NuGet:
+4. **Release the stable line.** Merge a release-worthy PR into `stable/11`; do not merge another release-worthy change to `stable/11` before this step. CI builds from the committed spec and publishes to NuGet:
 
-   - To publish `11.0.0`, first delete the tag (`git push origin :refs/tags/v11.0.0`), then push a commit with a `BREAKING CHANGE:` footer.
+   - To publish `11.0.0`, first delete the tag (`git push origin :refs/tags/v11.0.0`), then merge a PR whose title has `!` (`feat!:`), with the `breaking-change-approved` label.
    - If `11.0.0` must not be used, keep the tag and push a `fix:` commit to publish `11.0.1`. This is what 10.x did, because NuGet already held an unlisted `10.0.0` from an accidental release and NuGet versions can never be reused.
 
    This only works after step 3: the current stable branch can only release below `main`'s first release that is not on it, so until `main` has `12.0.0-alpha.1` there is no room for an `11.x` release (semantic-release reports `EINVALIDNEXTVERSION`).
 
 5. **Add the new stable branch to Renovate** in `.github/renovate.json`: append it to `baseBranchPatterns` and mirror the patch-only `packageRules` entry (and any package pins) for it.
 
-> **Important**: Use a `BREAKING CHANGE:` footer in the commit body — not the `feat!:` shorthand. The `!` convention may not be recognized depending on the `conventional-commits-parser` version bundled with `@semantic-release/commit-analyzer`.
+> **Important**: Mark the major with `!` in the PR title (`feat!:`). The shared release config reads only the `!`; a `BREAKING CHANGE:` footer no longer counts, and the breaking-change guard rejects it.
 
 > **NuGet versions are permanent.** `scripts/publish-nuget.sh` pushes with `--skip-duplicate`, so a release whose version already exists on NuGet (even unlisted) reports success without publishing anything. Check `https://api.nuget.org/v3-flatcontainer/camunda.orchestration.sdk/index.json` before cutting a version.
 
