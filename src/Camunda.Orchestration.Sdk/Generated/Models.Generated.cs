@@ -32536,6 +32536,12 @@ public sealed class UserTaskSearchQuery
     /// The request is rejected with a 400 `INVALID_ARGUMENT` if it names more than 10
     /// variables or if `page.limit` is greater than 100. An empty array is not limited.
     /// 
+    /// Keep the values of the named variables small. The cost of a request grows with the size
+    /// of its page: user tasks × variables × characters per value. Naming short, known
+    /// variables (ids, statuses, amounts) keeps the search fast and does not affect other
+    /// requests served by the cluster; long values make each request heavier, and many of them
+    /// at the same time slow down every other search.
+    /// 
     /// </summary>
     [JsonPropertyName("includeVariables")]
     public List<string>? IncludeVariables { get; set; }

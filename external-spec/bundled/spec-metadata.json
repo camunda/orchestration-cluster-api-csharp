@@ -1,6 +1,6 @@
 {
   "schemaVersion": "2.2.0",
-  "specHash": "sha256:244e093476b12409a3b425f1591225c365c23f6918a16060a1d0377e0051d7b0",
+  "specHash": "sha256:cfb7ef9b5a5556b9776784cd6c2812de08181618e5f51d42dd9826e80fac8599",
   "semanticKeys": [
     {
       "name": "AgentDefinitionKey",
@@ -45091,7 +45091,7 @@
           "description": "The user task search filters."
         },
         "includeVariables": {
-          "description": "The names of the variables to return with each user task. It never filters\nuser tasks: every user task that matches the filter is returned, each with the named\nvariables it has, so a user task that has only some or none of them is still returned.\nAn empty array returns an empty `variables` array for every user task. A name repeated\nin the array still counts toward the limit, and its variable is returned once.\n\nThe request is rejected with a 400 `INVALID_ARGUMENT` if it names more than 10\nvariables or if `page.limit` is greater than 100. An empty array is not limited.\n",
+          "description": "The names of the variables to return with each user task. It never filters\nuser tasks: every user task that matches the filter is returned, each with the named\nvariables it has, so a user task that has only some or none of them is still returned.\nAn empty array returns an empty `variables` array for every user task. A name repeated\nin the array still counts toward the limit, and its variable is returned once.\n\nThe request is rejected with a 400 `INVALID_ARGUMENT` if it names more than 10\nvariables or if `page.limit` is greater than 100. An empty array is not limited.\n\nKeep the values of the named variables small. The cost of a request grows with the size\nof its page: user tasks × variables × characters per value. Naming short, known\nvariables (ids, statuses, amounts) keeps the search fast and does not affect other\nrequests served by the cluster; long values make each request heavier, and many of them\nat the same time slow down every other search.\n",
           "type": "array",
           "maxItems": 10,
           "items": {
