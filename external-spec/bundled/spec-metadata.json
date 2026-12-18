@@ -1,6 +1,6 @@
 {
   "schemaVersion": "2.2.0",
-  "specHash": "sha256:2ba4b2e67922b7989d24c165338dac444efc57bff910ff3dc4effae832b64b94",
+  "specHash": "sha256:244e093476b12409a3b425f1591225c365c23f6918a16060a1d0377e0051d7b0",
   "semanticKeys": [
     {
       "name": "AgentDefinitionKey",
@@ -2379,6 +2379,10 @@
         {
           "branchType": "ref",
           "ref": "ProcessInstanceCreationTerminateInstruction"
+        },
+        {
+          "branchType": "ref",
+          "ref": "ProcessInstanceCreationStubCallActivitiesInstruction"
         }
       ],
       "stableId": "process-instance-creation-runtime-instruction"
@@ -40177,12 +40181,16 @@
       "discriminator": {
         "propertyName": "type",
         "mapping": {
-          "TERMINATE_PROCESS_INSTANCE": "#/components/schemas/ProcessInstanceCreationTerminateInstruction"
+          "TERMINATE_PROCESS_INSTANCE": "#/components/schemas/ProcessInstanceCreationTerminateInstruction",
+          "STUB_CALL_ACTIVITIES": "#/components/schemas/ProcessInstanceCreationStubCallActivitiesInstruction"
         }
       },
       "oneOf": [
         {
           "$ref": "#/components/schemas/ProcessInstanceCreationTerminateInstruction"
+        },
+        {
+          "$ref": "#/components/schemas/ProcessInstanceCreationStubCallActivitiesInstruction"
         }
       ]
     },
@@ -40202,6 +40210,41 @@
         }
       }
     },
+    "ProcessInstanceCreationStubCallActivitiesInstruction": {
+      "type": "object",
+      "title": "Stub call activities instruction",
+      "description": "Stubs every call activity in the process instance tree that calls one of the listed\nprocesses. Instead of starting the called process, the engine creates a job of kind\n`CALL_ACTIVITY_STUB` for the call activity, which waits until a job worker completes it.\nThe job type is `io.camunda.zeebe:callActivityStub:<called process id>`, for example\n`io.camunda.zeebe:callActivityStub:child-a`.\n\nThis instruction is an alpha feature and may be subject to change\nin future releases.\n\nRequests that combine this instruction with `awaitCompletion` set to `true` are rejected.\n",
+      "additionalProperties": false,
+      "required": [
+        "processDefinitionIds",
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "description": "The type of the runtime instruction, `STUB_CALL_ACTIVITIES`.",
+          "type": "string",
+          "example": "STUB_CALL_ACTIVITIES"
+        },
+        "processDefinitionIds": {
+          "description": "The ids of the called processes (BPMN process ids). Every call activity that calls one\nof them is stubbed.\n",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/components/schemas/ProcessDefinitionId"
+          }
+        }
+      },
+      "x-properties-added-in-version": [
+        {
+          "propertyName": "type",
+          "addedInVersion": "8.9"
+        },
+        {
+          "propertyName": "processDefinitionIds",
+          "addedInVersion": "8.11"
+        }
+      ]
+    },
     "ProcessInstanceCreationTerminateInstruction": {
       "type": "object",
       "description": "Terminates the process instance after a specific BPMN element is completed or terminated.\n",
@@ -40210,7 +40253,7 @@
       ],
       "properties": {
         "type": {
-          "description": "The type of the runtime instruction",
+          "description": "The type of the runtime instruction. Optional since 8.9: an instruction without `type`\nis treated as `TERMINATE_PROCESS_INSTANCE`. The discriminator cannot express this\ndefault.\n",
           "type": "string",
           "example": "TERMINATE_PROCESS_INSTANCE"
         },
@@ -46294,6 +46337,6 @@
     "totalEventuallyConsistent": 99,
     "totalDeprecatedEnumSchemas": 2,
     "totalSemanticProviders": 23,
-    "totalSchemas": 832
+    "totalSchemas": 833
   }
 }
