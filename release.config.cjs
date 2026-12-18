@@ -1,9 +1,13 @@
 const base = require('@camunda8/sdk-infra/configs/release.config.base.cjs');
 
-module.exports = {
+// Tag-only releases (camunda/sdk-infra#157): nothing is committed to the release branch.
+// semantic-release tags the commit the workflow tested and pushes only the tag and its
+// note; prepare-release.sh stamps the .csproj version in the release workspace. Release
+// notes live in GitHub Releases, so CHANGELOG.md is no longer updated.
+module.exports = base._helpers.tagOnly({
   ...base,
   plugins: [
-    ...base.plugins,
+    ...base._helpers.plugins({ changelog: false }),
     [
       '@semantic-release/exec',
       {
@@ -14,14 +18,6 @@ module.exports = {
       },
     ],
     [
-      '@semantic-release/git',
-      {
-        assets: ['CHANGELOG.md', 'src/Camunda.Orchestration.Sdk/Camunda.Orchestration.Sdk.csproj'],
-        message:
-          'chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}',
-      },
-    ],
-    [
       '@semantic-release/github',
       {
         assets: ['release-assets/*.nupkg', 'release-assets/*.snupkg'],
@@ -29,4 +25,4 @@ module.exports = {
       },
     ],
   ],
-};
+});

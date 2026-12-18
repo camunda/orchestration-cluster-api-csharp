@@ -1,3 +1,7 @@
+> **This file is no longer updated.** Release notes for later versions are on
+> [GitHub Releases](https://github.com/camunda/orchestration-cluster-api-csharp/releases):
+> releases no longer commit to the release branch (camunda/sdk-infra#157).
+
 ## [10.2.6](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v10.2.5...v10.2.6) (2026-12-16)
 
 

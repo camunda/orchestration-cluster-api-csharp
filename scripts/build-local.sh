@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build using already-fetched spec (fast local iteration).
-# Equivalent to JS SDK's `npm run build:local`.
+# Build from the committed spec bundle (external-spec/bundled/), as CI and releases do.
+# To refresh the bundle from upstream first, run scripts/bundle-spec.sh (or build.sh).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -8,44 +8,39 @@ cd "$REPO_ROOT"
 
 echo "=== Camunda C# SDK Build (local) ==="
 
-# Step 1: Bundle spec (skip fetch, use existing local spec)
+# Step 1: Generate C# client from the committed bundle
 echo ""
-echo "--- Step 1: Bundle spec ---"
-CAMUNDA_SDK_SKIP_FETCH_SPEC=1 bash scripts/bundle-spec.sh
-
-# Step 2: Generate C# client
-echo ""
-echo "--- Step 2: Generate SDK ---"
+echo "--- Step 1: Generate SDK ---"
 dotnet run --project src/Camunda.Orchestration.Sdk.Generator
 
-# Step 3: Format generated code
+# Step 2: Format generated code
 echo ""
-echo "--- Step 3: Format generated code ---"
+echo "--- Step 2: Format generated code ---"
 dotnet format src/Camunda.Orchestration.Sdk/Camunda.Orchestration.Sdk.csproj --no-restore
 
-# Step 4: Build
+# Step 3: Build
 echo ""
-echo "--- Step 4: Build ---"
+echo "--- Step 3: Build ---"
 dotnet build --configuration Release
 
-# Step 5: Build examples (type-check compilable code samples)
+# Step 4: Build examples (type-check compilable code samples)
 echo ""
-echo "--- Step 5: Build examples ---"
+echo "--- Step 4: Build examples ---"
 dotnet build docs/examples/Examples.csproj --configuration Release
 
-# Step 6: Check README snippet sync (does not modify README)
+# Step 5: Check README snippet sync (does not modify README)
 echo ""
-echo "--- Step 6: Check README snippet sync ---"
+echo "--- Step 5: Check README snippet sync ---"
 python3 scripts/sync-readme-snippets.py --check
 
-# Step 7: Lint check (verify formatting matches .editorconfig)
+# Step 6: Lint check (verify formatting matches .editorconfig)
 echo ""
-echo "--- Step 7: Lint check ---"
+echo "--- Step 6: Lint check ---"
 dotnet format --verify-no-changes
 
-# Step 8: Unit tests (acceptance gate — integration tests are separate)
+# Step 7: Unit tests (acceptance gate — integration tests are separate)
 echo ""
-echo "--- Step 8: Unit tests ---"
+echo "--- Step 7: Unit tests ---"
 dotnet test test/Camunda.Orchestration.Sdk.Tests --configuration Release --no-build
 
 echo ""
