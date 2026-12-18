@@ -40,16 +40,23 @@ Upstream dependencies — when they misbehave, fix them at the source rather tha
 
 ### Key flows (what to run)
 
-- Build (fetches upstream spec): `bash scripts/build.sh`
-- Build pinned to a specific spec ref: `SPEC_REF=my-branch bash scripts/build.sh`
-- Build using already-fetched spec (fast local iteration): `bash scripts/build-local.sh`
-- Only fetch & bundle spec: `bash scripts/bundle-spec.sh`
-- Only bundle (skip fetch, use local spec): `CAMUNDA_SDK_SKIP_FETCH_SPEC=1 bash scripts/bundle-spec.sh`
+- Build from the committed spec bundle (what CI and releases do): `bash scripts/build-local.sh`
+- Refresh the committed spec bundle from upstream: `bash scripts/bundle-spec.sh` (then `bash scripts/build-local.sh`)
+- Refresh pinned to a specific spec ref: `SPEC_REF=my-branch bash scripts/bundle-spec.sh`
+- Refresh and build in one go: `bash scripts/build.sh`
 - Only regenerate SDK sources: `dotnet run --project src/Camunda.Orchestration.Sdk.Generator`
+
+CI and releases never fetch the spec: they generate from the committed
+`external-spec/bundled/`. Upstream changes reach `main` and `stable/*` only through the
+**Spec sync** PR (`.github/workflows/spec-sync.yml` on `main`, branch `spec-sync/<branch>`), which
+runs `spec-refresh-commands` from `.github/sdk-agent.yml`, then `regenerate` from
+`.github/backport.yml`, and is titled with the conventional commit that releases it.
+Its follow-up agent (`agent-pr-followup-spec-sync.yml` on `main`) adds examples and DocFX
+overwrites for new operations on the same branch.
 
 ### Pipeline (high level)
 
-1. `scripts/bundle-spec.sh` → uses `camunda-schema-bundler` to fetch & bundle upstream spec → `external-spec/bundled/rest-api.bundle.json`
+1. (spec refresh only) `scripts/bundle-spec.sh` → uses `camunda-schema-bundler` to fetch & bundle upstream spec → `external-spec/bundled/rest-api.bundle.json`
 2. `dotnet run --project src/Camunda.Orchestration.Sdk.Generator` → generate `src/Camunda.Orchestration.Sdk/Generated/*`
 3. `dotnet format src/Camunda.Orchestration.Sdk/Camunda.Orchestration.Sdk.csproj --no-restore` → auto-fix generated code style
 4. `dotnet build` → compile library + tests
@@ -62,7 +69,7 @@ Spec bundling uses the shared `camunda-schema-bundler` npm package which handles
 - Schema augmentation from all upstream YAML files
 - Path-local `$ref` normalization via signature matching
 - Path-local `$ref` dereferencing (`--deref-path-local`, required for `Microsoft.OpenApi`)
-- `SPEC_REF` env var pass-through for CI overrides
+- `SPEC_REF` env var to fetch another upstream ref
 
 ### Where things live
 
@@ -93,7 +100,8 @@ Runtime components:
 ## Versioning
 
 Uses [semantic-release](https://github.com/semantic-release/semantic-release) for automated versioning and publishing (same config as JS SDK):
-- Standard semantic versioning: `fix:`/`perf:`/`revert:` → patch, `feat:` → minor, `BREAKING CHANGE` → major
+- Standard semantic versioning: `fix:`/`perf:`/`revert:` → patch, `feat:` → minor, `!` in the header (`feat!:`) → major
+- Tag-only releases: the release tags the commit CI tested and commits nothing to the branch. `scripts/prepare-release.sh` stamps the `.csproj` version in the release workspace, so the committed `<Version>` is not bumped. Release notes are on GitHub Releases; `CHANGELOG.md` is frozen.
 - `chore:`, `docs:`, `ci:` commits produce no release
 - Branch model: `main` = alpha prereleases, `stable/<major>` (current) = stable releases, `stable/<major>` (older) = maintenance
 - Branch-role-swapping: the release config is evaluated per-branch. On `main`, `main` is prerelease(alpha) and `stable/N` is the release branch. On `stable/N`, the roles swap — `stable/N` gets `range: N.x` (maintenance) and `main` becomes a plain release branch to satisfy semantic-release's ≥1 release branch requirement. Published versions are identical in both models.
@@ -117,11 +125,9 @@ We use Conventional Commits (enforced by commitlint in CI).
 Format:
 
 ```
-<type>(optional scope): <subject>
+<type>(optional scope)[!]: <subject>
 
 <body>
-
-BREAKING CHANGE: <explanation>
 ```
 
 Allowed type values (common set):
@@ -145,24 +151,25 @@ Rules:
 - Use imperative mood ("add support", not "added support").
 - Lowercase subject (except proper nouns). No PascalCase subjects.
 - Keep subject concise; body can include details, rationale, links.
-- Prefix breaking changes with `BREAKING CHANGE:` either in body or footer.
+- Mark a breaking change with `!` before the colon (`feat!:`, `feat(api)!:`) and explain the break in the body. It releases a new major version and needs the `breaking-change-approved` label. A `BREAKING CHANGE:` footer no longer counts, and the breaking-change guard rejects it.
+- PRs are squash-merged with the PR title as the commit header, so the PR title decides the release. The `pr-checks.yml` workflow lints it.
 
 ### Review-comment fix-ups
 
 Commits that address PR review comments must use the `chore` type (e.g. `chore:` or `chore(<scope>):`), **not** the `fix` type.
-`fix` commits trigger a patch release and a CHANGELOG entry — review iterations are not user-facing bug fixes.
+`fix` commits trigger a patch release — review iterations are not user-facing bug fixes.
 
 ```
 # Correct
 chore: address review comments — use logger.json for dry-run
 
-# Wrong — will pollute the CHANGELOG
+# Wrong — will pollute the release notes
 fix: address review comments — use logger.json for dry-run
 ```
 
 ### Breaking change commits
 
-Breaking change markers (`BREAKING CHANGE:` in the body/footer) trigger a major version bump and a CHANGELOG entry. **Never** use these markers for intra-branch corrections on a feature branch — they pollute the release history and cause unnecessary major version increments.
+A breaking change marker (`!` in a commit header or the PR title, e.g. `feat!:`) triggers a major version bump. **Never** use it for intra-branch corrections on a feature branch — they pollute the release history and cause unnecessary major version increments.
 
 PR CI includes a breaking change guard that fails when it detects these markers. If the breaking change is intentional, add the `breaking-change-approved` label to the PR. Otherwise, rewrite the commit history to remove the markers before merging.
 
@@ -175,7 +182,7 @@ When a change modifies the generator (`src/Camunda.Orchestration.Sdk.Generator/`
 
 Why:
 
-- **Cherry-picks stay clean.** Backports to `stable/*` only need the generator commit; the target branch's release CI regenerates `Generated/*` itself. Mixing the two means the cherry-pick drags generated diff through, which conflicts with whatever generated state the target branch has.
+- **Cherry-picks stay clean.** Backports to `stable/*` only need the generator commit; the backport workflow regenerates `Generated/*` on the backport branch with the target branch's generator. Mixing the two means the cherry-pick drags generated diff through, which conflicts with whatever generated state the target branch has.
 - **Reviewers can read the change.** Generator commits are small and meaningful; regenerated commits are large and mechanical. Mixing them makes the review effectively unreadable.
 - **`git blame` stays useful** for both surfaces.
 
@@ -195,10 +202,10 @@ The pre-push checklist below still applies: always run the full build before pus
 
 It runs in two places:
 
-- CI, as the `api-compat` job on every PR. It regenerates from the fetched spec first, so it also catches breaks caused by upstream spec drift.
+- CI, as the `api-compat` job on every PR. It regenerates from the committed spec first, so on a Spec sync PR it also catches breaks caused by upstream spec changes.
 - `release.yml`, before unit tests and publishing. A regenerated SDK that breaks the API blocks the release instead of shipping.
 
-`PublicApi.shipped.txt` is a different check. It detects *any* API change and gets refreshed whenever the API changes on purpose. Refreshing it does **not** approve a breaking change.
+`PublicApi.shipped.txt` is a different check. It detects *any* API change and gets refreshed whenever the API changes on purpose (`scripts/update-public-api-baseline.sh` after a Release build; Spec sync and backport PRs run it as part of `regenerate`). Refreshing it does **not** approve a breaking change.
 
 **Approving an intentional break** (for example, a bug fix that needs one):
 
@@ -214,7 +221,7 @@ Never generate suppressions to get CI green without the user's approval. Prefer 
 
 Before pushing any commits, **always** run a full build. This:
 
-1. Regenerates `src/Camunda.Orchestration.Sdk/Generated/` from the bundled spec
+1. Regenerates `src/Camunda.Orchestration.Sdk/Generated/` from the committed spec bundle (`bash scripts/build-local.sh`)
 2. Compiles the library and tests
 3. Verifies code style (`dotnet format --verify-no-changes`)
 4. Runs the unit tests

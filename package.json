@@ -4,12 +4,10 @@
     "release": "semantic-release"
   },
   "devDependencies": {
-    "@camunda8/sdk-infra": "1.16.3",
+    "@camunda8/sdk-infra": "2.13.1",
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
-    "@semantic-release/changelog": "6.0.3",
     "@semantic-release/exec": "7.1.0",
-    "@semantic-release/git": "10.0.1",
     "camunda-schema-bundler": "2.4.5",
     "semantic-release": "25.0.9"
   },

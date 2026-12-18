@@ -9,41 +9,17 @@ on:
       - main
       - 'stable/**'
   workflow_dispatch:
-    inputs:
-      spec_ref:
-        description: 'Git ref (branch/tag/SHA) in camunda/camunda to fetch spec from'
-        required: false
-        default: 'stable/8.10'
 
-env:
-  SPEC_REF: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.spec_ref) || vars.SPEC_REF_OVERRIDE || 'stable/8.10' }}
-
+# Every build here uses the committed spec: upstream changes arrive only through the
+# Spec sync PR (spec-sync.yml), so a generation drift is the PR's own. The commitlint and
+# breaking-change guard jobs live in pr-checks.yml.
 jobs:
-  commitlint:
-    if: github.event_name == 'pull_request'
-    uses: camunda/sdk-infra/.github/workflows/sdk-commitlint.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
-    with:
-      node-version: '24'
-
-  breaking-change-guard:
-    if: github.event_name == 'pull_request'
-    uses: camunda/sdk-infra/.github/workflows/sdk-breaking-change-guard.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
-
-  spec-ref-guard:
-    uses: camunda/sdk-infra/.github/workflows/sdk-spec-ref-guard.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
-    with:
-      spec-ref: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.spec_ref) || vars.SPEC_REF_OVERRIDE || 'stable/8.10' }}
-      default-ref: 'stable/8.10'
-      ack: ${{ vars.SPEC_REF_OVERRIDE_ACK || '' }}
-      expires: ${{ vars.SPEC_REF_OVERRIDE_EXPIRES || '' }}
-
   # Fails when the SDK would break existing customer code compiled against the last
   # published stable release of this major (see scripts/check-api-compat.sh). An
   # intentional break is recorded in CompatibilitySuppressions.<baseline>.xml, and adding
   # or changing one needs the `breaking-change-approved` label. On main the check skips
   # until the major has a stable release.
   api-compat:
-    needs: [spec-ref-guard]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -91,9 +67,6 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
-      - name: Fetch & Bundle spec
-        run: bash scripts/bundle-spec.sh
-
       - name: Generate SDK
         run: dotnet run --project src/Camunda.Orchestration.Sdk.Generator
 
@@ -104,7 +77,6 @@ jobs:
         run: bash scripts/check-api-compat.sh
 
   test:
-    needs: [spec-ref-guard]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -133,9 +105,6 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
-      - name: Fetch & Bundle spec
-        run: bash scripts/bundle-spec.sh
-
       - name: Generate SDK
         run: dotnet run --project src/Camunda.Orchestration.Sdk.Generator
 
@@ -163,24 +132,26 @@ jobs:
       - name: Lint Check
         run: dotnet format --verify-no-changes
 
-      - name: Detect Generation Drift (non-blocking)
+      # Generating from the committed spec must reproduce the committed output: a change
+      # to the generator or its inputs has to land together with its regenerated code.
+      - name: Check Generation Drift
         id: drift
         run: |
-          if ! git diff --quiet; then
-            echo 'drift=true' >> $GITHUB_OUTPUT
-            echo 'Generation produced changes (reporting only).' >&2
-            git diff --name-only | sed 's/^/CHANGED: /'
-            git diff > _gen-drift.patch || true
-          else
-            echo 'drift=false' >> $GITHUB_OUTPUT
+          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+            echo 'drift=true' >> "$GITHUB_OUTPUT"
+            git status --porcelain --untracked-files=all | sed 's/^/CHANGED: /'
+            git add -A && git diff --cached > "${RUNNER_TEMP}/_gen-drift.patch"
+            echo "::error::Generating from the committed spec changed committed files. Run bash scripts/build-local.sh and commit the result (the generation-drift artifact has the diff)."
+            exit 1
           fi
+          echo 'drift=false' >> "$GITHUB_OUTPUT"
 
       - name: Upload Drift Patch
-        if: steps.drift.outputs.drift == 'true' && matrix.stack == 'simple'
+        if: failure() && steps.drift.outputs.drift == 'true' && matrix.stack == 'simple'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: generation-drift
-          path: _gen-drift.patch
+          path: ${{ runner.temp }}/_gen-drift.patch
 
       - name: Unit Tests
         run: dotnet test test/Camunda.Orchestration.Sdk.Tests --configuration Release --no-build --verbosity normal
@@ -210,7 +181,6 @@ jobs:
           {
             echo "### .NET 8+10 (${{ matrix.stack }}) Summary";
             echo "- Status: ${status}";
-            echo "- Spec ref: ${SPEC_REF}";
             if [ "${driftFlag}" = "true" ]; then
               echo "- Generation Drift: detected";
             else
