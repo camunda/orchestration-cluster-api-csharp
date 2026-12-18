@@ -39,7 +39,8 @@ jobs:
       VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
     with:
       branches: main
-      # Add stable/N here (synced daily) once that branch carries the spec-sync
-      # settings in .github/sdk-agent.yml and .github/backport.yml.
-      daily-branches: ''
+      # Synced once a day (and on every manual run). A branch listed here must carry
+      # the spec-sync settings in .github/sdk-agent.yml and .github/backport.yml.
+      daily-branches: |
+        stable/10
       branch: ${{ inputs.branch }}
