@@ -1,0 +1,559 @@
+{
+  "$comment": "Decision registry (camunda/orchestration-cluster-api-ada#86). Every sleep or timer in src/*.adb is a site of a row or an allow-list entry; scripts/check-decisions.py enforces it.",
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "id": "activate.error-backoff",
+      "owner": "Camunda_Contract.Poll_Step (poll)",
+      "machine": "poll",
+      "trace": "spec/traces/poll.json",
+      "default": "base 2000 ms, cap 60000 ms (Camunda_Contract.Default_Poll_Error_Base_Ms / Default_Poll_Error_Cap_Ms), equal jitter",
+      "observable": "After the n-th consecutive transient failed activation (0, 5xx other than a RESOURCE_EXHAUSTED 503, other 4xx) the next activation of that worker starts after a delay in [max(D - D/2, P), max(D, P)], D = min(cap, base * 2^(n-1)), P = Poll_Interval_Ms; never 0 after a transient error. Auth rejections (401/403) hold the streak unchanged and are paced by the shared auth machine (activate.auth-backoff), not by this rule. Backpressure (429, or 503 with problem title RESOURCE_EXHAUSTED) holds the streak unchanged too and is paced by activate.backpressure-pacing.",
+      "sites": [
+        {
+          "file": "src/camunda_job_workers.adb",
+          "pattern": "Clock + Milliseconds (Draw_In (O.Min_Ms, O.Max_Ms));"
+        },
+        {
+          "file": "src/camunda_worker.adb",
+          "pattern": "delay Duration (Natural'Min (Left, 50)) / 1000.0;"
+        }
+      ],
+      "defaultRefs": [
+        {
+          "file": "src/camunda_contract.ads",
+          "constant": "Default_Poll_Error_Base_Ms",
+          "value": "2000",
+          "fragment": "base 2000 ms"
+        },
+        {
+          "file": "src/camunda_contract.ads",
+          "constant": "Default_Poll_Error_Cap_Ms",
+          "value": "60000",
+          "fragment": "cap 60000 ms"
+        }
+      ]
+    },
+    {
+      "id": "activate.backoff-reset",
+      "owner": "Camunda_Contract.Poll_Step (poll)",
+      "machine": "poll",
+      "trace": "spec/traces/poll.json",
+      "default": "reset to base on any successful activation",
+      "observable": "A successful activation (with or without jobs) resets the error streak: the next error waits in the base range again.",
+      "sites": []
+    },
+    {
+      "id": "activate.backpressure-pacing",
+      "owner": "Camunda_Contract.Poll_Step (poll, Class => Backpressure)",
+      "machine": "poll",
+      "trace": "spec/traces/poll.json",
+      "default": "wait max (Poll_Interval_Ms, Min_Backpressure_Hold_Ms = Default_Poll_Interval_Ms, 100 ms), no jitter, no extra backpressure delay; the error streak is neither advanced nor reset",
+      "observable": "An activation answered 429, or 503 with problem title RESOURCE_EXHAUSTED, is broker backpressure, not a failure (camunda/orchestration-cluster-api-ada#115): the next activation of that worker starts after exactly max (Poll_Interval_Ms, 100 ms) (pacing backpressureHold; the 100 ms floor applies even with a zero poll interval, so a lone REST worker never retries at response speed, never error pacing), and the error streak and backoff keep their values. The HTTP gate (gate.permits) has already narrowed on the same answer and is the throttle, so the poll loop does not add a second, compounding backoff; the floor keeps it from hot-looping. Rejected alternatives: a jittered Poll_Interval_Ms (the gate already serialises admission, so jitter buys nothing) and the gate's own wait (it is already applied when the next activation asks for a permit).",
+      "sites": [
+        {
+          "file": "src/camunda_job_workers.adb",
+          "pattern": "Clock + Milliseconds (Draw_In (O.Min_Ms, O.Max_Ms));"
+        },
+        {
+          "file": "src/camunda_worker.adb",
+          "pattern": "delay Duration (Natural'Min (Left, 50)) / 1000.0;"
+        }
+      ],
+      "defaultRefs": [
+        {
+          "file": "src/camunda_contract.ads",
+          "constant": "Default_Poll_Interval_Ms",
+          "value": "100",
+          "fragment": "Default_Poll_Interval_Ms, 100 ms"
+        }
+      ]
+    },
+    {
+      "id": "activate.empty-pacing",
+      "owner": "Camunda_Contract.Poll_Step (poll)",
+      "machine": "poll",
+      "trace": "spec/traces/poll.json",
+      "default": "Camunda_Contract.Default_Poll_Interval_Ms (100 ms; Make_Poll and Camunda_Job_Workers.Worker_Config.Poll_Interval_Ms default to it) after an empty poll, immediate after jobs",
+      "observable": "An empty activation waits the configured poll interval, independent of the error backoff; a non-empty one re-polls as soon as slots allow.",
+      "sites": [
+        {
+          "file": "src/camunda_job_workers.adb",
+          "pattern": "Clock + Milliseconds (Draw_In (O.Min_Ms, O.Max_Ms));"
+        },
+        {
+          "file": "src/camunda_worker.adb",
+          "pattern": "delay Duration (Natural'Min (Left, 50)) / 1000.0;"
+        }
+      ],
+      "defaultRefs": [
+        {
+          "file": "src/camunda_contract.ads",
+          "constant": "Default_Poll_Interval_Ms",
+          "value": "100",
+          "fragment": "Default_Poll_Interval_Ms (100 ms"
+        }
+      ]
+    },
+    {
+      "id": "activate.auth-backoff",
+      "owner": "Camunda_Contract.Auth_Step (auth); Camunda_Client.Shared_Auth_Backoff, Auth_Probe, Note_Request_Outcome",
+      "machine": "auth",
+      "trace": "spec/traces/auth.json",
+      "default": "client-scoped; window base 2000 ms doubling to 60000 ms (Camunda_Contract.Default_Auth_Base_Ms / Default_Auth_Cap_Ms), no jitter",
+      "observable": "While a client's credentials are rejected (401/403), its workers send at most one activation probe per backoff window in total; any successful request clears it for every worker. One warning on entry, one info on recovery.",
+      "sites": [
+        {
+          "file": "src/camunda_job_workers.adb",
+          "pattern": "Clock + Milliseconds (Integer'Max (1, Wait_Ms));"
+        },
+        {
+          "file": "src/camunda_worker.adb",
+          "pattern": "delay Duration (Natural'Min (Left, 50)) / 1000.0;"
+        }
+      ],
+      "defaultRefs": [
+        {
+          "file": "src/camunda_contract.ads",
+          "constant": "Default_Auth_Base_Ms",
+          "value": "2000",
+          "fragment": "base 2000 ms"
+        },
+        {
+          "file": "src/camunda_contract.ads",
+          "constant": "Default_Auth_Cap_Ms",
+          "value": "60000",
+          "fragment": "doubling to 60000 ms"
+        }
+      ]
+    },
+    {
+      "id": "activate.batch",
+      "owner": "Camunda_Contract.Requested_Batch_Size, Should_Repoll, Activation_Floor (slots, poll)",
+      "machine": "slots",
+      "trace": "spec/traces/slots.json",
+      "default": "re-poll when free slots >= max (1, capacity / 4) (Activation_Floor); capacity Camunda_Job_Workers.Worker_Config.Max_Jobs_Active (32)",
+      "observable": "A worker activates only when at least a quarter of its capacity is free, and asks for at most its free slots.",
+      "sites": [],
+      "defaultRefs": [
+        {
+          "file": "src/camunda_job_workers.ads",
+          "constant": "Worker_Config.Max_Jobs_Active",
+          "value": "32",
+          "fragment": "Max_Jobs_Active (32)"
+        }
+      ],
+      "nonDefaultFragments": [
+        "max (1, capacity / 4)"
+      ]
+    },
+    {
+      "id": "command.retry",
+      "owner": "Camunda_Contract.Step (class jobCommand)",
+      "machine": "retry",
+      "trace": "spec/traces/retry.json",
+      "default": "Camunda_Job_Command_Retry config (CAMUNDA_JOB_COMMAND_RETRY_*): unfenced fail/throw Off, lease margin 2000 ms (Default_Lease_Margin_Ms)",
+      "observable": "A not-applied job command (complete/fail/throw) is retried with jittered exponential backoff within its attempt budget.",
+      "sites": [
+        {
+          "file": "src/camunda_client.adb",
+          "pattern": "delay Duration (Wait) / 1000.0;"
+        },
+        {
+          "file": "src/camunda_job_workers.adb",
+          "pattern": "(Delayed_Retry'(Due => Clock + Milliseconds (Next_Delay_Ms),"
+        }
+      ],
+      "defaultRefs": [
+        {
+          "file": "src/camunda_job_command_retry.ads",
+          "constant": "Default_Lease_Margin_Ms",
+          "value": "2000",
+          "fragment": "lease margin 2000 ms"
+        },
+        {
+          "file": "src/camunda_job_command_retry.ads",
+          "constant": "Job_Command_Retry_Config.Unfenced_Fail_And_Error",
+          "value": "Off",
+          "fragment": "unfenced fail/throw Off"
+        }
+      ]
+    },
+    {
+      "id": "command.no-fail-after-unknown",
+      "owner": "Camunda_Contract.Settle_Step (settle); Step, Is_Job_Command_Outcome_Unknown",
+      "machine": "settle",
+      "trace": "spec/traces/settle.json",
+      "default": "Off (never retry an unfenced fail/throw after an unknown outcome)",
+      "observable": "After a transport error once the request was sent, an unfenced fail/throw is not resent (unless Within_Lease before the cutoff).",
+      "sites": []
+    },
+    {
+      "id": "settle.release-on-ack",
+      "owner": "Camunda_Contract.Settle_Step (settle)",
+      "machine": "settle",
+      "trace": "spec/traces/settle.json",
+      "default": "Camunda_Worker.Worker_Config.Command_Ack_Timeout_Ms (30000 ms, capped at 600000)",
+      "observable": "A slot is released when the command settles: on an ack or REST answer, and also on entry to Unknown (a transport error after send, a dropped link after the write, or an ack timeout). A command whose outcome is Unknown is never resent.",
+      "sites": [
+        {
+          "file": "src/camunda_falcon.adb",
+          "pattern": "delay Ack_Timeout;"
+        },
+        {
+          "file": "src/camunda_worker.adb",
+          "pattern": "delay Duration (K.Ack_Timeout_Ms) / 1000.0;"
+        }
+      ],
+      "defaultRefs": [
+        {
+          "file": "src/camunda_worker.ads",
+          "constant": "Worker_Config.Command_Ack_Timeout_Ms",
+          "value": "30000",
+          "fragment": "Command_Ack_Timeout_Ms (30000 ms"
+        }
+      ],
+      "nonDefaultFragments": [
+        "capped at 600000"
+      ]
+    },
+    {
+      "id": "call.retry",
+      "owner": "Camunda_Contract.Step (class ordinary)",
+      "machine": "retry",
+      "trace": "spec/traces/retry.json",
+      "default": "Client_Config.Max_Retries 3 / Retry_Base_Ms 100 ms / Retry_Max_Ms 2000 ms",
+      "observable": "An ordinary call retries retryable statuses (429/5xx, transport errors) with exponential backoff up to Max_Retries.",
+      "sites": [
+        {
+          "file": "src/camunda_client.adb",
+          "pattern": "delay Duration (Call_Wait) / 1000.0;"
+        },
+        {
+          "file": "src/camunda_job_workers.adb",
+          "pattern": "(Delayed_Retry'(Due => Clock + Milliseconds (Next_Delay_Ms),"
+        }
+      ],
+      "defaultRefs": [
+        {
+          "file": "src/camunda_client.ads",
+          "constant": "Client_Config.Max_Retries",
+          "value": "3",
+          "fragment": "Max_Retries 3"
+        },
+        {
+          "file": "src/camunda_client.ads",
+          "constant": "Client_Config.Retry_Base_Ms",
+          "value": "100",
+          "fragment": "Retry_Base_Ms 100 ms"
+        },
+        {
+          "file": "src/camunda_client.ads",
+          "constant": "Client_Config.Retry_Max_Ms",
+          "value": "2000",
+          "fragment": "Retry_Max_Ms 2000 ms"
+        }
+      ]
+    },
+    {
+      "id": "call.no-retry-after-unknown",
+      "owner": "Camunda_Contract.Step (class ordinary, not idempotent)",
+      "machine": "retry",
+      "trace": "spec/traces/retry.json",
+      "default": "off: Client_Config.Retry_Unknown_Outcome = Unset takes CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME (default false); a per-call Retry_Unknown_Outcome argument overrides both",
+      "observable": "A non-idempotent call (createProcessInstance, deployResource) with an unknown outcome (504/502/500, timeout or reset after send) is not retried by default and raises Outcome_Unknown_Error, distinct from an exhausted or terminal failure; once any attempt had an unknown outcome the call never fails as terminal or exhausted. Retrying it is opt-in (Retry_Unknown_Outcome). Narrows call.retry: a non-initiating call that was not applied (429/503, failure before send) is still retried. An initiating call (createProcessInstance, deployResource, publishMessage, broadcastSignal) on 429/503 is not retried by default: see initiate.fail-fast and its opt-in initiate.retry-backpressure.",
+      "sites": [],
+      "defaultRefs": [
+        {
+          "file": "src/camunda_client.ads",
+          "constant": "Default_Retry_Unknown_Outcome",
+          "value": "false",
+          "fragment": "(default false)"
+        }
+      ]
+    },
+    {
+      "id": "gate.permits",
+      "owner": "Camunda_Contract.Acquire_Permit, Release_Permit (httpGate)",
+      "machine": "httpGate",
+      "trace": "spec/traces/http_gate.json",
+      "default": "CAMUNDA_SDK_BACKPRESSURE_* knobs",
+      "observable": "At most permitsMax calls are in flight; a caller without a permit waits (re-checking stop every 20 ms).",
+      "sites": [
+        {
+          "file": "src/camunda_client.adb",
+          "pattern": "delay 0.02;"
+        }
+      ]
+    },
+    {
+      "id": "gate.floor-backoff",
+      "owner": "Camunda_Contract.Gate_Floor_Backoff (httpGate)",
+      "machine": "httpGate",
+      "trace": "spec/traces/http_gate.json",
+      "default": "base 25 ms, cap 2000 ms (Default_Floor_Backoff_Base_Ms / Default_Floor_Backoff_Cap_Ms), equal jitter at the floor",
+      "observable": "While the gate is at its floor and calls still get 429, a retried call waits at least the floor backoff, growing with consecutive signals.",
+      "sites": [
+        {
+          "file": "src/camunda_client.adb",
+          "pattern": "delay Duration (Call_Wait) / 1000.0;"
+        }
+      ],
+      "defaultRefs": [
+        {
+          "file": "src/camunda_contract.ads",
+          "constant": "Default_Floor_Backoff_Base_Ms",
+          "value": "25",
+          "fragment": "base 25 ms"
+        },
+        {
+          "file": "src/camunda_contract.ads",
+          "constant": "Default_Floor_Backoff_Cap_Ms",
+          "value": "2000",
+          "fragment": "cap 2000 ms"
+        }
+      ]
+    },
+    {
+      "id": "initiate.fail-fast",
+      "owner": "Camunda_Contract.Route_Of, Initiation_Step (initiation)",
+      "machine": "initiation",
+      "trace": "spec/traces/initiation.json",
+      "default": "initiating calls (createProcessInstance, deployResource, publishMessage, broadcastSignal) are not gated and not retried on 429 / 503",
+      "observable": "An initiating call is sent at once, without an admission wait; a 429 / 503 answer raises Backpressure_Error immediately (no SDK retry, queue or window), and never changes the activation HTTP gate. Other statuses follow call.retry. Retrying 429 / 503 is opt-in: initiate.retry-backpressure.",
+      "sites": [],
+      "nonDefaultFragments": [
+        "429 / 503"
+      ]
+    },
+    {
+      "id": "initiate.retry-backpressure",
+      "owner": "Camunda_Contract.Initiation_Step (initiation, Retry_Backpressure)",
+      "machine": "initiation",
+      "trace": "spec/traces/initiation.json",
+      "default": "off: Client_Config.Retry_Initiation_Backpressure = Unset takes CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE (default false)",
+      "observable": "With the opt-in, an initiating call answered 429 / 503 is retried with the call.retry backoff and budget (Max_Retries, Retry_Base_Ms, Retry_Max_Ms); it stays ungated and never changes the activation HTTP gate. When the budget is spent it raises Backpressure_Error (not Camunda_Error). Other statuses, including unknown outcomes (call.no-retry-after-unknown), are unchanged.",
+      "sites": [
+        {
+          "file": "src/camunda_client.adb",
+          "pattern": "delay Duration (Call_Wait) / 1000.0;"
+        },
+        {
+          "file": "src/camunda_client.adb",
+          "pattern": "delay Duration (D.Delay_Ms) / 1000.0;"
+        }
+      ],
+      "defaultRefs": [
+        {
+          "file": "src/camunda_client.ads",
+          "constant": "Default_Retry_Initiation_Backpressure",
+          "value": "false",
+          "fragment": "(default false)"
+        }
+      ]
+    },
+    {
+      "id": "initiate.limiter-wait",
+      "owner": "Camunda_Contract.Initiation_Acquire (initiation); Camunda_Client.Admit_Initiation",
+      "machine": "initiation",
+      "trace": "spec/traces/initiation.json",
+      "default": "off (CAMUNDA_SDK_INITIATION_MAX_IN_FLIGHT unset or 0); when on, overflow Fail_Fast (CAMUNDA_SDK_INITIATION_OVERFLOW=BLOCK blocks), CAMUNDA_SDK_INITIATION_MAX_WAIT_MS 0",
+      "observable": "With a cap set, at most that many initiating calls are in flight per client. A call over the cap raises Backpressure_Error at once (FAIL_FAST) or, with BLOCK, re-asks every 5 ms and raises Backpressure_Error once it has waited MAX_WAIT_MS without admission.",
+      "sites": [
+        {
+          "file": "src/camunda_client.adb",
+          "pattern": "delay 0.005;"
+        }
+      ],
+      "defaultRefs": [
+        {
+          "file": "src/camunda_backpressure_config.ads",
+          "constant": "Initiation_Knobs.Overflow",
+          "value": "Fail_Fast",
+          "fragment": "overflow Fail_Fast"
+        },
+        {
+          "file": "src/camunda_backpressure_config.ads",
+          "constant": "Initiation_Knobs.Max_In_Flight",
+          "value": "0",
+          "fragment": "unset or 0"
+        },
+        {
+          "file": "src/camunda_backpressure_config.ads",
+          "constant": "Initiation_Knobs.Max_Wait_Ms",
+          "value": "0",
+          "fragment": "MAX_WAIT_MS 0"
+        }
+      ]
+    },
+    {
+      "id": "falcon.reconnect-backoff",
+      "owner": "Camunda_Contract.Link_Step (falconLink)",
+      "machine": "falconLink",
+      "trace": "spec/traces/falcon_link.json",
+      "default": "base 250 ms, cap 30000 ms, equal jitter; give up after 6 failed reconnects; re-probe after 30000 ms; reset after 5000 ms up (Default_Link_*)",
+      "observable": "After a lost Falcon link the worker fails every unacknowledged command (unknown, never counted), then dials again after a delay in [B - B/2, B], B = min(cap, base * 2^n) for the n-th consecutive failure; a link up for less than minUpMs keeps the backoff. After maxFailures failed dials it activates over REST and probes Falcon again after reprobeMs (never for a gateway without Falcon).",
+      "sites": [
+        {
+          "file": "src/camunda_worker.adb",
+          "pattern": "delay Duration (Natural'Min (Left, 50)) / 1000.0;"
+        }
+      ],
+      "defaultRefs": [
+        {
+          "file": "src/camunda_contract.ads",
+          "constant": "Default_Link_Base_Ms",
+          "value": "250",
+          "fragment": "base 250 ms"
+        },
+        {
+          "file": "src/camunda_contract.ads",
+          "constant": "Default_Link_Cap_Ms",
+          "value": "30000",
+          "fragment": "cap 30000 ms"
+        },
+        {
+          "file": "src/camunda_contract.ads",
+          "constant": "Default_Link_Max_Failures",
+          "value": "6",
+          "fragment": "give up after 6 failed"
+        },
+        {
+          "file": "src/camunda_contract.ads",
+          "constant": "Default_Link_Reprobe_Ms",
+          "value": "30000",
+          "fragment": "re-probe after 30000 ms"
+        },
+        {
+          "file": "src/camunda_contract.ads",
+          "constant": "Default_Link_Min_Up_Ms",
+          "value": "5000",
+          "fragment": "reset after 5000 ms"
+        }
+      ]
+    },
+    {
+      "id": "transport.pool-overflow",
+      "owner": "Camunda_Contract.Pool_Acquire (transportPool)",
+      "machine": "transportPool",
+      "trace": "spec/traces/transport_pool.json",
+      "default": "pool sized from the configured in-flight cap (Make_Transport_Pool), never an HTTP library default; overflow as the initiation limiter (FAIL_FAST, or BLOCK up to a deadline)",
+      "observable": "Admitted in-flight never exceeds wire capacity (connections x streams per connection), so no call waits inside the HTTP library's own queue. A call over the cap is rejected at once (FAIL_FAST) or, with BLOCK, waits in the kernel and is rejected once it has waited maxWaitMs; a new connection is opened only when every open one is busy, keep-alive reuses the rest and reconnects are counted. Each call reports queuedMs (admission to bytes on the wire) and serverMs (bytes on the wire to response).",
+      "sites": []
+    }
+  ],
+  "allow": [
+    {
+      "site": {
+        "file": "src/camunda_auth.adb",
+        "pattern": "delay 0.001;"
+      },
+      "reason": "shutdown join: wait for the token refresher task to terminate"
+    },
+    {
+      "site": {
+        "file": "src/camunda_auth.adb",
+        "pattern": "(Tok, Ada.Real_Time.Clock + Ada.Real_Time.Seconds"
+      },
+      "reason": "OAuth token expiry deadline (cache lifetime from expires_in), not a cluster call or a sleep"
+    },
+    {
+      "site": {
+        "file": "src/camunda_auth.adb",
+        "pattern": "delay Duration (Long_Long_Integer'Min (Left, 50)) / 1000.0;"
+      },
+      "reason": "OAuth token-endpoint retry backoff (CAMUNDA_OAUTH_RETRY_*), not a cluster call; sliced so Destroy is not held"
+    },
+    {
+      "site": {
+        "file": "src/camunda_auth.adb",
+        "pattern": "delay 0.05;"
+      },
+      "reason": "lock wait slice: re-check stop while another task fetches a token"
+    },
+    {
+      "site": {
+        "file": "src/camunda_auth.adb",
+        "pattern": "Down_Until := Clock + Milliseconds (Refresh_Cooldown_Ms);"
+      },
+      "reason": "background token refresh cooldown after a failed refresh (token endpoint, not cluster)"
+    },
+    {
+      "site": {
+        "file": "src/camunda_client.adb",
+        "pattern": "delay 0.05;"
+      },
+      "reason": "idle: wait slice for the Falcon capability probe, re-checking Keep_Going"
+    },
+    {
+      "site": {
+        "file": "src/camunda_client.adb",
+        "pattern": "delay Duration (C.Retry_Base_Ms) / 1000.0;"
+      },
+      "reason": "retry backoff before the opt-in REST resend of a job command whose Falcon send had an unknown outcome (#87); paced by the retry kernel's base delay"
+    },
+    {
+      "site": {
+        "file": "src/camunda_falcon.adb",
+        "pattern": "delay 0.25;"
+      },
+      "reason": "Falcon reconnect pause after a lost link (keepalive/reconnect)"
+    },
+    {
+      "site": {
+        "file": "src/camunda_falcon.adb",
+        "pattern": "delay 0.005;"
+      },
+      "reason": "shutdown join: wait for the reader task"
+    },
+    {
+      "site": {
+        "file": "src/camunda_falcon.adb",
+        "pattern": "delay 0.01;"
+      },
+      "reason": "shutdown join: wait for the reader task"
+    },
+    {
+      "site": {
+        "file": "src/camunda_falcon.adb",
+        "pattern": "delay Credit_Wait;"
+      },
+      "reason": "idle: bounded wait for stream credit"
+    },
+    {
+      "site": {
+        "file": "src/camunda_falcon.adb",
+        "pattern": "Retry_At := Clock + To_Time_Span (Probe_Retry_Interval);"
+      },
+      "reason": "Falcon capability re-probe interval after a transient probe failure"
+    },
+    {
+      "site": {
+        "file": "src/camunda_falcon.adb",
+        "pattern": "Deadline : constant Time := Clock + To_Time_Span (Wait);"
+      },
+      "reason": "receive timeout (idle/keepalive)"
+    },
+    {
+      "site": {
+        "file": "src/camunda_falcon.adb",
+        "pattern": "Deadline : constant Time := Clock + To_Time_Span (Connect_Timeout);"
+      },
+      "reason": "WebSocket handshake connect timeout"
+    },
+    {
+      "site": {
+        "file": "src/camunda_worker.adb",
+        "pattern": "delay 0.02;"
+      },
+      "reason": "idle: stop-watcher poll"
+    },
+    {
+      "site": {
+        "file": "src/camunda_worker.adb",
+        "pattern": "delay 0.25;"
+      },
+      "reason": "Falcon reconnect pause after a lost link (keepalive/reconnect)"
+    }
+  ]
+}
