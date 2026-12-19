@@ -84,7 +84,7 @@ public class ContractTraceReplayTests
         // Every vendored trace file is replayed: a newly vendored machine fails here until it has a replay.
         var vendored = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "ContractTraces"), "*.json")
             .Select(Path.GetFileNameWithoutExtension)
-            .Where(f => f != "schema")
+            .Where(f => f is not "schema" and not "decisions")
             .OrderBy(f => f, StringComparer.Ordinal);
         Assert.Equal(machines.Keys.OrderBy(f => f, StringComparer.Ordinal), vendored);
     }
