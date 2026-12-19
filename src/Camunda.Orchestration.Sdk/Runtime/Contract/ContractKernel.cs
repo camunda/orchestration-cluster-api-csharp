@@ -377,6 +377,12 @@ internal static class Kernel
         return decision;
     }
 
+    /// <summary>Equal jitter: the lower bound of a delay's jitter range (half fixed, never zero for d &gt; 0).</summary>
+    public static int JitterMin(int d) => d - d / 2;
+
+    /// <summary><paramref name="d"/>, raised to <paramref name="floor"/>.</summary>
+    public static int Floored(int d, int floor) => d < floor ? floor : d;
+
     // -- gate clock ---------------------------------------------------------
 
     /// <summary>Milliseconds from <paramref name="since"/> to <paramref name="now"/> on the wrapping gate clock.</summary>
@@ -439,6 +445,10 @@ internal struct HttpGateState
     public int UnlimitedAfterMs { get; private set; }
     public bool UnlimitedImmediate { get; private set; }
     public int Generation { get; private set; }
+    public int WindowBackpressure { get; private set; }
+    public int WindowHealthy { get; private set; }
+    public long LastOutcomeMs { get; private set; }
+    public bool HasLastOutcome { get; private set; }
 
     /// <summary>The default gate (Ada <c>Make_Http_Gate (Observe_Only)</c>).</summary>
     public static HttpGateState Make(bool observeOnly) => Make(
@@ -553,42 +563,132 @@ internal struct HttpGateState
         }
     }
 
-    public void OnHttpBackpressure(long nowMs)
+    // -- outcome window (Ada Count_Outcome / Judge_Window / Begin_Outcome) ------
+
+    /// <summary>Samples a window needs before its ratio is judged.</summary>
+    public const int MinRatioSamples = 10;
+
+    /// <summary>A window whose backpressure share is below this percentage is low-ratio.</summary>
+    public const int LowRatioPercent = 10;
+
+    /// <summary>No outcome for this long drops the carried window.</summary>
+    public const int WindowIdleResetMs = 10_000;
+
+    /// <summary>Each window counter saturates at this value (Ada <c>Window_Count'Last</c>).</summary>
+    public const int MaxWindowCount = 1_000_000;
+
+    /// <summary>Floor backoff defaults (Ada <c>Default_Floor_Backoff_Base_Ms / _Cap_Ms</c>).</summary>
+    public const int DefaultFloorBackoffBaseMs = 25;
+
+    /// <inheritdoc cref="DefaultFloorBackoffBaseMs"/>
+    public const int DefaultFloorBackoffCapMs = 2_000;
+
+    // Count one outcome. When either counter is full, halve both first so the ratio is kept.
+    private void CountOutcome(bool isBackpressure)
     {
-        LastEventMs = nowMs;
+        if (WindowBackpressure == MaxWindowCount || WindowHealthy == MaxWindowCount)
+        {
+            WindowBackpressure /= 2;
+            WindowHealthy /= 2;
+        }
+        if (isBackpressure)
+            WindowBackpressure++;
+        else
+            WindowHealthy++;
+    }
+
+    private void ClearHealthySince()
+    {
         HasHealthySince = false;
         HealthySinceMs = 0;
+    }
+
+    // Judge the window ending at this check; resets it when sampled.
+    private void JudgeWindow(out bool sampled, out bool low)
+    {
+        long bp = WindowBackpressure;
+        var total = bp + WindowHealthy;
+        sampled = total >= MinRatioSamples;
+        if (sampled)
+        {
+            WindowBackpressure = 0;
+            WindowHealthy = 0;
+        }
+        low = sampled && bp * 100 < total * LowRatioPercent;
+    }
+
+    // Stamp an outcome; drop a carried window after an idle gap.
+    private void BeginOutcome(long nowMs)
+    {
+        if (HasLastOutcome && Kernel.ElapsedMs(nowMs, LastOutcomeMs) > WindowIdleResetMs)
+        {
+            // Unjudged pressure must not keep a sustained-health clock alive.
+            if (WindowBackpressure > 0)
+                ClearHealthySince();
+            WindowBackpressure = 0;
+            WindowHealthy = 0;
+        }
+        LastOutcomeMs = nowMs;
+        HasLastOutcome = true;
+    }
+
+    // While unlimited with a sustained-health clock, lone signals are tolerated. Once per
+    // recovery interval, a sampled window that is not low-ratio clears the clock.
+    private void JudgeUnlimitedWindow(long nowMs)
+    {
+        if (ObserveOnly || !Unlimited || !HasHealthySince)
+            return;
+        if (Kernel.ElapsedMs(nowMs, LastRecoverMs) < RecoveryInterval)
+            return;
+        LastRecoverMs = nowMs;
+        JudgeWindow(out var sampled, out var low);
+        if (sampled && !low)
+            ClearHealthySince();
+    }
+
+    public void OnHttpBackpressure(long nowMs)
+    {
+        // A signal after a long silence while unlimited is a fresh episode: expire the stale clock.
+        if (Unlimited && HasHealthySince && Kernel.ElapsedMs(nowMs, LastEventMs) >= UnlimitedAfterMs)
+            ClearHealthySince();
+        BeginOutcome(nowMs);
+        LastEventMs = nowMs;
         if (Consecutive < int.MaxValue)
             Consecutive++;
+        CountOutcome(true);
+        JudgeUnlimitedWindow(nowMs);
 
-        if (ObserveOnly)
-        {
-            if (Consecutive >= SevereThreshold)
-                Severity = GateSeverity.Severe;
-            else if (Severity == GateSeverity.Healthy)
-                Severity = GateSeverity.Soft;
-            return;
-        }
+        // Back-to-back signals, or one already severe, interrupt the sustained-health clock.
+        if (Consecutive > 1 || Consecutive >= SevereThreshold)
+            ClearHealthySince();
 
-        if (Unlimited)
+        if (!ObserveOnly && Unlimited && !HasHealthySince)
         {
             PermitsMax = Bootstrap;
             Unlimited = false;
             // New epoch: tokens taken while unlimited keep their old generation and can only
             // drain Carried. Unlimited implies Generation < MaxGeneration, so this is always fresh.
             Generation++;
+            // The window measures this capped period only.
+            WindowBackpressure = 0;
+            WindowHealthy = 0;
         }
 
         int next;
         if (Consecutive >= SevereThreshold)
         {
             Severity = GateSeverity.Severe;
+            if (ObserveOnly || Unlimited)
+                return;
             next = ScaleDown(PermitsMax, SevereNum, SevereDen);
         }
         else
         {
-            if (Severity == GateSeverity.Healthy)
+            // A trickle signal while the sustained-health clock runs is judged by the window ratio.
+            if (Severity == GateSeverity.Healthy && !HasHealthySince)
                 Severity = GateSeverity.Soft;
+            if (ObserveOnly || Unlimited || Severity == GateSeverity.Healthy || HasHealthySince)
+                return;
             next = ScaleDown(PermitsMax, SoftNum, SoftDen);
         }
 
@@ -605,53 +705,127 @@ internal struct HttpGateState
 
     public void OnHttpHealthy(long nowMs)
     {
+        BeginOutcome(nowMs);
+        // A success breaks the run: Consecutive counts back-to-back signals.
+        Consecutive = 0;
+        // The window measures capped periods only (and the unlimited tolerance stretch).
+        if (!Unlimited || HasHealthySince)
+            CountOutcome(false);
+        JudgeUnlimitedWindow(nowMs);
+        MaybeRecover(nowMs);
+    }
+
+    private int GrowLowRatio()
+    {
+        var grown = PermitsMax <= KernelLimits.MaxSlots - RecoveryStep
+            ? PermitsMax + RecoveryStep
+            : KernelLimits.MaxSlots;
+        if (GrowEnabled)
+        {
+            var up = ScaleUp(PermitsMax, GrowNum, GrowDen);
+            if (up > grown)
+                grown = up;
+        }
+        return grown;
+    }
+
+    private void MaybeRecover(long nowMs)
+    {
         if (ObserveOnly || Unlimited)
             return;
         if (Kernel.ElapsedMs(nowMs, LastRecoverMs) < RecoveryInterval)
             return;
         LastRecoverMs = nowMs;
 
-        if (Kernel.ElapsedMs(nowMs, LastEventMs) > DecayQuietMs)
+        JudgeWindow(out var sampled, out var low);
+
+        // A sampled window that is not low-ratio is sustained pressure: stop the clock, throttle.
+        var worsening = sampled && !low;
+        if (worsening)
+        {
+            ClearHealthySince();
+            if (Severity == GateSeverity.Healthy)
+                Severity = GateSeverity.Soft;
+        }
+
+        // Quiet only counts while no unjudged signal is carried over.
+        var quiet = Kernel.ElapsedMs(nowMs, LastEventMs) > DecayQuietMs && WindowBackpressure == 0;
+        if ((quiet || low) && !worsening)
         {
             if (Severity == GateSeverity.Severe)
-            {
                 Severity = GateSeverity.Soft;
-            }
             else if (Severity == GateSeverity.Soft)
-            {
                 Severity = GateSeverity.Healthy;
-                HasHealthySince = true;
-                HealthySinceMs = nowMs;
-                Consecutive = 0;
-            }
-        }
-
-        if (Severity != GateSeverity.Healthy)
-        {
-            if (PermitsMax < Bootstrap)
+            if (Severity == GateSeverity.Healthy)
             {
-                var grown = PermitsMax <= KernelLimits.MaxSlots - RecoveryStep
-                    ? PermitsMax + RecoveryStep
-                    : KernelLimits.MaxSlots;
-                PermitsMax = grown > Bootstrap ? Bootstrap : grown;
+                Consecutive = 0;
+                // A running clock keeps its timestamp.
+                if (!HasHealthySince)
+                {
+                    HasHealthySince = true;
+                    HealthySinceMs = nowMs;
+                }
             }
+        }
+
+        if (Severity == GateSeverity.Healthy)
+        {
+            // Pending unjudged signals: hold until the window is judged.
+            if (WindowBackpressure > 0)
+                return;
+            // Returning to unlimited needs two fresh epochs (this one, and the capped one we later
+            // leave into); when they are exhausted, stay capped.
+            if (HasHealthySince
+                && Generation <= KernelLimits.MaxGeneration - 2
+                && (UnlimitedImmediate || Kernel.ElapsedMs(nowMs, HealthySinceMs) >= UnlimitedAfterMs))
+            {
+                Carried += InFlight;
+                InFlight = 0;
+                Generation++;
+                Unlimited = true;
+                WindowBackpressure = 0;
+                WindowHealthy = 0;
+                return;
+            }
+            // A low-ratio window grows by at least RecoveryStep; quiet-only recovery is multiplier-only.
+            if (low)
+                PermitsMax = GrowLowRatio();
+            else if (GrowEnabled)
+                PermitsMax = ScaleUp(PermitsMax, GrowNum, GrowDen);
             return;
         }
 
-        // Returning to unlimited needs two fresh epochs (this one, and the capped one we later
-        // leave into); when they are exhausted, stay capped.
-        if (HasHealthySince
-            && Generation <= KernelLimits.MaxGeneration - 2
-            && (UnlimitedImmediate || Kernel.ElapsedMs(nowMs, HealthySinceMs) >= UnlimitedAfterMs))
+        if (low)
         {
-            Carried += InFlight;
-            InFlight = 0;
-            Generation++;
-            Unlimited = true;
+            // Mostly-successful window: grow past the bootstrap cap, by at least RecoveryStep.
+            PermitsMax = GrowLowRatio();
             return;
         }
-        if (GrowEnabled)
-            PermitsMax = ScaleUp(PermitsMax, GrowNum, GrowDen);
+
+        // Additive recovery while not yet healthy, up to Bootstrap.
+        if (PermitsMax < Bootstrap)
+        {
+            var grown = PermitsMax <= KernelLimits.MaxSlots - RecoveryStep
+                ? PermitsMax + RecoveryStep
+                : KernelLimits.MaxSlots;
+            PermitsMax = grown > Bootstrap ? Bootstrap : grown;
+        }
+    }
+
+    /// <summary>At the floor: capped with <see cref="PermitsMax"/> equal to <see cref="Floor"/>.</summary>
+    public readonly bool AtFloor => !Unlimited && PermitsMax == Floor;
+
+    /// <summary>
+    /// The pause (jitter range, ms) before the next call while the gate is at its floor and
+    /// signals keep coming: the retry backoff for <see cref="Consecutive"/>; (0, 0) otherwise.
+    /// </summary>
+    public readonly (int MinMs, int MaxMs) FloorBackoff(
+        long baseMs = DefaultFloorBackoffBaseMs, long capMs = DefaultFloorBackoffCapMs)
+    {
+        if (!AtFloor || Consecutive <= 0)
+            return (0, 0);
+        var d = Kernel.RetryDelayMs(Math.Min(Consecutive, KernelLimits.MaxAttempts), baseMs, capMs);
+        return (Kernel.JitterMin(d), d);
     }
 
     private static int ScaleDown(int permits, int num, int den)
