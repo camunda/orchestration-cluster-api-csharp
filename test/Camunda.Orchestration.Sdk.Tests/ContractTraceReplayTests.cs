@@ -29,19 +29,30 @@ public class ContractTraceReplayTests
     public static IEnumerable<object[]> SettleCases() => Cases("settle");
     public static IEnumerable<object[]> HandlerCases() => Cases("handler");
 
-    // The initiation admission limiter (cap / overflow, Ada #85) is not implemented in this SDK:
-    // its enabled-limiter cases are not replayed until it is (see the follow-up issue in
-    // ContractTraces/README.md). Every other initiation case is.
-    private static readonly string[] UnportedInitiationCases =
-    [
-        "cap-fail-fast",
-        "cap-block-with-deadline",
-        "cap-block-expired-wait-rejected-on-free-slot",
-        "cap-block-zero-wait-is-fail-fast",
-    ];
+    public static IEnumerable<object[]> InitiationCases() => Cases("initiation");
+    public static IEnumerable<object[]> AuthCases() => Cases("auth");
+    public static IEnumerable<object[]> PollCases() => Cases("poll");
+    public static IEnumerable<object[]> FalconLinkCases() => Cases("falcon_link");
+    public static IEnumerable<object[]> TransportPoolCases() => Cases("transport_pool");
+    public static IEnumerable<object[]> DefaultsCases() => Cases("defaults");
 
-    public static IEnumerable<object[]> InitiationCases() =>
-        Cases("initiation").Where(c => !UnportedInitiationCases.Contains((string)c[0]));
+    [Theory]
+    [MemberData(nameof(DefaultsCases))]
+    public void Defaults(string name)
+    {
+        var c = Case("defaults", name);
+        var key = Str(c, "key");
+        var env = c["env"];
+        var raw = env is null ? null : Str(env, "value");
+        var expect = c["expect"]!;
+        if (expect["error"]?.GetValue<bool>() == true)
+        {
+            Assert.Throws<ContractConfig.InvalidValueException>(() => ContractConfig.Resolve(key, raw));
+            return;
+        }
+        var actual = JsonSerializer.SerializeToNode(ContractConfig.Resolve(key, raw));
+        AssertJsonEqual(expect["value"]!, actual!, $"{name}: value");
+    }
 
     [Fact]
     public void EveryTraceFileHasCasesAndNamesTheExpectedMachine()
@@ -57,6 +68,11 @@ public class ContractTraceReplayTests
             ["settle"] = "settle",
             ["handler"] = "handler",
             ["initiation"] = "initiation",
+            ["auth"] = "auth",
+            ["poll"] = "poll",
+            ["falcon_link"] = "falconLink",
+            ["transport_pool"] = "transportPool",
+            ["defaults"] = "defaults",
         };
         foreach (var (file, machine) in machines)
         {
@@ -64,15 +80,6 @@ public class ContractTraceReplayTests
             Assert.Equal(machine, root["machine"]!.GetValue<string>());
             Assert.NotEmpty(root["cases"]!.AsArray());
         }
-
-        // Exactly the unported cases are skipped, and each of them uses the admission limiter.
-        var initiation = Load("initiation")["cases"]!.AsArray();
-        Assert.All(UnportedInitiationCases, n => Assert.True(
-            initiation.Single(c => c!["name"]!.GetValue<string>() == n)!["initial"]!["enabled"]!.GetValue<bool>(), n));
-        Assert.Equal(
-            UnportedInitiationCases.OrderBy(n => n, StringComparer.Ordinal),
-            initiation.Where(c => c!["initial"]!["enabled"]!.GetValue<bool>())
-                .Select(c => c!["name"]!.GetValue<string>()).OrderBy(n => n, StringComparer.Ordinal));
 
         // Every vendored trace file is replayed: a newly vendored machine fails here until it has a replay.
         var vendored = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "ContractTraces"), "*.json")
@@ -277,7 +284,9 @@ public class ContractTraceReplayTests
     {
         var c = Case("initiation", name);
         var init = c["initial"]!;
-        Assert.False(Bool(init, "enabled"));
+        var limiter = Bool(init, "enabled")
+            ? InitiationLimiterState.Make(Long(init, "cap"), ParseOverflow(Str(init, "overflow")), Long(init, "maxWaitMs"))
+            : InitiationLimiterState.Disabled();
         // Initiating calls are ungated: they never touch the activation HTTP gate.
         var gate = HttpGateState.Make(false);
         Replay(c, ev =>
@@ -286,10 +295,10 @@ public class ContractTraceReplayTests
             switch (Type(ev))
             {
                 case "acquire":
-                    // Limiter off: always admitted, nothing counted.
-                    output["admission"] = "admitted";
+                    output["admission"] = Camel(limiter.Acquire(Long(ev, "waitedMs")));
                     break;
                 case "release":
+                    limiter.Release();
                     break;
                 case "step":
                     var d = Kernel.InitiationStep(
@@ -319,21 +328,13 @@ public class ContractTraceReplayTests
                 case "outcome":
                     // Activation outcomes feed the activation gate; initiating outcomes go to the
                     // caller; exempt calls feed nothing.
-                    var cls = Str(ev, "class");
-                    var status = Long(ev, "status");
-                    if (cls == "activation")
+                    var cls = ParseEnum<SignalClass>(Str(ev, "class"));
+                    CallRouting.RouteOutcome(ref gate, cls, Long(ev, "status"), Long(ev, "nowMs"));
+                    output["route"] = CallRouting.RouteOf(cls) switch
                     {
-                        if (Kernel.IsBackpressureStatus(status))
-                            gate.OnHttpBackpressure(Long(ev, "nowMs"));
-                        else if (status is >= 200 and <= 299)
-                            gate.OnHttpHealthy(Long(ev, "nowMs"));
-                    }
-                    output["route"] = cls switch
-                    {
-                        "activation" => "httpGate",
-                        "initiation" => "caller",
-                        "exempt" => "none",
-                        var other => throw new InvalidOperationException($"unknown class {other}"),
+                        SignalRoute.ToHttpGate => "httpGate",
+                        SignalRoute.ToCaller => "caller",
+                        _ => "none",
                     };
                     break;
                 default:
@@ -341,11 +342,11 @@ public class ContractTraceReplayTests
             }
             return (output, new JsonObject
             {
-                ["enabled"] = false,
-                ["cap"] = Long(init, "cap"),
-                ["overflow"] = Str(init, "overflow"),
-                ["maxWaitMs"] = Long(init, "maxWaitMs"),
-                ["inFlight"] = 0,
+                ["enabled"] = limiter.Enabled,
+                ["cap"] = limiter.Cap,
+                ["overflow"] = Camel(limiter.Overflow),
+                ["maxWaitMs"] = limiter.MaxWaitMs,
+                ["inFlight"] = limiter.InFlight,
                 ["activationGate"] = new JsonObject
                 {
                     ["unlimited"] = gate.Unlimited,
@@ -357,6 +358,220 @@ public class ContractTraceReplayTests
             });
         });
     }
+
+    [Theory]
+    [MemberData(nameof(AuthCases))]
+    public void Auth(string name)
+    {
+        var c = Case("auth", name);
+        var init = c["initial"]!;
+        var a = AuthBackoffState.Make(Long(init, "baseMs"), Long(init, "capMs"), Long(init, "reminderMs"));
+        Replay(c, ev =>
+        {
+            var o = a.Step(ParseEnum<AuthEvent>(Type(ev)), Long(ev, "nowMs"));
+            return (new JsonObject
+            {
+                ["probeAllowed"] = o.ProbeAllowed,
+                ["logRejected"] = o.LogRejected,
+                ["logRecovered"] = o.LogRecovered,
+                ["logReminder"] = o.LogReminder,
+                ["waitMs"] = o.WaitMs,
+            }, new JsonObject
+            {
+                ["isRejected"] = a.IsRejected,
+                ["streak"] = a.Streak,
+                ["windowMs"] = a.WindowMs,
+                ["windowStartMs"] = a.WindowStartMs,
+                ["probeTaken"] = a.ProbeTaken,
+                ["lastLogMs"] = a.LastLogMs,
+            });
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(PollCases))]
+    public void Poll(string name)
+    {
+        var c = Case("poll", name);
+        var init = c["initial"]!;
+        var p = PollState.Make(Long(init, "pollIntervalMs"), Long(init, "errorBaseMs"), Long(init, "errorCapMs"));
+        Replay(c, ev =>
+        {
+            var output = new JsonObject();
+            PollOutput o;
+            switch (Type(ev))
+            {
+                case "tick":
+                    o = p.Step(PollEvent.Tick, elapsedMs: Long(ev, "elapsedMs"));
+                    break;
+                case "activateOk":
+                    o = p.Step(PollEvent.ActivateOk, nJobs: Long(ev, "nJobs"));
+                    break;
+                case "activateError":
+                    // The class is derived from the status and problem title, then checked against the trace.
+                    var cls = PollState.Classify(Long(ev, "status"), ev["title"]?.GetValue<string>() == "RESOURCE_EXHAUSTED");
+                    Assert.Equal(Str(ev, "class"), Camel(cls));
+                    o = p.Step(PollEvent.ActivateError, errorClass: cls);
+                    break;
+                case "shouldRepoll":
+                    var slots = WorkerSlotState.Make(Long(ev, "capacity"));
+                    slots.ReserveSlots(Long(ev, "inFlight"));
+                    if (Bool(ev, "stopped"))
+                        slots.MarkStopped();
+                    output["shouldRepoll"] = PollState.ShouldRepoll(slots);
+                    return (output, PollJson(p));
+                default:
+                    throw Unknown(ev);
+            }
+            output["minMs"] = o.MinMs;
+            output["maxMs"] = o.MaxMs;
+            output["pacing"] = Camel(o.Pacing);
+            output["ready"] = o.Ready;
+            return (output, PollJson(p));
+        });
+    }
+
+    private static JsonObject PollJson(PollState p) => new()
+    {
+        ["errorBaseMs"] = p.ErrorBaseMs,
+        ["errorCapMs"] = p.ErrorCapMs,
+        ["pollIntervalMs"] = p.PollIntervalMs,
+        ["streak"] = p.Streak,
+        ["backoffMs"] = p.BackoffMs,
+        ["pacing"] = Camel(p.Pacing),
+        ["waitMinMs"] = p.WaitMinMs,
+        ["waitMaxMs"] = p.WaitMaxMs,
+    };
+
+    [Theory]
+    [MemberData(nameof(FalconLinkCases))]
+    public void FalconLink(string name)
+    {
+        var c = Case("falcon_link", name);
+        var init = c["initial"]!;
+        var l = FalconLinkState.Make(
+            Long(init, "baseMs"), Long(init, "capMs"), Long(init, "maxFailures"),
+            Long(init, "reprobeMs"), Long(init, "minUpMs"), Long(init, "nowMs"));
+        Replay(c, ev =>
+        {
+            var output = new JsonObject();
+            switch (Type(ev))
+            {
+                case "mapFrame":
+                    var r = FalconLinkState.MapFrame(ParseEnum<FalconFrame>(Str(ev, "frame")), (int)Long(ev, "status"));
+                    output["class"] = Camel(r.Class);
+                    output["route"] = CallRouting.RouteOf(r.Class) switch
+                    {
+                        SignalRoute.ToHttpGate => "httpGate",
+                        SignalRoute.ToCaller => "caller",
+                        _ => "nowhere",
+                    };
+                    output["hasSettle"] = r.HasSettle;
+                    output["settle"] = r.HasSettle ? Camel(r.Settle) : null;
+                    output["fallback"] = r.Fallback;
+                    output["status"] = r.Status;
+                    output["loseLink"] = r.LoseLink;
+                    break;
+                case "settleOnLinkLoss":
+                    var cmd = CommandSettle.Make(SettleTransport.Falcon, 5_000);
+                    if (Str(ev, "commandPhase") == "sent")
+                        cmd.Step(SettleEvent.Send);
+                    else
+                        Assert.Equal("pending", Str(ev, "commandPhase"));
+                    var so = FalconLinkState.SettleOnLinkLoss(ref cmd);
+                    output["phase"] = Camel(cmd.Phase);
+                    output["transport"] = Camel(cmd.Transport);
+                    output["releaseSlot"] = so.ReleaseSlot;
+                    output["countCompleted"] = so.CountCompleted;
+                    output["restResendSafe"] = FalconLinkState.RestResendSafe(
+                        ParseEnum<SettlementKind>(Str(ev, "kind")), Bool(ev, "hasJobKey"));
+                    break;
+                default:
+                    var o = l.Step(ParseEnum<LinkEvent>(Type(ev)), Long(ev, "nowMs"));
+                    output["action"] = Camel(o.Action);
+                    output["failInFlight"] = o.FailInFlight;
+                    output["waitMinMs"] = o.WaitMinMs;
+                    output["waitMaxMs"] = o.WaitMaxMs;
+                    output["logGiveUp"] = o.LogGiveUp;
+                    output["ignored"] = o.Ignored;
+                    break;
+            }
+            return (output, new JsonObject
+            {
+                ["phase"] = Camel(l.Phase),
+                ["supported"] = l.Supported,
+                ["failures"] = l.Failures,
+                ["backoffMs"] = l.BackoffMs,
+                ["waitMinMs"] = l.WaitMinMs,
+                ["waitMaxMs"] = l.WaitMaxMs,
+                ["sinceMs"] = l.SinceMs,
+                ["usesFalcon"] = l.UsesFalcon,
+            });
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(TransportPoolCases))]
+    public void TransportPool(string name)
+    {
+        var c = Case("transport_pool", name);
+        var init = c["initial"]!;
+        var overflow = ParseOverflow(Str(init, "overflow"));
+        var p = Str(init, "sizing") switch
+        {
+            "fromCap" => TransportPoolState.Make(
+                Long(init, "cap"), Long(init, "streamsPerConnection"), overflow, Long(init, "maxWaitMs")),
+            "boundedToPool" => TransportPoolState.MakeBounded(
+                Long(init, "connections"), Long(init, "streamsPerConnection"), Long(init, "cap"), overflow,
+                Long(init, "maxWaitMs")),
+            var other => throw new InvalidOperationException($"unknown sizing {other}"),
+        };
+        Replay(c, ev =>
+        {
+            var output = new JsonObject();
+            switch (Type(ev))
+            {
+                case "acquire":
+                    output["admission"] = Camel(p.Acquire(Long(ev, "waitedMs"), out var fresh));
+                    output["newConnection"] = fresh;
+                    break;
+                case "release":
+                    p.Release(Bool(ev, "onClosedConnection"));
+                    break;
+                case "connectionClosed":
+                    p.ConnectionClosed(Long(ev, "callsOnConnection"));
+                    break;
+                case "timing":
+                    var (queued, server) = TransportPoolState.SplitTiming(
+                        Long(ev, "admittedAtMs"), Long(ev, "sentAtMs"), Long(ev, "respondedAtMs"));
+                    output["queuedMs"] = queued;
+                    output["serverMs"] = server;
+                    break;
+                default:
+                    throw Unknown(ev);
+            }
+            return (output, new JsonObject
+            {
+                ["connections"] = p.Connections,
+                ["streamsPerConnection"] = p.Streams,
+                ["wireCapacity"] = p.WireCapacity,
+                ["cap"] = p.Cap,
+                ["overflow"] = Camel(p.Overflow),
+                ["maxWaitMs"] = p.MaxWaitMs,
+                ["inFlight"] = p.InFlight,
+                ["openConnections"] = p.Open,
+                ["lostConnections"] = p.Lost,
+                ["orphanedCalls"] = p.Orphaned,
+                ["idleStreams"] = p.IdleStreams,
+                ["reconnects"] = p.Reconnects,
+            });
+        });
+    }
+
+    private static InitiationOverflow ParseOverflow(string s) => ParseEnum<InitiationOverflow>(s);
+
+    private static string Camel<T>(T v)
+        where T : struct, Enum => JsonNamingPolicy.CamelCase.ConvertName(v.ToString());
 
     [Theory]
     [MemberData(nameof(HttpGateCases))]
@@ -393,6 +608,12 @@ public class ContractTraceReplayTests
                 case "healthy":
                     g.OnHttpHealthy(Long(ev, "nowMs"));
                     break;
+                case "floorBackoff":
+                    var (minMs, maxMs) = g.FloorBackoff();
+                    output["atFloor"] = g.AtFloor;
+                    output["minMs"] = minMs;
+                    output["maxMs"] = maxMs;
+                    break;
                 default:
                     throw Unknown(ev);
             }
@@ -412,6 +633,10 @@ public class ContractTraceReplayTests
                 ["healthySinceMs"] = g.HealthySinceMs,
                 ["hasHealthySince"] = g.HasHealthySince,
                 ["generation"] = g.Generation,
+                ["windowBackpressure"] = g.WindowBackpressure,
+                ["windowHealthy"] = g.WindowHealthy,
+                ["lastOutcomeMs"] = g.LastOutcomeMs,
+                ["hasLastOutcome"] = g.HasLastOutcome,
             });
         });
     }
@@ -508,13 +733,15 @@ public class ContractTraceReplayTests
         Assert.True(e == a, $"{where}\n  expected: {e}\n  actual:   {a}");
     }
 
-    private static string Canonical(JsonNode node)
+    private static string Canonical(JsonNode? node)
     {
+        if (node is null)
+            return "null";
         if (node is JsonObject o)
             return "{" + string.Join(",", o.OrderBy(p => p.Key, StringComparer.Ordinal)
-                .Select(p => JsonSerializer.Serialize(p.Key) + ":" + Canonical(p.Value!))) + "}";
+                .Select(p => JsonSerializer.Serialize(p.Key) + ":" + Canonical(p.Value))) + "}";
         if (node is JsonArray arr)
-            return "[" + string.Join(",", arr.Select(n => Canonical(n!))) + "]";
+            return "[" + string.Join(",", arr.Select(n => Canonical(n))) + "]";
         var v = node.AsValue();
         return v.GetValueKind() == JsonValueKind.Number
             ? decimal.Parse(v.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture).ToString(System.Globalization.CultureInfo.InvariantCulture)
