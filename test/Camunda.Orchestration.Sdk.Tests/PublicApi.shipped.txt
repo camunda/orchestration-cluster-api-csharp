@@ -6195,11 +6195,16 @@ TYPE Camunda.Orchestration.Sdk.ProcessInstanceCreationInstructionByVersionTag : 
 
 TYPE Camunda.Orchestration.Sdk.ProcessInstanceCreationRuntimeInstruction : abstract class
   ATTR JsonPolymorphic discriminator=type
+  ATTR JsonDerivedType Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction tag=STUB_CALL_ACTIVITIES
   ATTR JsonDerivedType Camunda.Orchestration.Sdk.ProcessInstanceCreationTerminateInstruction tag=TERMINATE_PROCESS_INSTANCE
 
 TYPE Camunda.Orchestration.Sdk.ProcessInstanceCreationStartInstruction : sealed class
   CTOR ()
   PROP Camunda.Orchestration.Sdk.ElementId ElementId { get; set; } [JsonPropertyName("elementId")]
+
+TYPE Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction : sealed class base=Camunda.Orchestration.Sdk.ProcessInstanceCreationRuntimeInstruction
+  CTOR ()
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.ProcessDefinitionId> ProcessDefinitionIds { get; set; } [JsonPropertyName("processDefinitionIds")]
 
 TYPE Camunda.Orchestration.Sdk.ProcessInstanceCreationTerminateInstruction : sealed class base=Camunda.Orchestration.Sdk.ProcessInstanceCreationRuntimeInstruction
   CTOR ()
