@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Vendor the Camunda_Contract golden traces from orchestration-cluster-api-ada at a pinned commit.
 # Usage: bash scripts/sync-contract-traces.sh <commit-sha>
-# Copies every spec/traces/*.json present at that commit, plus spec/schema.json.
+# Copies every spec/traces/*.json present at that commit, plus spec/schema.json and spec/decisions.json.
 # Uses the authenticated gh CLI (raw.githubusercontent.com is not reachable for private access).
 set -euo pipefail
 sha="${1:?usage: sync-contract-traces.sh <ada-commit-sha>}"
@@ -21,6 +21,7 @@ for f in ${traces}; do
   fetch "spec/traces/${f}" "${dest}/${f}"
 done
 fetch "spec/schema.json" "${dest}/schema.json"
+fetch "spec/decisions.json" "${dest}/decisions.json"
 sed -i.bak -E "s#orchestration-cluster-api-ada/tree/[0-9a-f]+/spec#orchestration-cluster-api-ada/tree/${sha}/spec#" "${dest}/README.md"
 rm -f "${dest}/README.md.bak"
 echo "Vendored traces from ${sha}; update the PR reference in ${dest}/README.md if needed."
