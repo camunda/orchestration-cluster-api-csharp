@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "machine": "falconLink",
+  "cases": [
+    {
+      "name": "probe-ok-uses-falcon",
+      "initial": { "baseMs": 250, "capMs": 30000, "maxFailures": 6, "reprobeMs": 30000, "minUpMs": 5000, "nowMs": 0 },
+      "steps": [
+        { "event": { "type": "probeOk", "nowMs": 10 }, "output": { "action": "useFalcon", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 10, "usesFalcon": true } },
+        { "event": { "type": "probeOk", "nowMs": 20 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": true }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 10, "usesFalcon": true } },
+        { "event": { "type": "tick", "nowMs": 4999 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": true }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 10, "usesFalcon": true } },
+        { "event": { "type": "tick", "nowMs": 5010 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 10, "usesFalcon": true } }
+      ]
+    },
+    {
+      "name": "probe-unsupported-rest-only-forever",
+      "initial": { "baseMs": 250, "capMs": 30000, "maxFailures": 6, "reprobeMs": 30000, "minUpMs": 5000, "nowMs": 0 },
+      "steps": [
+        { "event": { "type": "probeUnsupported", "nowMs": 0 }, "output": { "action": "useRest", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "restOnly", "supported": false, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 30000 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": true }, "state": { "phase": "restOnly", "supported": false, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 999999 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": true }, "state": { "phase": "restOnly", "supported": false, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "linkLost", "nowMs": 1000000 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": true }, "state": { "phase": "restOnly", "supported": false, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } }
+      ]
+    },
+    {
+      "name": "probe-rejected-reprobes-after-interval",
+      "initial": { "baseMs": 250, "capMs": 30000, "maxFailures": 6, "reprobeMs": 30000, "minUpMs": 5000, "nowMs": 0 },
+      "steps": [
+        { "event": { "type": "probeRejected", "nowMs": 0 }, "output": { "action": "useRest", "failInFlight": false, "waitMinMs": 30000, "waitMaxMs": 30000, "logGiveUp": false, "ignored": false }, "state": { "phase": "restOnly", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 30000, "waitMaxMs": 30000, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 29999 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 30000, "waitMaxMs": 30000, "logGiveUp": false, "ignored": true }, "state": { "phase": "restOnly", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 30000, "waitMaxMs": 30000, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 30000 }, "output": { "action": "dial", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 30000, "usesFalcon": false } },
+        { "event": { "type": "probeOk", "nowMs": 30100 }, "output": { "action": "useFalcon", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 30100, "usesFalcon": true } }
+      ]
+    },
+    {
+      "name": "link-lost-fails-in-flight-and-backs-off",
+      "initial": { "baseMs": 250, "capMs": 30000, "maxFailures": 6, "reprobeMs": 30000, "minUpMs": 5000, "nowMs": 0 },
+      "steps": [
+        { "event": { "type": "probeOk", "nowMs": 0 }, "output": { "action": "useFalcon", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": true } },
+        { "event": { "type": "linkLost", "nowMs": 10000 }, "output": { "action": "none", "failInFlight": true, "waitMinMs": 125, "waitMaxMs": 250, "logGiveUp": false, "ignored": false }, "state": { "phase": "lost", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 125, "waitMaxMs": 250, "sinceMs": 10000, "usesFalcon": false } },
+        { "event": { "type": "linkLost", "nowMs": 10001 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 125, "waitMaxMs": 250, "logGiveUp": false, "ignored": true }, "state": { "phase": "lost", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 125, "waitMaxMs": 250, "sinceMs": 10000, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 10124 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 125, "waitMaxMs": 250, "logGiveUp": false, "ignored": true }, "state": { "phase": "lost", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 125, "waitMaxMs": 250, "sinceMs": 10000, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 10125 }, "output": { "action": "dial", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "reconnecting", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 10125, "usesFalcon": false } },
+        { "event": { "type": "reconnectOk", "nowMs": 10200 }, "output": { "action": "useFalcon", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 10200, "usesFalcon": true } },
+        { "event": { "type": "tick", "nowMs": 15200 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 10200, "usesFalcon": true } }
+      ]
+    },
+    {
+      "name": "reconnect-backoff-doubles-to-cap",
+      "initial": { "baseMs": 1000, "capMs": 3000, "maxFailures": 10, "reprobeMs": 30000, "minUpMs": 5000, "nowMs": 0 },
+      "steps": [
+        { "event": { "type": "probeOk", "nowMs": 0 }, "output": { "action": "useFalcon", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": true } },
+        { "event": { "type": "linkLost", "nowMs": 100 }, "output": { "action": "none", "failInFlight": true, "waitMinMs": 500, "waitMaxMs": 1000, "logGiveUp": false, "ignored": false }, "state": { "phase": "lost", "supported": true, "failures": 0, "backoffMs": 1000, "waitMinMs": 500, "waitMaxMs": 1000, "sinceMs": 100, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 600 }, "output": { "action": "dial", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "reconnecting", "supported": true, "failures": 0, "backoffMs": 1000, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 600, "usesFalcon": false } },
+        { "event": { "type": "reconnectFailed", "nowMs": 700 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 1000, "waitMaxMs": 2000, "logGiveUp": false, "ignored": false }, "state": { "phase": "lost", "supported": true, "failures": 1, "backoffMs": 2000, "waitMinMs": 1000, "waitMaxMs": 2000, "sinceMs": 700, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 1700 }, "output": { "action": "dial", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "reconnecting", "supported": true, "failures": 1, "backoffMs": 2000, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 1700, "usesFalcon": false } },
+        { "event": { "type": "reconnectFailed", "nowMs": 1800 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 1500, "waitMaxMs": 3000, "logGiveUp": false, "ignored": false }, "state": { "phase": "lost", "supported": true, "failures": 2, "backoffMs": 3000, "waitMinMs": 1500, "waitMaxMs": 3000, "sinceMs": 1800, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 3300 }, "output": { "action": "dial", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "reconnecting", "supported": true, "failures": 2, "backoffMs": 3000, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 3300, "usesFalcon": false } },
+        { "event": { "type": "reconnectFailed", "nowMs": 3400 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 1500, "waitMaxMs": 3000, "logGiveUp": false, "ignored": false }, "state": { "phase": "lost", "supported": true, "failures": 3, "backoffMs": 3000, "waitMinMs": 1500, "waitMaxMs": 3000, "sinceMs": 3400, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 4900 }, "output": { "action": "dial", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "reconnecting", "supported": true, "failures": 3, "backoffMs": 3000, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 4900, "usesFalcon": false } },
+        { "event": { "type": "reconnectOk", "nowMs": 5000 }, "output": { "action": "useFalcon", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 3, "backoffMs": 3000, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 5000, "usesFalcon": true } }
+      ]
+    },
+    {
+      "name": "flap-before-min-up-keeps-backoff",
+      "initial": { "baseMs": 250, "capMs": 30000, "maxFailures": 6, "reprobeMs": 30000, "minUpMs": 5000, "nowMs": 0 },
+      "steps": [
+        { "event": { "type": "probeOk", "nowMs": 0 }, "output": { "action": "useFalcon", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": true } },
+        { "event": { "type": "linkLost", "nowMs": 1000 }, "output": { "action": "none", "failInFlight": true, "waitMinMs": 125, "waitMaxMs": 250, "logGiveUp": false, "ignored": false }, "state": { "phase": "lost", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 125, "waitMaxMs": 250, "sinceMs": 1000, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 1125 }, "output": { "action": "dial", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "reconnecting", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 1125, "usesFalcon": false } },
+        { "event": { "type": "reconnectOk", "nowMs": 1130 }, "output": { "action": "useFalcon", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 1130, "usesFalcon": true } },
+        { "event": { "type": "tick", "nowMs": 2000 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": true }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 1130, "usesFalcon": true } },
+        { "event": { "type": "linkLost", "nowMs": 2000 }, "output": { "action": "none", "failInFlight": true, "waitMinMs": 250, "waitMaxMs": 500, "logGiveUp": false, "ignored": false }, "state": { "phase": "lost", "supported": true, "failures": 0, "backoffMs": 500, "waitMinMs": 250, "waitMaxMs": 500, "sinceMs": 2000, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 2250 }, "output": { "action": "dial", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "reconnecting", "supported": true, "failures": 0, "backoffMs": 500, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 2250, "usesFalcon": false } },
+        { "event": { "type": "reconnectOk", "nowMs": 2260 }, "output": { "action": "useFalcon", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 500, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 2260, "usesFalcon": true } },
+        { "event": { "type": "tick", "nowMs": 7260 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 2260, "usesFalcon": true } },
+        { "event": { "type": "linkLost", "nowMs": 8000 }, "output": { "action": "none", "failInFlight": true, "waitMinMs": 125, "waitMaxMs": 250, "logGiveUp": false, "ignored": false }, "state": { "phase": "lost", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 125, "waitMaxMs": 250, "sinceMs": 8000, "usesFalcon": false } }
+      ]
+    },
+    {
+      "name": "gives-up-after-max-failures-then-reprobes",
+      "initial": { "baseMs": 100, "capMs": 1000, "maxFailures": 3, "reprobeMs": 10000, "minUpMs": 5000, "nowMs": 0 },
+      "steps": [
+        { "event": { "type": "probeOk", "nowMs": 0 }, "output": { "action": "useFalcon", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": true } },
+        { "event": { "type": "linkLost", "nowMs": 0 }, "output": { "action": "none", "failInFlight": true, "waitMinMs": 50, "waitMaxMs": 100, "logGiveUp": false, "ignored": false }, "state": { "phase": "lost", "supported": true, "failures": 0, "backoffMs": 100, "waitMinMs": 50, "waitMaxMs": 100, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 50 }, "output": { "action": "dial", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "reconnecting", "supported": true, "failures": 0, "backoffMs": 100, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 50, "usesFalcon": false } },
+        { "event": { "type": "reconnectFailed", "nowMs": 60 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 100, "waitMaxMs": 200, "logGiveUp": false, "ignored": false }, "state": { "phase": "lost", "supported": true, "failures": 1, "backoffMs": 200, "waitMinMs": 100, "waitMaxMs": 200, "sinceMs": 60, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 160 }, "output": { "action": "dial", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "reconnecting", "supported": true, "failures": 1, "backoffMs": 200, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 160, "usesFalcon": false } },
+        { "event": { "type": "reconnectFailed", "nowMs": 170 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 200, "waitMaxMs": 400, "logGiveUp": false, "ignored": false }, "state": { "phase": "lost", "supported": true, "failures": 2, "backoffMs": 400, "waitMinMs": 200, "waitMaxMs": 400, "sinceMs": 170, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 370 }, "output": { "action": "dial", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "reconnecting", "supported": true, "failures": 2, "backoffMs": 400, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 370, "usesFalcon": false } },
+        { "event": { "type": "reconnectFailed", "nowMs": 380 }, "output": { "action": "useRest", "failInFlight": false, "waitMinMs": 10000, "waitMaxMs": 10000, "logGiveUp": true, "ignored": false }, "state": { "phase": "restOnly", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 10000, "waitMaxMs": 10000, "sinceMs": 380, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 5000 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 10000, "waitMaxMs": 10000, "logGiveUp": false, "ignored": true }, "state": { "phase": "restOnly", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 10000, "waitMaxMs": 10000, "sinceMs": 380, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 10380 }, "output": { "action": "dial", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 10380, "usesFalcon": false } },
+        { "event": { "type": "probeOk", "nowMs": 10400 }, "output": { "action": "useFalcon", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 10400, "usesFalcon": true } }
+      ]
+    },
+    {
+      "name": "gives-up-no-reprobe-when-disabled",
+      "initial": { "baseMs": 250, "capMs": 30000, "maxFailures": 1, "reprobeMs": 0, "minUpMs": 5000, "nowMs": 0 },
+      "steps": [
+        { "event": { "type": "probeOk", "nowMs": 0 }, "output": { "action": "useFalcon", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": true } },
+        { "event": { "type": "linkLost", "nowMs": 0 }, "output": { "action": "none", "failInFlight": true, "waitMinMs": 125, "waitMaxMs": 250, "logGiveUp": false, "ignored": false }, "state": { "phase": "lost", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 125, "waitMaxMs": 250, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 125 }, "output": { "action": "dial", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "reconnecting", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 125, "usesFalcon": false } },
+        { "event": { "type": "reconnectFailed", "nowMs": 130 }, "output": { "action": "useRest", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": true, "ignored": false }, "state": { "phase": "restOnly", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 130, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 1000000000 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": true }, "state": { "phase": "restOnly", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 130, "usesFalcon": false } }
+      ]
+    },
+    {
+      "name": "irrelevant-events-ignored",
+      "initial": { "baseMs": 250, "capMs": 30000, "maxFailures": 6, "reprobeMs": 30000, "minUpMs": 5000, "nowMs": 0 },
+      "steps": [
+        { "event": { "type": "reconnectOk", "nowMs": 0 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": true }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "linkLost", "nowMs": 0 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": true }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 100000 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": true }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "probeOk", "nowMs": 1 }, "output": { "action": "useFalcon", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 1, "usesFalcon": true } },
+        { "event": { "type": "probeOk", "nowMs": 2 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": true }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 1, "usesFalcon": true } },
+        { "event": { "type": "reconnectFailed", "nowMs": 3 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": true }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 1, "usesFalcon": true } }
+      ]
+    },
+    {
+      "name": "clock-wrap-reconnects",
+      "initial": { "baseMs": 250, "capMs": 30000, "maxFailures": 6, "reprobeMs": 30000, "minUpMs": 5000, "nowMs": 0 },
+      "steps": [
+        { "event": { "type": "probeOk", "nowMs": 999999000 }, "output": { "action": "useFalcon", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "up", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 999999000, "usesFalcon": true } },
+        { "event": { "type": "linkLost", "nowMs": 999999900 }, "output": { "action": "none", "failInFlight": true, "waitMinMs": 125, "waitMaxMs": 250, "logGiveUp": false, "ignored": false }, "state": { "phase": "lost", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 125, "waitMaxMs": 250, "sinceMs": 999999900, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 24 }, "output": { "action": "dial", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": false }, "state": { "phase": "reconnecting", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 24, "usesFalcon": false } },
+        { "event": { "type": "tick", "nowMs": 25 }, "output": { "action": "none", "failInFlight": false, "waitMinMs": 0, "waitMaxMs": 0, "logGiveUp": false, "ignored": true }, "state": { "phase": "reconnecting", "supported": true, "failures": 0, "backoffMs": 250, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 24, "usesFalcon": false } }
+      ]
+    },
+    {
+      "name": "frames-map-onto-kernels",
+      "initial": { "baseMs": 250, "capMs": 30000, "maxFailures": 6, "reprobeMs": 30000, "minUpMs": 5000, "nowMs": 0 },
+      "steps": [
+        { "event": { "type": "mapFrame", "frame": "commandResult", "status": 200 }, "output": { "class": "exempt", "route": "nowhere", "hasSettle": true, "settle": "ackOk", "fallback": false, "status": 200, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "commandResult", "status": 204 }, "output": { "class": "exempt", "route": "nowhere", "hasSettle": true, "settle": "ackOk", "fallback": false, "status": 204, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "commandResult", "status": 429 }, "output": { "class": "exempt", "route": "nowhere", "hasSettle": true, "settle": "ackNotApplied", "fallback": true, "status": 429, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "commandResult", "status": 503 }, "output": { "class": "exempt", "route": "nowhere", "hasSettle": true, "settle": "ackNotApplied", "fallback": true, "status": 503, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "commandResult", "status": 404 }, "output": { "class": "exempt", "route": "nowhere", "hasSettle": true, "settle": "ackRejected", "fallback": false, "status": 404, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "commandResult", "status": 409 }, "output": { "class": "exempt", "route": "nowhere", "hasSettle": true, "settle": "ackRejected", "fallback": false, "status": 409, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "commandResult", "status": 500 }, "output": { "class": "exempt", "route": "nowhere", "hasSettle": true, "settle": "errorAfterSend", "fallback": false, "status": 500, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "commandResult", "status": 0 }, "output": { "class": "exempt", "route": "nowhere", "hasSettle": true, "settle": "errorAfterSend", "fallback": false, "status": 0, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "createResult", "status": 200 }, "output": { "class": "initiation", "route": "caller", "hasSettle": false, "settle": null, "fallback": false, "status": 200, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "createResult", "status": 429 }, "output": { "class": "initiation", "route": "caller", "hasSettle": false, "settle": null, "fallback": false, "status": 429, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "createResult", "status": 503 }, "output": { "class": "initiation", "route": "caller", "hasSettle": false, "settle": null, "fallback": false, "status": 503, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "activationResponse", "status": 0 }, "output": { "class": "activation", "route": "httpGate", "hasSettle": false, "settle": null, "fallback": false, "status": 200, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "activationError", "status": 429 }, "output": { "class": "activation", "route": "httpGate", "hasSettle": false, "settle": null, "fallback": false, "status": 429, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "activationError", "status": 503 }, "output": { "class": "activation", "route": "httpGate", "hasSettle": false, "settle": null, "fallback": false, "status": 503, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "activationError", "status": 500 }, "output": { "class": "activation", "route": "httpGate", "hasSettle": false, "settle": null, "fallback": false, "status": 500, "loseLink": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "mapFrame", "frame": "protocolError", "status": 0 }, "output": { "class": "exempt", "route": "nowhere", "hasSettle": false, "settle": null, "fallback": false, "status": 0, "loseLink": true }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } }
+      ]
+    },
+    {
+      "name": "in-flight-on-link-loss",
+      "initial": { "baseMs": 250, "capMs": 30000, "maxFailures": 6, "reprobeMs": 30000, "minUpMs": 5000, "nowMs": 0 },
+      "steps": [
+        { "event": { "type": "settleOnLinkLoss", "kind": "complete", "hasJobKey": true, "commandPhase": "sent" }, "output": { "phase": "unknown", "transport": "falcon", "releaseSlot": true, "countCompleted": false, "restResendSafe": true }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "settleOnLinkLoss", "kind": "fail", "hasJobKey": true, "commandPhase": "sent" }, "output": { "phase": "unknown", "transport": "falcon", "releaseSlot": true, "countCompleted": false, "restResendSafe": true }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "settleOnLinkLoss", "kind": "throw", "hasJobKey": true, "commandPhase": "sent" }, "output": { "phase": "unknown", "transport": "falcon", "releaseSlot": true, "countCompleted": false, "restResendSafe": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "settleOnLinkLoss", "kind": "complete", "hasJobKey": false, "commandPhase": "sent" }, "output": { "phase": "unknown", "transport": "falcon", "releaseSlot": true, "countCompleted": false, "restResendSafe": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "settleOnLinkLoss", "kind": "complete", "hasJobKey": true, "commandPhase": "pending" }, "output": { "phase": "pending", "transport": "rest", "releaseSlot": false, "countCompleted": false, "restResendSafe": true }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } },
+        { "event": { "type": "settleOnLinkLoss", "kind": "throw", "hasJobKey": true, "commandPhase": "pending" }, "output": { "phase": "pending", "transport": "rest", "releaseSlot": false, "countCompleted": false, "restResendSafe": false }, "state": { "phase": "probing", "supported": true, "failures": 0, "backoffMs": 0, "waitMinMs": 0, "waitMaxMs": 0, "sinceMs": 0, "usesFalcon": false } }
+      ]
+    }
+  ]
+}
+

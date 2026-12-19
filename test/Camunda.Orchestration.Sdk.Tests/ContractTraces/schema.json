@@ -23,7 +23,13 @@
         "rpcGate",
         "httpGate",
         "handler",
-        "settle"
+        "settle",
+        "poll",
+        "auth",
+        "initiation",
+        "falconLink",
+        "transportPool",
+        "defaults"
       ]
     },
     "cases": {
@@ -503,7 +509,9 @@
                                 "type": "object",
                                 "required": [
                                   "isBackpressure",
-                                  "isRetryable"
+                                  "isRetryable",
+                                  "notApplied",
+                                  "outcomeUnknown"
                                 ],
                                 "additionalProperties": false,
                                 "properties": {
@@ -511,6 +519,12 @@
                                     "type": "boolean"
                                   },
                                   "isBackpressure": {
+                                    "type": "boolean"
+                                  },
+                                  "notApplied": {
+                                    "type": "boolean"
+                                  },
+                                  "outcomeUnknown": {
                                     "type": "boolean"
                                   }
                                 }
@@ -688,20 +702,45 @@
                 },
                 {
                   "type": "object",
-                  "required": ["initial", "name", "steps"],
+                  "required": [
+                    "initial",
+                    "name",
+                    "steps"
+                  ],
                   "additionalProperties": false,
                   "properties": {
-                    "name": {"type": "string", "minLength": 1},
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
                     "initial": {
                       "description": "Per-call retry Step: class and budget. The attempt is an input of each step, not stored state.",
                       "type": "object",
-                      "required": ["class", "maxAttempts", "baseMs", "maxDelayMs"],
+                      "required": [
+                        "class",
+                        "maxAttempts",
+                        "baseMs",
+                        "maxDelayMs"
+                      ],
                       "additionalProperties": false,
                       "properties": {
-                        "class": {"enum": ["ordinary", "jobCommand"]},
-                        "maxAttempts": {"type": "integer", "minimum": 1, "maximum": 100},
-                        "baseMs": {"$ref": "#/$defs/positiveMs"},
-                        "maxDelayMs": {"$ref": "#/$defs/positiveMs"}
+                        "class": {
+                          "enum": [
+                            "ordinary",
+                            "jobCommand"
+                          ]
+                        },
+                        "maxAttempts": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "baseMs": {
+                          "$ref": "#/$defs/positiveMs"
+                        },
+                        "maxDelayMs": {
+                          "$ref": "#/$defs/positiveMs"
+                        }
                       }
                     },
                     "steps": {
@@ -709,36 +748,108 @@
                       "minItems": 1,
                       "items": {
                         "type": "object",
-                        "required": ["event", "output", "state"],
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
                         "additionalProperties": false,
                         "properties": {
                           "event": {
                             "type": "object",
-                            "required": ["type", "attempt", "status", "requestSent", "command", "fenced", "sawUnknown", "withinCutoff"],
+                            "required": [
+                              "type",
+                              "attempt",
+                              "status",
+                              "requestSent",
+                              "command",
+                              "fenced",
+                              "sawUnknown",
+                              "withinCutoff",
+                              "idempotent",
+                              "retryUnknownOutcome"
+                            ],
                             "additionalProperties": false,
                             "properties": {
-                              "type": {"const": "step"},
-                              "attempt": {"type": "integer", "minimum": 1, "maximum": 100},
-                              "status": {"type": "integer"},
-                              "requestSent": {"type": "boolean"},
-                              "command": {"enum": ["complete", "fail", "throw"]},
-                              "fenced": {"type": "boolean"},
-                              "sawUnknown": {"type": "boolean"},
-                              "withinCutoff": {"type": "boolean"}
+                              "type": {
+                                "const": "step"
+                              },
+                              "attempt": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100
+                              },
+                              "status": {
+                                "type": "integer"
+                              },
+                              "requestSent": {
+                                "type": "boolean"
+                              },
+                              "command": {
+                                "enum": [
+                                  "complete",
+                                  "fail",
+                                  "throw"
+                                ]
+                              },
+                              "fenced": {
+                                "type": "boolean"
+                              },
+                              "sawUnknown": {
+                                "type": "boolean"
+                              },
+                              "withinCutoff": {
+                                "type": "boolean"
+                              },
+                              "idempotent": {
+                                "type": "boolean"
+                              },
+                              "retryUnknownOutcome": {
+                                "type": "boolean"
+                              }
                             }
                           },
                           "output": {
                             "type": "object",
-                            "required": ["action", "reason", "delayMs", "nextAttempt"],
+                            "required": [
+                              "action",
+                              "reason",
+                              "delayMs",
+                              "nextAttempt"
+                            ],
                             "additionalProperties": false,
                             "properties": {
-                              "action": {"enum": ["done", "retry", "giveUp"]},
-                              "reason": {"enum": ["none", "exhausted", "outcomeUnknown", "notFound", "terminal"]},
-                              "delayMs": {"type": "integer", "minimum": 0, "maximum": 600000},
-                              "nextAttempt": {"type": "integer", "minimum": 1, "maximum": 100}
+                              "action": {
+                                "enum": [
+                                  "done",
+                                  "retry",
+                                  "giveUp"
+                                ]
+                              },
+                              "reason": {
+                                "enum": [
+                                  "none",
+                                  "exhausted",
+                                  "outcomeUnknown",
+                                  "notFound",
+                                  "terminal"
+                                ]
+                              },
+                              "delayMs": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 600000
+                              },
+                              "nextAttempt": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100
+                              }
                             }
                           },
-                          "state": {"$ref": "#/$defs/retryState"}
+                          "state": {
+                            "$ref": "#/$defs/retryState"
+                          }
                         }
                       }
                     }
@@ -1402,6 +1513,52 @@
                             "$ref": "#/$defs/httpGateState"
                           }
                         }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "floorBackoff"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "atFloor",
+                              "maxMs",
+                              "minMs"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "atFloor": {
+                                "type": "boolean"
+                              },
+                              "minMs": {
+                                "$ref": "#/$defs/pollMs"
+                              },
+                              "maxMs": {
+                                "$ref": "#/$defs/pollMs"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/httpGateState"
+                          }
+                        }
                       }
                     ]
                   }
@@ -1692,6 +1849,1444 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "machine": {
+            "const": "poll"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "initial",
+                "name",
+                "steps"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "initial": {
+                  "type": "object",
+                  "required": [
+                    "errorBaseMs",
+                    "errorCapMs",
+                    "pollIntervalMs"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "pollIntervalMs": {
+                      "$ref": "#/$defs/pollMs"
+                    },
+                    "errorBaseMs": {
+                      "$ref": "#/$defs/positiveMs"
+                    },
+                    "errorCapMs": {
+                      "$ref": "#/$defs/positiveMs"
+                    }
+                  }
+                },
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "nJobs",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "activateOk"
+                              },
+                              "nJobs": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "maxMs",
+                              "minMs",
+                              "pacing",
+                              "ready"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "minMs": {
+                                "$ref": "#/$defs/pollMs"
+                              },
+                              "maxMs": {
+                                "$ref": "#/$defs/pollMs"
+                              },
+                              "pacing": {
+                                "$ref": "#/$defs/pollPacing"
+                              },
+                              "ready": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/pollState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "class",
+                              "status",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "activateError"
+                              },
+                              "status": {
+                                "type": "integer"
+                              },
+                              "title": {
+                                "type": "string",
+                                "description": "Problem title of the answer, when it carries one (RESOURCE_EXHAUSTED on a 503 is backpressure)"
+                              },
+                              "class": {
+                                "enum": [
+                                  "transient",
+                                  "auth",
+                                  "backpressure"
+                                ]
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "maxMs",
+                              "minMs",
+                              "pacing",
+                              "ready"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "minMs": {
+                                "$ref": "#/$defs/pollMs"
+                              },
+                              "maxMs": {
+                                "$ref": "#/$defs/pollMs"
+                              },
+                              "pacing": {
+                                "$ref": "#/$defs/pollPacing"
+                              },
+                              "ready": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/pollState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "elapsedMs",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "tick"
+                              },
+                              "elapsedMs": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "maxMs",
+                              "minMs",
+                              "pacing",
+                              "ready"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "minMs": {
+                                "$ref": "#/$defs/pollMs"
+                              },
+                              "maxMs": {
+                                "$ref": "#/$defs/pollMs"
+                              },
+                              "pacing": {
+                                "$ref": "#/$defs/pollPacing"
+                              },
+                              "ready": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/pollState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "capacity",
+                              "inFlight",
+                              "stopped",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "shouldRepoll"
+                              },
+                              "capacity": {
+                                "$ref": "#/$defs/positiveSlots"
+                              },
+                              "inFlight": {
+                                "$ref": "#/$defs/slotCount"
+                              },
+                              "stopped": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "shouldRepoll"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "shouldRepoll": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/pollState"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "machine": {
+            "const": "auth"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "initial",
+                "name",
+                "steps"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "initial": {
+                  "type": "object",
+                  "required": [
+                    "baseMs",
+                    "capMs",
+                    "reminderMs"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "baseMs": {
+                      "$ref": "#/$defs/positiveMs"
+                    },
+                    "capMs": {
+                      "$ref": "#/$defs/positiveMs"
+                    },
+                    "reminderMs": {
+                      "$ref": "#/$defs/pollMs"
+                    }
+                  }
+                },
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "event",
+                      "output",
+                      "state"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "event": {
+                        "type": "object",
+                        "required": [
+                          "nowMs",
+                          "type"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "enum": [
+                              "rejected",
+                              "requestOk",
+                              "transientError",
+                              "probe",
+                              "tick"
+                            ]
+                          },
+                          "nowMs": {
+                            "$ref": "#/$defs/gateMs"
+                          }
+                        }
+                      },
+                      "output": {
+                        "type": "object",
+                        "required": [
+                          "logRecovered",
+                          "logRejected",
+                          "logReminder",
+                          "probeAllowed",
+                          "waitMs"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "probeAllowed": {
+                            "type": "boolean"
+                          },
+                          "logRejected": {
+                            "type": "boolean"
+                          },
+                          "logRecovered": {
+                            "type": "boolean"
+                          },
+                          "logReminder": {
+                            "type": "boolean"
+                          },
+                          "waitMs": {
+                            "$ref": "#/$defs/pollMs"
+                          }
+                        }
+                      },
+                      "state": {
+                        "$ref": "#/$defs/authState"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "machine": {
+            "const": "initiation"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "initial",
+                "name",
+                "steps"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "initial": {
+                  "type": "object",
+                  "required": [
+                    "baseMs",
+                    "cap",
+                    "enabled",
+                    "maxAttempts",
+                    "maxDelayMs",
+                    "maxWaitMs",
+                    "overflow"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "cap": {
+                      "$ref": "#/$defs/positiveSlots"
+                    },
+                    "overflow": {
+                      "enum": [
+                        "failFast",
+                        "block"
+                      ]
+                    },
+                    "maxWaitMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 600000
+                    },
+                    "maxAttempts": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100
+                    },
+                    "baseMs": {
+                      "$ref": "#/$defs/positiveMs"
+                    },
+                    "maxDelayMs": {
+                      "$ref": "#/$defs/positiveMs"
+                    }
+                  }
+                },
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "type",
+                              "waitedMs"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "acquire"
+                              },
+                              "waitedMs": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "admission"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "admission": {
+                                "enum": [
+                                  "admitted",
+                                  "wait",
+                                  "rejected"
+                                ]
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/initiationState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "release"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [],
+                            "additionalProperties": false,
+                            "properties": {}
+                          },
+                          "state": {
+                            "$ref": "#/$defs/initiationState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "class",
+                              "nowMs",
+                              "status",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "outcome"
+                              },
+                              "class": {
+                                "enum": [
+                                  "activation",
+                                  "initiation",
+                                  "exempt"
+                                ]
+                              },
+                              "status": {
+                                "type": "integer"
+                              },
+                              "nowMs": {
+                                "$ref": "#/$defs/gateMs"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "route"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "route": {
+                                "enum": [
+                                  "httpGate",
+                                  "caller",
+                                  "none"
+                                ]
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/initiationState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "attempt",
+                              "requestSent",
+                              "retryBackpressure",
+                              "retryUnknownOutcome",
+                              "sawUnknown",
+                              "status",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "step"
+                              },
+                              "attempt": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100
+                              },
+                              "status": {
+                                "type": "integer"
+                              },
+                              "requestSent": {
+                                "type": "boolean"
+                              },
+                              "sawUnknown": {
+                                "type": "boolean"
+                              },
+                              "retryUnknownOutcome": {
+                                "type": "boolean"
+                              },
+                              "retryBackpressure": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "action",
+                              "delayMs",
+                              "nextAttempt",
+                              "reason"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "action": {
+                                "enum": [
+                                  "done",
+                                  "retry",
+                                  "giveUp"
+                                ]
+                              },
+                              "reason": {
+                                "enum": [
+                                  "none",
+                                  "exhausted",
+                                  "outcomeUnknown",
+                                  "notFound",
+                                  "terminal"
+                                ]
+                              },
+                              "delayMs": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 600000
+                              },
+                              "nextAttempt": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/initiationState"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "machine": {
+            "const": "falconLink"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "initial",
+                "name",
+                "steps"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "initial": {
+                  "type": "object",
+                  "required": [
+                    "baseMs",
+                    "capMs",
+                    "maxFailures",
+                    "minUpMs",
+                    "nowMs",
+                    "reprobeMs"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "baseMs": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "capMs": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "maxFailures": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100
+                    },
+                    "reprobeMs": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "minUpMs": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "nowMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000000
+                    }
+                  }
+                },
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "nowMs",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "enum": [
+                                  "probeOk",
+                                  "probeRejected",
+                                  "probeUnsupported",
+                                  "linkLost",
+                                  "reconnectOk",
+                                  "reconnectFailed",
+                                  "tick"
+                                ]
+                              },
+                              "nowMs": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000000000
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "action",
+                              "failInFlight",
+                              "ignored",
+                              "logGiveUp",
+                              "waitMaxMs",
+                              "waitMinMs"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "action": {
+                                "enum": [
+                                  "none",
+                                  "dial",
+                                  "useFalcon",
+                                  "useRest"
+                                ]
+                              },
+                              "failInFlight": {
+                                "type": "boolean"
+                              },
+                              "waitMinMs": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "waitMaxMs": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "logGiveUp": {
+                                "type": "boolean"
+                              },
+                              "ignored": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/falconLinkState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "frame",
+                              "status",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "mapFrame"
+                              },
+                              "frame": {
+                                "enum": [
+                                  "commandResult",
+                                  "createResult",
+                                  "activationResponse",
+                                  "activationError",
+                                  "protocolError"
+                                ]
+                              },
+                              "status": {
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "class",
+                              "fallback",
+                              "hasSettle",
+                              "loseLink",
+                              "route",
+                              "settle",
+                              "status"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "class": {
+                                "enum": [
+                                  "activation",
+                                  "initiation",
+                                  "exempt"
+                                ]
+                              },
+                              "route": {
+                                "enum": [
+                                  "httpGate",
+                                  "caller",
+                                  "nowhere"
+                                ]
+                              },
+                              "hasSettle": {
+                                "type": "boolean"
+                              },
+                              "settle": {
+                                "enum": [
+                                  "send",
+                                  "ackOk",
+                                  "ackRejected",
+                                  "ackNotApplied",
+                                  "errorBeforeSend",
+                                  "errorAfterSend",
+                                  "duplicateAck",
+                                  "ackForUnknownCommand",
+                                  "fallbackToRest",
+                                  "abandon",
+                                  "tick",
+                                  null
+                                ]
+                              },
+                              "fallback": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "type": "integer"
+                              },
+                              "loseLink": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/falconLinkState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "commandPhase",
+                              "hasJobKey",
+                              "kind",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "settleOnLinkLoss"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "complete",
+                                  "fail",
+                                  "throw"
+                                ]
+                              },
+                              "hasJobKey": {
+                                "type": "boolean"
+                              },
+                              "commandPhase": {
+                                "enum": [
+                                  "pending",
+                                  "sent"
+                                ]
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "countCompleted",
+                              "phase",
+                              "releaseSlot",
+                              "restResendSafe",
+                              "transport"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "phase": {
+                                "enum": [
+                                  "pending",
+                                  "sent",
+                                  "confirmed",
+                                  "rejected",
+                                  "unknown"
+                                ]
+                              },
+                              "transport": {
+                                "enum": [
+                                  "rest",
+                                  "falcon"
+                                ]
+                              },
+                              "releaseSlot": {
+                                "type": "boolean"
+                              },
+                              "countCompleted": {
+                                "type": "boolean"
+                              },
+                              "restResendSafe": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/falconLinkState"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "machine": {
+            "const": "transportPool"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "initial",
+                "name",
+                "steps"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "initial": {
+                  "type": "object",
+                  "required": [
+                    "cap",
+                    "connections",
+                    "maxWaitMs",
+                    "overflow",
+                    "sizing",
+                    "streamsPerConnection"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "sizing": {
+                      "enum": [
+                        "fromCap",
+                        "boundedToPool"
+                      ]
+                    },
+                    "cap": {
+                      "$ref": "#/$defs/positiveSlots"
+                    },
+                    "streamsPerConnection": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000
+                    },
+                    "connections": {
+                      "description": "0 with sizing fromCap (Make_Transport_Pool); the fixed pool size with boundedToPool (Make_Bounded_Transport_Pool)",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "overflow": {
+                      "enum": [
+                        "failFast",
+                        "block"
+                      ]
+                    },
+                    "maxWaitMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 600000
+                    }
+                  },
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "sizing": {
+                            "const": "fromCap"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "connections": {
+                            "const": 0
+                          }
+                        }
+                      },
+                      "else": {
+                        "properties": {
+                          "connections": {
+                            "minimum": 1
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "type",
+                              "waitedMs"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "acquire"
+                              },
+                              "waitedMs": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "admission",
+                              "newConnection"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "admission": {
+                                "enum": [
+                                  "admitted",
+                                  "wait",
+                                  "rejected"
+                                ]
+                              },
+                              "newConnection": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/transportPoolState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "onClosedConnection",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "release"
+                              },
+                              "onClosedConnection": {
+                                "description": "the call's connection closed while it was in flight (Pool_Release On_Closed_Connection)",
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [],
+                            "additionalProperties": false,
+                            "properties": {}
+                          },
+                          "state": {
+                            "$ref": "#/$defs/transportPoolState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "callsOnConnection",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "connectionClosed"
+                              },
+                              "callsOnConnection": {
+                                "description": "calls in flight on the closed connection (Pool_Connection_Closed Calls)",
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [],
+                            "additionalProperties": false,
+                            "properties": {}
+                          },
+                          "state": {
+                            "$ref": "#/$defs/transportPoolState"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "admittedAtMs",
+                              "respondedAtMs",
+                              "sentAtMs",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "timing"
+                              },
+                              "admittedAtMs": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "sentAtMs": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "respondedAtMs": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "queuedMs",
+                              "serverMs"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "queuedMs": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "serverMs": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/transportPoolState"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "machine": {
+            "const": "defaults"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "key",
+                "env",
+                "expect"
+              ],
+              "description": "Defaults conformance (#105): build a client and worker with no configuration in a clean environment, set at most the one env var given, and assert the resolved value of key (a spec/defaults.json key). expect.error: resolving the configuration fails.",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "key": {
+                  "type": "string",
+                  "pattern": "^[a-z][A-Za-z]*\\.[a-z][A-Za-z]*$"
+                },
+                "env": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name",
+                        "value"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "pattern": "^CAMUNDA_[A-Z0-9_]+$"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "expect": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "value"
+                      ],
+                      "properties": {
+                        "value": {
+                          "type": [
+                            "integer",
+                            "boolean",
+                            "string"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "error"
+                      ],
+                      "properties": {
+                        "error": {
+                          "const": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "$defs": {
@@ -1911,6 +3506,567 @@
           "minimum": 0,
           "maximum": 1000000000,
           "default": 0
+        },
+        "windowBackpressure": {
+          "description": "Backpressure signals in the current recovery window (#203). Optional in fixtures; absent means 0.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000,
+          "default": 0
+        },
+        "windowHealthy": {
+          "description": "Healthy outcomes in the current recovery window (#203). Optional in fixtures; absent means 0.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000,
+          "default": 0
+        },
+        "lastOutcomeMs": {
+          "$ref": "#/$defs/gateMs"
+        },
+        "hasLastOutcome": {
+          "type": "boolean"
+        }
+      }
+    },
+    "pollMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 600000
+    },
+    "pollPacing": {
+      "enum": [
+        "immediate",
+        "empty",
+        "error",
+        "authHold",
+        "backpressureHold"
+      ]
+    },
+    "pollState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backoffMs",
+        "errorBaseMs",
+        "errorCapMs",
+        "pacing",
+        "pollIntervalMs",
+        "streak",
+        "waitMaxMs",
+        "waitMinMs"
+      ],
+      "properties": {
+        "pollIntervalMs": {
+          "$ref": "#/$defs/pollMs"
+        },
+        "errorBaseMs": {
+          "$ref": "#/$defs/positiveMs"
+        },
+        "errorCapMs": {
+          "$ref": "#/$defs/positiveMs"
+        },
+        "streak": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "backoffMs": {
+          "$ref": "#/$defs/pollMs"
+        },
+        "pacing": {
+          "$ref": "#/$defs/pollPacing"
+        },
+        "waitMinMs": {
+          "$ref": "#/$defs/pollMs"
+        },
+        "waitMaxMs": {
+          "$ref": "#/$defs/pollMs"
+        }
+      }
+    },
+    "authState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "isRejected",
+        "lastLogMs",
+        "probeTaken",
+        "streak",
+        "windowMs",
+        "windowStartMs"
+      ],
+      "properties": {
+        "isRejected": {
+          "type": "boolean"
+        },
+        "streak": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "windowMs": {
+          "$ref": "#/$defs/pollMs"
+        },
+        "windowStartMs": {
+          "$ref": "#/$defs/gateMs"
+        },
+        "probeTaken": {
+          "type": "boolean"
+        },
+        "lastLogMs": {
+          "$ref": "#/$defs/gateMs"
+        }
+      }
+    },
+    "decisionSite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "pattern"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "^src/.+\\.adb$"
+        },
+        "pattern": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "defaultsRegistry": {
+      "description": "spec/defaults.json: the SDK defaults as data (#104), generated by scripts/gen-defaults.py (make schema). Validated against this definition by make schema.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "defaults"
+      ],
+      "properties": {
+        "$comment": {
+          "type": "string"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "defaults": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "type",
+              "value",
+              "env",
+              "decision",
+              "source"
+            ],
+            "properties": {
+              "key": {
+                "description": "Stable, language-neutral knob key: <area>.<camelCaseName>.",
+                "type": "string",
+                "pattern": "^[a-z][A-Za-z]*\\.[a-z][A-Za-z]*$"
+              },
+              "type": {
+                "enum": [
+                  "integer",
+                  "boolean",
+                  "enum"
+                ]
+              },
+              "value": {
+                "type": [
+                  "integer",
+                  "boolean",
+                  "string"
+                ]
+              },
+              "unit": {
+                "description": "Unit of an integer value (ms, jobs, attempts, calls).",
+                "type": "string",
+                "minLength": 1
+              },
+              "env": {
+                "description": "Environment variable that overrides the default, or null.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^CAMUNDA_[A-Z0-9_]+$"
+              },
+              "decision": {
+                "description": "The spec/decisions.json id this default implements.",
+                "type": "string",
+                "pattern": "^[a-z]+\\.[a-z-]+$"
+              },
+              "source": {
+                "description": "Ada declaration the value is read from (file:Name or file:Record.Field).",
+                "type": "string",
+                "pattern": "^src/.+\\.ads:[A-Za-z][A-Za-z0-9_.]*$"
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "type": {
+                      "const": "integer"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "value": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "unit"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "type": {
+                      "const": "boolean"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "value": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "type": {
+                      "const": "enum"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "decisionRegistry": {
+      "description": "spec/decisions.json: the decision registry (#86). Validated against this definition by make schema.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "decisions",
+        "allow"
+      ],
+      "properties": {
+        "$comment": {
+          "type": "string"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "decisions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "owner",
+              "machine",
+              "observable",
+              "trace",
+              "default",
+              "sites"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z]+\\.[a-z-]+$"
+              },
+              "owner": {
+                "type": "string",
+                "minLength": 1
+              },
+              "machine": {
+                "description": "The kernel machine (trace family) that owns this decision.",
+                "enum": [
+                  "poll",
+                  "auth",
+                  "slots",
+                  "retry",
+                  "settle",
+                  "httpGate",
+                  "initiation",
+                  "falconLink",
+                  "transportPool"
+                ]
+              },
+              "observable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "trace": {
+                "type": "string",
+                "pattern": "^spec/traces/.+\\.json$"
+              },
+              "default": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sites": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/decisionSite"
+                }
+              },
+              "nonDefaultFragments": {
+                "description": "Verbatim substrings of default whose numbers are bounds, formulas or status codes rather than defaults; each must occur exactly once. Any other number in default must sit inside a defaultRefs fragment (#92).",
+                "type": "array",
+                "items": {"type": "string", "minLength": 1}
+              },
+              "defaultRefs": {
+                "description": "Ada constants (or Record.Field defaults) that the default text names; check-decisions.py fails when the source value differs or the value is missing from this ref's fragment of default (#92).",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["file", "constant", "value", "fragment"],
+                  "properties": {
+                    "file": {"type": "string", "pattern": "^src/.+\\.ads$"},
+                    "constant": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)?$"},
+                    "value": {"type": "string", "minLength": 1},
+                    "fragment": {"description": "Verbatim substring of default that states this constant's value; must occur exactly once in default, contain value as a whole token, and not overlap another ref's fragment.", "type": "string", "minLength": 1}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "site",
+              "reason"
+            ],
+            "properties": {
+              "site": {
+                "$ref": "#/$defs/decisionSite"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "initiationState": {
+      "type": "object",
+      "required": [
+        "activationGate",
+        "cap",
+        "enabled",
+        "inFlight",
+        "maxWaitMs",
+        "overflow"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "cap": {
+          "$ref": "#/$defs/positiveSlots"
+        },
+        "overflow": {
+          "enum": [
+            "failFast",
+            "block"
+          ]
+        },
+        "maxWaitMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600000
+        },
+        "inFlight": {
+          "$ref": "#/$defs/slotCount"
+        },
+        "activationGate": {
+          "type": "object",
+          "required": [
+            "consecutive",
+            "inFlight",
+            "permitsMax",
+            "severity",
+            "unlimited"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "unlimited": {
+              "type": "boolean"
+            },
+            "permitsMax": {
+              "$ref": "#/$defs/slotCount"
+            },
+            "inFlight": {
+              "$ref": "#/$defs/slotCount"
+            },
+            "severity": {
+              "$ref": "#/$defs/gateSeverity"
+            },
+            "consecutive": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "falconLinkState": {
+      "type": "object",
+      "required": [
+        "backoffMs",
+        "failures",
+        "phase",
+        "sinceMs",
+        "supported",
+        "usesFalcon",
+        "waitMaxMs",
+        "waitMinMs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "phase": {
+          "enum": [
+            "probing",
+            "up",
+            "lost",
+            "reconnecting",
+            "restOnly"
+          ]
+        },
+        "supported": {
+          "type": "boolean"
+        },
+        "failures": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "backoffMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "waitMinMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "waitMaxMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sinceMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "usesFalcon": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transportPoolState": {
+      "type": "object",
+      "required": [
+        "cap",
+        "connections",
+        "idleStreams",
+        "inFlight",
+        "lostConnections",
+        "maxWaitMs",
+        "openConnections",
+        "orphanedCalls",
+        "overflow",
+        "reconnects",
+        "streamsPerConnection",
+        "wireCapacity"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "connections": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "streamsPerConnection": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "wireCapacity": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000000
+        },
+        "cap": {
+          "$ref": "#/$defs/positiveSlots"
+        },
+        "overflow": {
+          "enum": [
+            "failFast",
+            "block"
+          ]
+        },
+        "maxWaitMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600000
+        },
+        "inFlight": {
+          "$ref": "#/$defs/slotCount"
+        },
+        "openConnections": {
+          "$ref": "#/$defs/slotCount"
+        },
+        "lostConnections": {
+          "$ref": "#/$defs/slotCount"
+        },
+        "idleStreams": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reconnects": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "orphanedCalls": {
+          "description": "calls in flight whose connection closed; they hold an admission slot but no stream",
+          "$ref": "#/$defs/slotCount"
         }
       }
     }

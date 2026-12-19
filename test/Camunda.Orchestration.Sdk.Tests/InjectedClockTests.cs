@@ -212,17 +212,17 @@ public class InjectedClockRuntimeTests
         var bp = new BackpressureManager(config, NullLogger.Instance, clock);
 
         bp.RecordBackpressure();
-        Assert.Equal(1, bp.GetState().Consecutive);
+        Assert.Equal("soft", bp.GetState().Severity);
 
         // Not yet past the quiet window: no decay.
         clock.Advance(TimeSpan.FromMilliseconds(9_000));
         bp.RecordHealthy();
-        Assert.Equal(1, bp.GetState().Consecutive);
+        Assert.Equal("soft", bp.GetState().Severity);
 
         // Past it: decays. Real time has not moved at all during this test.
         clock.Advance(TimeSpan.FromMilliseconds(2_000));
         bp.RecordHealthy();
-        Assert.Equal(0, bp.GetState().Consecutive);
+        Assert.Equal("healthy", bp.GetState().Severity);
     }
 
     [Fact]
