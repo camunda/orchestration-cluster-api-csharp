@@ -358,7 +358,161 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     }
 
     /// <summary>Number of jobs currently being processed.</summary>
+<<<<<<< HEAD
     public int ActiveJobs => Volatile.Read(ref _activeJobs);
+=======
+    public int ActiveJobs
+    {
+        get
+        {
+            lock (_slotLock)
+                return _slots.InFlight;
+        }
+    }
+
+    /// <summary>
+    /// Jobs whose job command (complete, fail or throwError) the server confirmed: the contract
+    /// kernel's <c>Count_Completed</c> output. A handler return alone never counts.
+    /// </summary>
+    internal int CompletedJobs => Volatile.Read(ref _completedJobs);
+
+    private void MarkStopped()
+    {
+        lock (_slotLock)
+            _slots.MarkStopped();
+    }
+
+    /// <summary>
+    /// One job's settle machine (the contract kernel's <see cref="CommandSettle"/>). The worker
+    /// frees the job's slot, and counts it as completed, only on the kernel's outputs; a final
+    /// phase is absorbing, so the slot is freed exactly once.
+    /// </summary>
+    private sealed class JobSettlement
+    {
+        public CommandSettle Command = CommandSettle.Make(SettleTransport.Rest);
+    }
+
+    private void SettleStep(JobSettlement settlement, SettleEvent ev)
+    {
+        var output = settlement.Command.Step(ev);
+        if (output.CountCompleted)
+            Interlocked.Increment(ref _completedJobs);
+        if (output.ReleaseSlot)
+            ReleaseSlot();
+    }
+
+    /// <summary>
+    /// Sends one job command through the settle machine: Send, then the event its outcome maps
+    /// to. The exception is rethrown for the caller's logging. A command that was not applied
+    /// returns to Pending; the job's final settle (<see cref="FinishSettlement"/>) abandons it.
+    /// </summary>
+    private async Task SendJobCommandAsync(JobSettlement settlement, JobCommandLedger ledger, Func<Task> send)
+    {
+        if (!settlement.Command.MaySend)
+            return;
+        SettleStep(settlement, SettleEvent.Send);
+        try
+        {
+            await send().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            SettleStep(settlement, SettleOutcome(ex));
+            throw;
+        }
+        // A retry the kernel called done is not necessarily a confirmation (e.g. 429 then 404:
+        // the job is gone; or a fenced 409: superseded). Only a confirmed command counts.
+        SettleStep(settlement, ledger.CommandConfirmed ? SettleEvent.AckOk : SettleEvent.AckRejected);
+    }
+
+    private static SettleEvent SettleOutcome(Exception ex)
+    {
+        // Refused locally before sending (stale lease), or the server said it was not applied.
+        if (ex is JobLeaseLostException || HttpRetryExecutor.IsNotApplied(ex))
+            return SettleEvent.AckNotApplied;
+        if (HttpRetryExecutor.IsOutcomeUnknown(ex))
+            return SettleEvent.ErrorAfterSend;
+        // Any other server answer (404, 409, 400, ...) is a rejection.
+        if (ex is HttpSdkException { Status: > 0 } or HttpRequestException { StatusCode: not null })
+            return SettleEvent.AckRejected;
+        // A local failure building the request: nothing was sent.
+        return SettleEvent.AckNotApplied;
+    }
+
+    /// <summary>
+    /// Ends the job's settle: a command never sent (no command, the handler sent its own, or it
+    /// was not applied) is abandoned; one still in flight has an unknown outcome. Both free the slot.
+    /// </summary>
+    private void FinishSettlement(JobSettlement settlement, JobCommandLedger ledger)
+    {
+        if (settlement.Command.IsFinal)
+            return;
+        // The handler sent the job command itself and the server confirmed it: settle it as
+        // the activation's command, so it counts as completed.
+        if (settlement.Command.Phase == SettlePhase.Pending && ledger.CommandConfirmed && settlement.Command.MaySend)
+        {
+            SettleStep(settlement, SettleEvent.Send);
+            SettleStep(settlement, SettleEvent.AckOk);
+            return;
+        }
+        SettleStep(settlement, settlement.Command.Phase == SettlePhase.Sent ? SettleEvent.ErrorAfterSend : SettleEvent.Abandon);
+    }
+
+    private void ReleaseSlot()
+    {
+        bool wake;
+        lock (_slotLock)
+        {
+            // Wake the poller when the release frees the worker's capacity (the kernel's wake
+            // bit), or when it reopens activation under a reduced AIMD limit.
+            var wasBlocked = !_activationLimit.Admits(_slots.InFlight);
+            wake = _slots.ReleaseSlots(1);
+            wake |= wasBlocked && _activationLimit.Admits(_slots.InFlight);
+        }
+        if (wake)
+            Interlocked.Exchange(ref _wake, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
+    }
+
+    /// <summary>
+    /// Sleeps for the poll interval, or until a released slot wakes the poller. Capture
+    /// <paramref name="wake"/> before reading the slots, so a release in between is not lost.
+    /// </summary>
+    private async Task WaitForPollAsync(Task wake, CancellationToken ct)
+    {
+        using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var delay = Task.Delay(TimeSpan.FromMilliseconds(_config.PollIntervalMs), _timeProvider, delayCts.Token);
+        await Task.WhenAny(wake, delay).ConfigureAwait(false);
+        delayCts.Cancel();
+        ct.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>
+    /// The delay before the next activation after a failed one (Ada <c>Poll_Step</c>):
+    /// a transient failure grows the error streak and waits the exponential backoff
+    /// (activate.error-backoff); backpressure (429, 503 RESOURCE_EXHAUSTED) waits its own
+    /// independent backoff, 500 ms doubling to the error cap, floored at
+    /// <c>max(pollIntervalMs, 100)</c> (activate.backpressure-pacing); an auth rejection
+    /// waits the poll interval. Neither touches the transient streak.
+    /// </summary>
+    private int ActivationErrorDelayMs(Exception ex) => ActivationErrorBackoff.Classify(ex) switch
+    {
+        ActivateErrorClass.Transient => _activationErrorBackoff.OnTransientError(_config.PollIntervalMs, _randomSource),
+        ActivateErrorClass.Backpressure => _activationErrorBackoff.OnBackpressure(_config.PollIntervalMs, _randomSource),
+        _ => _config.PollIntervalMs,
+    };
+
+    private void OnActivationBackpressure()
+    {
+        lock (_slotLock)
+            _activationLimit.OnBackpressure();
+    }
+
+    private void OnActivationHealthy()
+    {
+        lock (_slotLock)
+            _activationLimit.OnHealthy();
+    }
+>>>>>>> 79e257f0a0 (fix(worker): adopt independent activation backpressure backoff (#746))
 
     /// <summary>Whether the poll loop is currently running.</summary>
     public bool IsRunning => _pollTask is { IsCompleted: false };
