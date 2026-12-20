@@ -559,18 +559,15 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// The delay before the next activation after a failed one (Ada <c>Poll_Step</c>):
-    /// a transient failure grows the error streak and waits the exponential backoff
-    /// (activate.error-backoff); backpressure (429, 503 RESOURCE_EXHAUSTED) waits
-    /// <c>max(pollIntervalMs, 100)</c> (activate.backpressure-pacing) and an auth rejection
-    /// waits the poll interval, both leaving the streak untouched.
+    /// The delay before the next activation after a failed one. A transient failure
+    /// (status 0, 5xx, 429) grows the error streak and waits the exponential backoff
+    /// (activate.error-backoff); any other failure, including an auth rejection, leaves the
+    /// streak untouched and waits the poll interval.
     /// </summary>
-    private int ActivationErrorDelayMs(Exception ex) => ActivationErrorBackoff.Classify(ex) switch
-    {
-        ActivateErrorClass.Transient => _activationErrorBackoff.OnTransientError(_config.PollIntervalMs, _randomSource),
-        ActivateErrorClass.Backpressure => Math.Max(_config.PollIntervalMs, ContractDefaults.MinBackpressureHoldMs),
-        _ => _config.PollIntervalMs,
-    };
+    private int ActivationErrorDelayMs(Exception ex) =>
+        ActivationErrorBackoff.IsTransient(ex) && !ActivationErrorBackoff.IsAuthRejection(ex)
+            ? _activationErrorBackoff.OnTransientError(_config.PollIntervalMs, _randomSource)
+            : _config.PollIntervalMs;
 
     private void OnActivationBackpressure()
     {
@@ -823,7 +820,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                 {
                     // The broker is shedding load (429, or 503/500 RESOURCE_EXHAUSTED).
                     // The client has already retried and fed the backpressure manager;
-                    // log quietly and hold for max(poll interval, 100 ms) rather than
+                    // log quietly and back off for the poll interval rather than
                     // treating it as an error (#479). It also halves the activation limit.
                     OnActivationBackpressure();
                     if (_logger.IsEnabled(LogLevel.Debug))
