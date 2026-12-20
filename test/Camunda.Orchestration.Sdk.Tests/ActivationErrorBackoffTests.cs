@@ -140,29 +140,55 @@ public class ActivationErrorBackoffTests
     [InlineData(new[] { 503, 503, 200, 503 }, new[] { 1000, 2000, 500, 1000 })]
     // auth rejection holds (does not reset) the transient streak
     [InlineData(new[] { 503, 401, 503 }, new[] { 1000, 500, 2000 })]
-    // poll:resource-exhausted-run-keeps-streak-zero: backpressure holds at the poll interval
+    // poll:resource-exhausted-run-keeps-streak-zero: backpressure backs off on its own clock
+    // (ceilings 500, 1000; low end floored at the 500 ms poll interval)
     [InlineData(new[] { 5030, 5030, 200, 503 }, new[] { 500, 500, 500, 1000 })]
     // poll:transient-then-backpressure-holds-streak: backpressure neither advances nor resets
     [InlineData(new[] { 503, 5030, 503 }, new[] { 1000, 500, 2000 })]
     // poll:429-is-backpressure
-    [InlineData(new[] { 429, 429, 503, 429, 503 }, new[] { 500, 500, 1000, 500, 2000 })]
+    // (backpressure ceilings 500, 1000, 2000: the transient error between them keeps the clock)
+    [InlineData(new[] { 429, 429, 503, 429, 503 }, new[] { 500, 500, 1000, 1000, 2000 })]
+    // a successful (empty) activation resets the backpressure clock too
+    [InlineData(new[] { 429, 429, 429, 200, 429 }, new[] { 500, 500, 1000, 500, 500 })]
     public async Task WorkerGapsFollowTheErrorBackoff(int[] statuses, int[] expectedGaps) =>
         await AssertWorkerGaps(statuses, expectedGaps, pollIntervalMs: 500);
 
     /// <summary>
-    /// poll:backpressure-floor-with-zero-interval and poll:backpressure-above-floor-uses-interval:
-    /// the backpressure hold is max(pollIntervalMs, 100 ms), never the error backoff.
+    /// activate.backpressure-pacing (Ada PR 118): every class of backpressure (429 and 503
+    /// RESOURCE_EXHAUSTED) backs off independently, ceiling 500 ms doubling to the error cap,
+    /// each wait in [C/2, C] floored at max(pollIntervalMs, 100 ms). Covers
+    /// poll:backpressure-floor-with-zero-interval and poll:backpressure-above-floor-uses-interval.
     /// </summary>
-    private static readonly int[] BackpressureStatuses = [429, 5030];
+    private static readonly int[] BackpressureStatuses = [429, 5030, 429, 5030];
 
     [Theory]
-    [InlineData(0, 100)]
-    [InlineData(50, 100)]
-    [InlineData(100, 100)]
-    [InlineData(250, 250)]
-    public async Task BackpressureHoldsAtTheFlooredPollInterval(int pollIntervalMs, int hold)
+    [InlineData(0, new[] { 250, 500, 1000, 2000 })]
+    [InlineData(50, new[] { 250, 500, 1000, 2000 })]
+    [InlineData(250, new[] { 250, 500, 1000, 2000 })]
+    [InlineData(1000, new[] { 1000, 1000, 1000, 2000 })]
+    public async Task BackpressureBacksOffIndependentlyAboveTheFloor(int pollIntervalMs, int[] gaps)
     {
-        await AssertWorkerGaps(BackpressureStatuses, [hold, hold], pollIntervalMs);
+        await AssertWorkerGaps(BackpressureStatuses, gaps, pollIntervalMs);
+    }
+
+    [Theory]
+    [InlineData(1, 0, 0.0, 250)]
+    [InlineData(1, 0, 1.0, 500)]
+    [InlineData(10, 0, 0.0, 30000)]   // capped at 60 s
+    [InlineData(10, 0, 1.0, 60000)]
+    [InlineData(1, 700, 0.0, 700)]    // floor above the low end
+    [InlineData(1, 700, 1.0, 700)]    // floor above the ceiling
+    public void BackpressureDelayFollowsTheContractWindow(int rejections, int poll, double u, int expected)
+    {
+        var backoff = new ActivationErrorBackoff();
+        var rnd = new FixedRandom(u);
+        var delay = 0;
+        for (var i = 0; i < rejections; i++)
+            delay = backoff.OnBackpressure(poll, rnd);
+        Assert.Equal(expected, delay);
+        Assert.Equal(0, backoff.Streak);
+        backoff.Reset();
+        Assert.Equal(0, backoff.PressureBackoffMs);
     }
 
     private static async Task AssertWorkerGaps(int[] statuses, int[] expectedGaps, int pollIntervalMs)
