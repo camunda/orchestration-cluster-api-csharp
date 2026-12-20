@@ -2,7 +2,7 @@
 
 Copied unchanged from
 https://github.com/camunda/orchestration-cluster-api-ada/tree/125f390820014c7b681b5f74013007faefdde4cc/spec
-(every `spec/traces/*.json`, `spec/schema.json` and `spec/decisions.json`, tag v11.0.0-alpha.25): the machines `slots`,
+(every `spec/traces/*.json` and `spec/schema.json`): the machines `slots`,
 `backpressure`, `lease`, `rpc_gate`, `retry`, `http_gate`, `settle` (the REST /
 Falcon job-command settle lifecycle,
 https://github.com/camunda/orchestration-cluster-api-ada/issues/62), `handler`,
