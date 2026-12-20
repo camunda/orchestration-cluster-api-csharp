@@ -33,7 +33,7 @@ jobs:
       id-token: write        # mint GitHub OIDC token for Vault JWT auth
       pull-requests: write   # enable/disable auto-merge
       issues: write          # PR comments go through the Issues API
-    uses: camunda/sdk-infra/.github/workflows/sdk-agent-auto-merge.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-agent-auto-merge.yml@791217f0d5539909a634a8e250b32be3f4339bc1 # v1
     # Explicit rather than `inherit`, matching the other agent workflows.
     secrets:
       VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
@@ -55,15 +55,16 @@ jobs:
         docs/overwrite/*
 
   # Spec-sync PRs (spec-sync.yml): one per release branch, titled with the conventional
-  # commit that releases them. A feat on a stable branch, and any breaking change, waits
-  # for a human (camunda/sdk-infra#157).
+  # commit that releases them. A feat on a stable branch, and any breaking change there,
+  # waits for a human (camunda/sdk-infra#157). On main, the prerelease line, a breaking
+  # change only moves to the next alpha, so `feat!` merges too.
   auto-merge-spec-sync:
     permissions:
       contents: read
       id-token: write        # mint GitHub OIDC token for Vault JWT auth
       pull-requests: write   # enable/disable auto-merge
       issues: write          # PR comments go through the Issues API
-    uses: camunda/sdk-infra/.github/workflows/sdk-agent-auto-merge.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-agent-auto-merge.yml@791217f0d5539909a634a8e250b32be3f4339bc1 # v1
     secrets:
       VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
       VAULT_JWT_PATH: ${{ secrets.VAULT_JWT_PATH }}
@@ -73,7 +74,7 @@ jobs:
       agent-branch-prefix: spec-sync/
       merge-policy: |
         stable/*: chore fix
-        main: chore fix feat
+        main: chore fix feat feat!
       # The generated paths in .github/backport.yml, plus the examples and DocFX
       # overwrites the follow-up agent adds for new operations.
       allowed-paths: |
