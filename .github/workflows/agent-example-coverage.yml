@@ -27,7 +27,7 @@ jobs:
       id-token: write          # mint GitHub OIDC token for Vault JWT auth
       copilot-requests: write  # Copilot CLI auth via GITHUB_TOKEN (billed to the org)
       issues: write            # report the outcome back on the issue
-    uses: camunda/sdk-infra/.github/workflows/sdk-agent-example-coverage.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-agent-example-coverage.yml@791217f0d5539909a634a8e250b32be3f4339bc1 # v1
     # Explicit rather than `inherit`: the shared workflow needs only Vault auth,
     # and this job hands the repo to an LLM agent.
     secrets:
