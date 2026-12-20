@@ -13,13 +13,7 @@ internal static class ContractDefaults
     public const int PollErrorBaseMs = 2_000;
     public const int PollErrorCapMs = 60_000;
 
-    /// <summary>
-    /// First ceiling of the independent backpressure backoff (Ada <c>Default_Backpressure_Base_Ms</c>,
-    /// decision activate.backpressure-pacing); it doubles per rejection up to the error cap.
-    /// </summary>
-    public const int PollBackpressureBaseMs = 500;
-
-    /// <summary>The floor of every backpressure wait: max(pollIntervalMs, this).</summary>
+    /// <summary>The shortest backpressure hold of the poll loop.</summary>
     public const int MinBackpressureHoldMs = PollIntervalMs;
 
     public const int AuthBaseMs = 2_000;
@@ -79,9 +73,6 @@ internal struct PollState
     public int PollIntervalMs { get; private set; }
     public int Streak { get; private set; }
     public int BackoffMs { get; private set; }
-
-    /// <summary>The backpressure backoff ceiling; zero until the first rejection since the last successful poll.</summary>
-    public int PressureBackoffMs { get; private set; }
     public PollPacing Pacing { get; private set; }
     public int WaitMinMs { get; private set; }
     public int WaitMaxMs { get; private set; }
@@ -111,18 +102,6 @@ internal struct PollState
     public static bool ShouldRepoll(in WorkerSlotState s) =>
         !s.Stopped && s.FreeSlots >= AimdState.ActivationFloor(s.Capacity);
 
-    /// <summary>
-    /// Ada <c>Next_Pressure_Backoff</c>: min(500, cap) on the first rejection, then doubling to the cap.
-    /// </summary>
-    public static int NextPressureBackoff(int previous, int capMs) =>
-        previous == 0 ? Math.Min(ContractDefaults.PollBackpressureBaseMs, capMs)
-        : previous > capMs / 2 ? capMs
-        : 2 * previous;
-
-    /// <summary>Ada <c>Pressure_Floor</c>: max(pollIntervalMs, 100).</summary>
-    public static int PressureFloor(int pollIntervalMs) =>
-        Kernel.Floored(ContractDefaults.MinBackpressureHoldMs, pollIntervalMs);
-
     public PollOutput Step(
         PollEvent ev, long nJobs = 0, ActivateErrorClass errorClass = ActivateErrorClass.Transient, long elapsedMs = 0)
     {
@@ -134,7 +113,6 @@ internal struct PollState
             case PollEvent.ActivateOk:
                 Streak = 0;
                 BackoffMs = 0;
-                PressureBackoffMs = 0;
                 // The poll interval paces empty polls only, never a full batch.
                 Pacing = nJobs == 0 ? PollPacing.Empty : PollPacing.Immediate;
                 WaitMinMs = WaitMaxMs = nJobs == 0 ? floor : 0;
@@ -145,10 +123,7 @@ internal struct PollState
                 break;
             case PollEvent.ActivateError when errorClass == ActivateErrorClass.Backpressure:
                 Pacing = PollPacing.BackpressureHold;
-                PressureBackoffMs = NextPressureBackoff(PressureBackoffMs, ErrorCapMs);
-                var pressureFloor = PressureFloor(floor);
-                WaitMinMs = Kernel.Floored(Kernel.JitterMin(PressureBackoffMs), pressureFloor);
-                WaitMaxMs = Kernel.Floored(PressureBackoffMs, pressureFloor);
+                WaitMinMs = WaitMaxMs = Kernel.Floored(ContractDefaults.MinBackpressureHoldMs, floor);
                 break;
             case PollEvent.ActivateError:
                 var next = Streak == 0 ? ErrorBaseMs
@@ -718,7 +693,6 @@ internal static class ContractConfig
     private static readonly Dictionary<string, object> Defaults = new()
     {
         ["worker.pollIntervalMs"] = ContractDefaults.PollIntervalMs,
-        ["worker.pollBackpressureBaseMs"] = ContractDefaults.PollBackpressureBaseMs,
         ["worker.pollErrorBaseMs"] = ContractDefaults.PollErrorBaseMs,
         ["worker.pollErrorCapMs"] = ContractDefaults.PollErrorCapMs,
         ["worker.maxJobsActive"] = 32,

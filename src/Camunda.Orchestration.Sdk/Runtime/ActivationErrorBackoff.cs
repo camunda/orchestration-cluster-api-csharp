@@ -11,12 +11,6 @@ namespace Camunda.Orchestration.Sdk;
 /// <c>D = min(cap, base * 2^(n-1))</c> and <c>P</c> is the poll interval (equal jitter).
 /// Any successful activation, with or without jobs, resets the streak. Auth rejections
 /// (401/403) and backpressure (429, 503 RESOURCE_EXHAUSTED) neither grow nor reset it.</para>
-///
-/// <para>Backpressure has its own independent backoff (<c>activate.backpressure-pacing</c>,
-/// camunda/orchestration-cluster-api-ada#117): the ceiling <c>C</c> starts at
-/// <c>min(500, cap)</c> and doubles per rejection up to the cap; each wait is drawn from
-/// <c>[max(F, C - C/2), max(F, C)]</c> with <c>F = max(pollIntervalMs, 100)</c>. Transient and
-/// auth errors keep it; any successful activation resets both clocks.</para>
 /// </summary>
 internal sealed class ActivationErrorBackoff
 {
@@ -29,7 +23,6 @@ internal sealed class ActivationErrorBackoff
     private readonly int _baseMs;
     private readonly int _capMs;
     private int _streak;
-    private int _pressureBackoffMs;
 
     public ActivationErrorBackoff(int baseMs = DefaultBaseMs, int capMs = DefaultCapMs)
     {
@@ -41,39 +34,7 @@ internal sealed class ActivationErrorBackoff
     public int Streak => Volatile.Read(ref _streak);
 
     /// <summary><c>activate.backoff-reset</c>: a successful activation resets the streak.</summary>
-    public void Reset()
-    {
-        Interlocked.Exchange(ref _streak, 0);
-        Interlocked.Exchange(ref _pressureBackoffMs, 0);
-    }
-
-    /// <summary>The current backpressure backoff ceiling (ms); zero after a successful activation.</summary>
-    public int PressureBackoffMs => Volatile.Read(ref _pressureBackoffMs);
-
-    /// <summary>
-    /// Records a backpressure rejection and returns the delay (ms) before the next activation.
-    /// The transient streak is left untouched.
-    /// </summary>
-    public int OnBackpressure(int pollIntervalMs, IRandomSource random)
-    {
-        int prev, next;
-        do
-        {
-            prev = Volatile.Read(ref _pressureBackoffMs);
-            next = PollState.NextPressureBackoff(prev, _capMs);
-        }
-        while (Interlocked.CompareExchange(ref _pressureBackoffMs, next, prev) != prev);
-        return ComputeBackpressureDelayMs(next, pollIntervalMs, random.NextDouble());
-    }
-
-    /// <summary>The backpressure wait for ceiling <paramref name="ceilingMs"/> and a uniform draw <paramref name="u"/> in [0, 1).</summary>
-    public static int ComputeBackpressureDelayMs(int ceilingMs, int pollIntervalMs, double u)
-    {
-        var floor = PollState.PressureFloor(Math.Max(0, pollIntervalMs));
-        var lo = Kernel.Floored(Kernel.JitterMin(ceilingMs), floor);
-        var hi = Kernel.Floored(ceilingMs, floor);
-        return (int)Math.Round(lo + (hi - lo) * u);
-    }
+    public void Reset() => Interlocked.Exchange(ref _streak, 0);
 
     /// <summary>
     /// Records a transient failure and returns the delay (ms) before the next activation.

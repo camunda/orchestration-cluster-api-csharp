@@ -3,7 +3,6 @@
   "machine": "defaults",
   "cases": [
     {"name": "default/worker.pollIntervalMs", "key": "worker.pollIntervalMs", "env": null, "expect": {"value": 100}},
-    {"name": "default/worker.pollBackpressureBaseMs", "key": "worker.pollBackpressureBaseMs", "env": null, "expect": {"value": 500}},
     {"name": "default/worker.pollErrorBaseMs", "key": "worker.pollErrorBaseMs", "env": null, "expect": {"value": 2000}},
     {"name": "default/worker.pollErrorCapMs", "key": "worker.pollErrorCapMs", "env": null, "expect": {"value": 60000}},
     {"name": "default/worker.maxJobsActive", "key": "worker.maxJobsActive", "env": null, "expect": {"value": 32}},

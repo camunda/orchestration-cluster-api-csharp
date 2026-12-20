@@ -561,15 +561,14 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     /// <summary>
     /// The delay before the next activation after a failed one (Ada <c>Poll_Step</c>):
     /// a transient failure grows the error streak and waits the exponential backoff
-    /// (activate.error-backoff); backpressure (429, 503 RESOURCE_EXHAUSTED) waits its own
-    /// independent backoff, 500 ms doubling to the error cap, floored at
-    /// <c>max(pollIntervalMs, 100)</c> (activate.backpressure-pacing); an auth rejection
-    /// waits the poll interval. Neither touches the transient streak.
+    /// (activate.error-backoff); backpressure (429, 503 RESOURCE_EXHAUSTED) waits
+    /// <c>max(pollIntervalMs, 100)</c> (activate.backpressure-pacing) and an auth rejection
+    /// waits the poll interval, both leaving the streak untouched.
     /// </summary>
     private int ActivationErrorDelayMs(Exception ex) => ActivationErrorBackoff.Classify(ex) switch
     {
         ActivateErrorClass.Transient => _activationErrorBackoff.OnTransientError(_config.PollIntervalMs, _randomSource),
-        ActivateErrorClass.Backpressure => _activationErrorBackoff.OnBackpressure(_config.PollIntervalMs, _randomSource),
+        ActivateErrorClass.Backpressure => Math.Max(_config.PollIntervalMs, ContractDefaults.MinBackpressureHoldMs),
         _ => _config.PollIntervalMs,
     };
 
