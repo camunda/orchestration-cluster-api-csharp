@@ -1,0 +1,739 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+
+namespace Camunda.Orchestration.Sdk;
+
+/// <summary>
+/// Delegate for job handler functions. Return the output variables to complete the
+/// job with, or <c>null</c> to complete with no output variables.
+/// Return a <see cref="JobCompletionRequest"/> to send a structured completion
+/// (e.g. with job corrections or a task denial).
+///
+/// <para>To signal a BPMN error, throw <see cref="BpmnErrorException"/>.</para>
+/// <para>To explicitly fail a job with custom retries, throw <see cref="JobFailureException"/>.</para>
+/// <para>Any other unhandled exception auto-fails the job with <c>retries - 1</c>.</para>
+/// </summary>
+public delegate Task<object?> JobHandler(ActivatedJob job, CancellationToken ct);
+
+/// <summary>
+/// Configuration for a <see cref="JobWorker"/>.
+/// </summary>
+public sealed class JobWorkerConfig
+{
+    /// <summary>
+    /// The BPMN job type to subscribe to (e.g. <c>"payment-service"</c>).
+    /// </summary>
+    public required string JobType { get; init; }
+
+    /// <summary>
+    /// How long (in ms) the job is reserved for this worker before the broker
+    /// makes it available to other workers.
+    /// Falls back to <c>CAMUNDA_WORKER_TIMEOUT</c> environment variable.
+    /// </summary>
+    public long? JobTimeoutMs { get; init; }
+
+    /// <summary>
+    /// Maximum number of jobs that may be in-flight (activated and being handled)
+    /// concurrently by this worker. Controls how many jobs are requested per poll
+    /// and how many handler tasks run in parallel.
+    ///
+    /// <para>
+    /// For I/O-bound handlers (HTTP calls, database queries), higher values (32–128)
+    /// improve throughput because async handlers release threads during awaits.
+    /// </para>
+    /// <para>
+    /// For CPU-bound handlers, set to <see cref="Environment.ProcessorCount"/> or lower
+    /// to avoid over-subscribing the thread pool.
+    /// </para>
+    /// <para>Set to <c>1</c> for sequential (single-job-at-a-time) processing.</para>
+    /// <para>Falls back to <c>CAMUNDA_WORKER_MAX_CONCURRENT_JOBS</c> environment variable, then <c>10</c>.</para>
+    /// </summary>
+    public int? MaxConcurrentJobs { get; init; }
+
+    /// <summary>
+    /// Delay (in ms) between poll cycles when no jobs are available or when at capacity.
+    /// Default: 500 ms.
+    /// </summary>
+    public int PollIntervalMs { get; init; } = 500;
+
+    /// <summary>
+    /// Long-poll timeout (in ms) sent to the broker. The broker holds the activation
+    /// request open until jobs are available or this timeout elapses.
+    /// <c>null</c> or <c>0</c> = broker default; negative = long polling disabled.
+    /// </summary>
+    public long? PollTimeoutMs { get; init; }
+
+    /// <summary>
+    /// Variable names to fetch from the process instance scope. <c>null</c> = fetch all.
+    /// </summary>
+    public List<string>? FetchVariables { get; init; }
+
+    /// <summary>
+    /// Worker name sent to the broker for logging and diagnostics.
+    /// Auto-generated if not set.
+    /// </summary>
+    public string? WorkerName { get; init; }
+
+    /// <summary>
+    /// Whether to start polling immediately on creation. Default: <c>true</c>.
+    /// </summary>
+    public bool AutoStart { get; init; } = true;
+
+    /// <summary>
+    /// Maximum random delay (in seconds) before the worker starts polling.
+    /// When multiple application instances restart simultaneously, this spreads out
+    /// initial activation requests to avoid saturating the server.
+    /// <c>0</c> (the default) means no delay.
+    /// </summary>
+    public double StartupJitterMaxSeconds { get; init; }
+
+    /// <summary>
+    /// Restrict job activation to the given tenant IDs (multi-tenant setups).
+    /// Cannot be combined with <see cref="TenantId"/> — setting both is
+    /// rejected with <see cref="ArgumentException"/>.
+    ///
+    /// <para>If neither <see cref="TenantIds"/> nor <see cref="TenantId"/> is set
+    /// (or <see cref="TenantIds"/> is empty), the activation request falls back to
+    /// <c>CamundaConfig.TenantIds</c> (from the <c>CAMUNDA_TENANT_IDS</c> environment
+    /// variable, comma-separated), then to <c>[CamundaConfig.DefaultTenantId]</c>
+    /// (which itself defaults to <c>"&lt;default&gt;"</c> and can be overridden via the
+    /// <c>CAMUNDA_DEFAULT_TENANT_ID</c> environment variable).</para>
+    ///
+    /// <para>The whole fallback chain is skipped under
+    /// <see cref="TenantFilterEnum.ASSIGNED"/>: the server picks the tenants, so the
+    /// activation request carries no tenant IDs at all.</para>
+    /// </summary>
+    public IReadOnlyList<string>? TenantIds { get; init; }
+
+    /// <summary>
+    /// Convenience for the common single-tenant case. Equivalent to setting
+    /// <see cref="TenantIds"/> to <c>[TenantId]</c>. Cannot be combined with
+    /// <see cref="TenantIds"/>.
+    /// </summary>
+    public string? TenantId { get; init; }
+
+    /// <summary>
+    /// Tenant filtering strategy for job activation.
+    ///
+    /// <para><see cref="TenantFilterEnum.PROVIDED"/> (the server default when this is
+    /// <c>null</c>) activates jobs for the tenants named in <see cref="TenantIds"/> /
+    /// <see cref="TenantId"/>, falling back to the default tenant.</para>
+    ///
+    /// <para><see cref="TenantFilterEnum.ASSIGNED"/> activates jobs for whichever tenants
+    /// are currently assigned to the authenticated client, re-evaluated by the server on
+    /// every activation request — so tenant assignment changes take effect without
+    /// restarting the worker. No tenant IDs are sent, and
+    /// <see cref="TenantIds"/> / <see cref="TenantId"/> must not be set (the server would
+    /// silently ignore them). Requires multi-tenancy to be enabled on the cluster;
+    /// otherwise the server rejects the activation request with HTTP 400.</para>
+    ///
+    /// <para>Requires Camunda 8.9 or later.</para>
+    /// </summary>
+    public TenantFilterEnum? TenantFilter { get; init; }
+}
+
+/// <summary>
+/// An activated job received from the Camunda broker, with typed variable access.
+/// This is what job handler functions receive.
+/// </summary>
+public sealed class ActivatedJob
+{
+    private readonly ActivatedJobResult _raw;
+
+    internal ActivatedJob(ActivatedJobResult raw)
+    {
+        _raw = raw;
+    }
+
+    /// <summary>The job type (matches the BPMN task definition type).</summary>
+    public string Type => _raw.Type;
+
+    /// <summary>The BPMN process ID of the job's process definition.</summary>
+    public ProcessDefinitionId ProcessDefinitionId => _raw.ProcessDefinitionId;
+
+    /// <summary>The version of the job's process definition.</summary>
+    public int ProcessDefinitionVersion => _raw.ProcessDefinitionVersion;
+
+    /// <summary>The associated task element ID.</summary>
+    public ElementId ElementId => _raw.ElementId;
+
+    /// <summary>Raw custom headers (typically a <see cref="JsonElement"/> at runtime).</summary>
+    public object CustomHeaders => _raw.CustomHeaders;
+
+    /// <summary>The name of the worker that activated this job.</summary>
+    public string Worker => _raw.Worker;
+
+    /// <summary>Retries remaining for this job.</summary>
+    public int Retries => _raw.Retries;
+
+    /// <summary>UNIX epoch timestamp (ms) when the job lock expires.</summary>
+    public long Deadline => _raw.Deadline;
+
+    /// <summary>Raw variables (typically a <see cref="JsonElement"/> at runtime).</summary>
+    public object Variables => _raw.Variables;
+
+    /// <summary>The tenant that owns this job.</summary>
+    public TenantId TenantId => _raw.TenantId;
+
+    /// <summary>Unique identifier for this job.</summary>
+    public JobKey JobKey => _raw.JobKey;
+
+    /// <summary>The process instance this job belongs to.</summary>
+    public ProcessInstanceKey ProcessInstanceKey => _raw.ProcessInstanceKey;
+
+    /// <summary>The process definition key.</summary>
+    public ProcessDefinitionKey ProcessDefinitionKey => _raw.ProcessDefinitionKey;
+
+    /// <summary>The element instance key.</summary>
+    public ElementInstanceKey ElementInstanceKey => _raw.ElementInstanceKey;
+
+    /// <summary>The job kind.</summary>
+    public JobKindEnum Kind => _raw.Kind;
+
+    /// <summary>The listener event type.</summary>
+    public JobListenerEventTypeEnum ListenerEventType => _raw.ListenerEventType;
+
+    /// <summary>User task properties (if this is a user task job).</summary>
+    public UserTaskProperties? UserTask => _raw.UserTask;
+
+    /// <summary>Tags associated with this job.</summary>
+    public List<Tag>? Tags => _raw.Tags;
+
+    /// <summary>
+    /// Deserialize the job's <c>variables</c> payload into a strongly-typed DTO.
+    /// </summary>
+    /// <typeparam name="T">The target DTO type.</typeparam>
+    /// <param name="options">Optional JSON serializer options. Uses camelCase by default.</param>
+    public T? GetVariables<T>(JsonSerializerOptions? options = null)
+        => _raw.Variables.DeserializeAs<T>(options);
+
+    /// <summary>
+    /// Deserialize the job's <c>customHeaders</c> payload into a strongly-typed DTO.
+    /// </summary>
+    /// <typeparam name="T">The target DTO type.</typeparam>
+    /// <param name="options">Optional JSON serializer options. Uses camelCase by default.</param>
+    public T? GetCustomHeaders<T>(JsonSerializerOptions? options = null)
+        => _raw.CustomHeaders.DeserializeAs<T>(options);
+}
+
+/// <summary>
+/// A long-running worker that polls the Camunda broker for jobs of a specific type,
+/// dispatches them to a handler, and auto-completes or auto-fails based on the outcome.
+///
+/// <para><b>Concurrency model:</b> jobs are dispatched as concurrent <see cref="Task"/>s
+/// on the .NET thread pool. <see cref="JobWorkerConfig.MaxConcurrentJobs"/> controls how
+/// many jobs may be in-flight simultaneously. For async handlers (the typical case), the
+/// thread pool thread is released during <c>await</c> points, so many jobs can be handled
+/// by a small number of OS threads. For CPU-bound handlers, set <c>MaxConcurrentJobs</c>
+/// to <see cref="Environment.ProcessorCount"/> to match available cores.</para>
+/// </summary>
+public sealed class JobWorker : IAsyncDisposable, IDisposable
+{
+    private static int _counter;
+
+    private readonly CamundaClient _client;
+    private readonly JobWorkerConfig _config;
+    private readonly JobHandler _handler;
+    private readonly string _name;
+    private readonly ILogger _logger;
+    private readonly JsonSerializerOptions _jsonOptions;
+    private readonly long _jobTimeoutMs;
+    private readonly int _maxConcurrentJobs;
+    private readonly List<TenantId>? _resolvedTenantIds;
+
+    private CancellationTokenSource? _cts;
+    private Task? _pollTask;
+    private int _activeJobs;
+
+    internal JobWorker(
+        CamundaClient client,
+        JobWorkerConfig config,
+        JobHandler handler,
+        ILoggerFactory loggerFactory,
+        JsonSerializerOptions jsonOptions)
+    {
+        _client = client;
+        _config = config;
+        _handler = handler;
+        _jsonOptions = jsonOptions;
+
+        if (config.JobTimeoutMs is null)
+            throw new ArgumentException(
+                "JobTimeoutMs is required: set it on JobWorkerConfig or via CAMUNDA_WORKER_TIMEOUT environment variable.",
+                nameof(config));
+        if (config.MaxConcurrentJobs is null)
+            throw new ArgumentException(
+                "MaxConcurrentJobs is required: set it on JobWorkerConfig, via CAMUNDA_WORKER_MAX_CONCURRENT_JOBS environment variable, or accept the default (10).",
+                nameof(config));
+
+        if (config.TenantIds is not null && !string.IsNullOrEmpty(config.TenantId))
+            throw new ArgumentException(
+                "JobWorkerConfig.TenantIds and JobWorkerConfig.TenantId are mutually exclusive — set one, not both.",
+                nameof(config));
+
+        if (config.TenantId is not null && string.IsNullOrWhiteSpace(config.TenantId))
+            throw new ArgumentException(
+                "JobWorkerConfig.TenantId must not be empty or whitespace — omit it (null) to use the default tenant.",
+                nameof(config));
+
+        // The server derives the tenant set from the authenticated principal under
+        // ASSIGNED and ignores any tenant IDs in the body. Fail fast rather than let
+        // an explicit tenant list be silently dropped. An empty TenantIds list counts
+        // as unset here, consistently with ResolveTenantIds and the env-var fallback.
+        if (config.TenantFilter is TenantFilterEnum.ASSIGNED
+            && (config.TenantIds is { Count: > 0 } || config.TenantId is not null))
+            throw new ArgumentException(
+                "JobWorkerConfig.TenantFilter = ASSIGNED cannot be combined with TenantIds or TenantId — " +
+                "the server activates jobs for the tenants assigned to the authenticated client and ignores provided tenant IDs.",
+                nameof(config));
+
+        _resolvedTenantIds = ResolveTenantIds(config);
+
+        _jobTimeoutMs = config.JobTimeoutMs.Value;
+        _maxConcurrentJobs = config.MaxConcurrentJobs.Value;
+        _name = config.WorkerName ?? $"worker-{config.JobType}-{Interlocked.Increment(ref _counter)}";
+        _logger = loggerFactory.CreateLogger($"Camunda.Orchestration.Sdk.JobWorker.{_name}");
+
+        if (config.AutoStart)
+            Start();
+    }
+
+    /// <summary>Number of jobs currently being processed.</summary>
+<<<<<<< HEAD
+    public int ActiveJobs => Volatile.Read(ref _activeJobs);
+=======
+    public int ActiveJobs
+    {
+        get
+        {
+            lock (_slotLock)
+                return _slots.InFlight;
+        }
+    }
+
+    /// <summary>
+    /// Jobs whose job command (complete, fail or throwError) the server confirmed: the contract
+    /// kernel's <c>Count_Completed</c> output. A handler return alone never counts.
+    /// </summary>
+    internal int CompletedJobs => Volatile.Read(ref _completedJobs);
+
+    private void MarkStopped()
+    {
+        lock (_slotLock)
+            _slots.MarkStopped();
+    }
+
+    /// <summary>
+    /// One job's settle machine (the contract kernel's <see cref="CommandSettle"/>). The worker
+    /// frees the job's slot, and counts it as completed, only on the kernel's outputs; a final
+    /// phase is absorbing, so the slot is freed exactly once.
+    /// </summary>
+    private sealed class JobSettlement
+    {
+        public CommandSettle Command = CommandSettle.Make(SettleTransport.Rest);
+    }
+
+    private void SettleStep(JobSettlement settlement, SettleEvent ev)
+    {
+        var output = settlement.Command.Step(ev);
+        if (output.CountCompleted)
+            Interlocked.Increment(ref _completedJobs);
+        if (output.ReleaseSlot)
+            ReleaseSlot();
+    }
+
+    /// <summary>
+    /// Sends one job command through the settle machine: Send, then the event its outcome maps
+    /// to. The exception is rethrown for the caller's logging. A command that was not applied
+    /// returns to Pending; the job's final settle (<see cref="FinishSettlement"/>) abandons it.
+    /// </summary>
+    private async Task SendJobCommandAsync(JobSettlement settlement, JobCommandLedger ledger, Func<Task> send)
+    {
+        if (!settlement.Command.MaySend)
+            return;
+        SettleStep(settlement, SettleEvent.Send);
+        try
+        {
+            await send().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            SettleStep(settlement, SettleOutcome(ex));
+            throw;
+        }
+        // A retry the kernel called done is not necessarily a confirmation (e.g. 429 then 404:
+        // the job is gone; or a fenced 409: superseded). Only a confirmed command counts.
+        SettleStep(settlement, ledger.CommandConfirmed ? SettleEvent.AckOk : SettleEvent.AckRejected);
+    }
+
+    private static SettleEvent SettleOutcome(Exception ex)
+    {
+        // Refused locally before sending (stale lease), or the server said it was not applied.
+        if (ex is JobLeaseLostException || HttpRetryExecutor.IsNotApplied(ex))
+            return SettleEvent.AckNotApplied;
+        if (HttpRetryExecutor.IsOutcomeUnknown(ex))
+            return SettleEvent.ErrorAfterSend;
+        // Any other server answer (404, 409, 400, ...) is a rejection.
+        if (ex is HttpSdkException { Status: > 0 } or HttpRequestException { StatusCode: not null })
+            return SettleEvent.AckRejected;
+        // A local failure building the request: nothing was sent.
+        return SettleEvent.AckNotApplied;
+    }
+
+    /// <summary>
+    /// Ends the job's settle: a command never sent (no command, the handler sent its own, or it
+    /// was not applied) is abandoned; one still in flight has an unknown outcome. Both free the slot.
+    /// </summary>
+    private void FinishSettlement(JobSettlement settlement, JobCommandLedger ledger)
+    {
+        if (settlement.Command.IsFinal)
+            return;
+        // The handler sent the job command itself and the server confirmed it: settle it as
+        // the activation's command, so it counts as completed.
+        if (settlement.Command.Phase == SettlePhase.Pending && ledger.CommandConfirmed && settlement.Command.MaySend)
+        {
+            SettleStep(settlement, SettleEvent.Send);
+            SettleStep(settlement, SettleEvent.AckOk);
+            return;
+        }
+        SettleStep(settlement, settlement.Command.Phase == SettlePhase.Sent ? SettleEvent.ErrorAfterSend : SettleEvent.Abandon);
+    }
+
+    private void ReleaseSlot()
+    {
+        bool wake;
+        lock (_slotLock)
+        {
+            // Wake the poller when the release frees the worker's capacity (the kernel's wake
+            // bit), or when it reopens activation under a reduced AIMD limit.
+            var wasBlocked = !_activationLimit.Admits(_slots.InFlight);
+            wake = _slots.ReleaseSlots(1);
+            wake |= wasBlocked && _activationLimit.Admits(_slots.InFlight);
+        }
+        if (wake)
+            Interlocked.Exchange(ref _wake, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
+    }
+
+    /// <summary>
+    /// Sleeps for the poll interval, or until a released slot wakes the poller. Capture
+    /// <paramref name="wake"/> before reading the slots, so a release in between is not lost.
+    /// </summary>
+    private async Task WaitForPollAsync(Task wake, CancellationToken ct)
+    {
+        using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var delay = Task.Delay(TimeSpan.FromMilliseconds(_config.PollIntervalMs), _timeProvider, delayCts.Token);
+        await Task.WhenAny(wake, delay).ConfigureAwait(false);
+        delayCts.Cancel();
+        ct.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>
+    /// The delay before the next activation after a failed one (Ada <c>Poll_Step</c>):
+    /// a transient failure grows the error streak and waits the exponential backoff
+    /// (activate.error-backoff); backpressure (429, 503 RESOURCE_EXHAUSTED) waits its own
+    /// independent backoff, 500 ms doubling to the error cap, floored at
+    /// <c>max(pollIntervalMs, 100)</c> (activate.backpressure-pacing); an auth rejection
+    /// waits the poll interval. Neither touches the transient streak.
+    /// </summary>
+    private int ActivationErrorDelayMs(Exception ex) => ActivationErrorBackoff.Classify(ex) switch
+    {
+        ActivateErrorClass.Transient => _activationErrorBackoff.OnTransientError(_config.PollIntervalMs, _randomSource),
+        ActivateErrorClass.Backpressure => _activationErrorBackoff.OnBackpressure(_config.PollIntervalMs, _randomSource),
+        _ => _config.PollIntervalMs,
+    };
+
+    private void OnActivationBackpressure()
+    {
+        lock (_slotLock)
+            _activationLimit.OnBackpressure();
+    }
+
+    private void OnActivationHealthy()
+    {
+        lock (_slotLock)
+            _activationLimit.OnHealthy();
+    }
+>>>>>>> 79e257f0a0 (fix(worker): adopt independent activation backpressure backoff (#746))
+
+    /// <summary>Whether the poll loop is currently running.</summary>
+    public bool IsRunning => _pollTask is { IsCompleted: false };
+
+    /// <summary>The worker's name (auto-generated or from config).</summary>
+    public string Name => _name;
+
+    /// <summary>
+    /// Start the polling loop. No-op if already running.
+    /// </summary>
+    public void Start()
+    {
+        if (_cts != null)
+            return;
+        _cts = new CancellationTokenSource();
+        _pollTask = PollLoopAsync(_cts.Token);
+    }
+
+    /// <summary>
+    /// Stop the polling loop and optionally wait for in-flight jobs to drain.
+    /// </summary>
+    /// <param name="gracePeriod">
+    /// Maximum time to wait for active jobs to finish. <c>null</c> = don't wait.
+    /// </param>
+    /// <returns>A snapshot of remaining active jobs and whether the grace period was exceeded.</returns>
+    public async Task<StopResult> StopAsync(TimeSpan? gracePeriod = null)
+    {
+        _cts?.Cancel();
+
+        if (_pollTask != null)
+        {
+            try
+            { await _pollTask.ConfigureAwait(false); }
+            catch (OperationCanceledException) { }
+        }
+
+        if (gracePeriod.HasValue && ActiveJobs > 0)
+        {
+            var deadline = DateTimeOffset.UtcNow + gracePeriod.Value;
+            while (ActiveJobs > 0 && DateTimeOffset.UtcNow < deadline)
+                await Task.Delay(50).ConfigureAwait(false);
+        }
+
+        var remaining = ActiveJobs;
+        return new StopResult(remaining, remaining > 0);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        await StopAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        _cts?.Dispose();
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _cts?.Cancel();
+
+        if (_pollTask != null)
+        {
+            try
+            { _pollTask.GetAwaiter().GetResult(); }
+            catch (OperationCanceledException) { }
+            catch (AggregateException) { }
+        }
+
+        _cts?.Dispose();
+    }
+
+    private async Task PollLoopAsync(CancellationToken ct)
+    {
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation("JobWorker '{Name}' started for type '{JobType}'",
+                _name, _config.JobType);
+
+        if (_config.StartupJitterMaxSeconds > 0)
+        {
+            var jitterMs = (int)(Random.Shared.NextDouble() * _config.StartupJitterMaxSeconds * 1000);
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation(
+                    "JobWorker '{Name}' delaying start by {JitterMs}ms (jitter)",
+                    _name, jitterMs);
+            await Task.Delay(jitterMs, ct).ConfigureAwait(false);
+        }
+
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var capacity = _maxConcurrentJobs - ActiveJobs;
+                if (capacity <= 0)
+                {
+                    await Task.Delay(_config.PollIntervalMs, ct).ConfigureAwait(false);
+                    continue;
+                }
+
+                try
+                {
+                    var response = await _client.ActivateJobsAsync(new JobActivationRequest
+                    {
+                        Type = _config.JobType,
+                        Worker = _name,
+                        Timeout = _jobTimeoutMs,
+                        MaxJobsToActivate = capacity,
+                        FetchVariable = _config.FetchVariables,
+                        RequestTimeout = _config.PollTimeoutMs ?? 0,
+                        TenantIds = _resolvedTenantIds,
+                        TenantFilter = _config.TenantFilter,
+                    }, ct: ct).ConfigureAwait(false);
+
+                    if (response?.Jobs == null || response.Jobs.Count == 0)
+                    {
+                        await Task.Delay(_config.PollIntervalMs, ct).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    foreach (var rawJob in response.Jobs)
+                    {
+                        var jobResult = DeserializeJob(rawJob);
+                        if (jobResult == null)
+                        {
+                            _logger.LogWarning("JobWorker '{Name}': failed to deserialize activated job", _name);
+                            continue;
+                        }
+
+                        var job = new ActivatedJob(jobResult);
+                        Interlocked.Increment(ref _activeJobs);
+
+                        // Fire-and-forget — concurrency is controlled by capacity calculation
+                        _ = Task.Run(() => ExecuteJobAsync(job, ct), CancellationToken.None);
+                    }
+
+                    // Got jobs — poll again immediately
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "JobWorker '{Name}': error during activation poll", _name);
+                    await Task.Delay(_config.PollIntervalMs, ct).ConfigureAwait(false);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Normal shutdown
+        }
+
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation("JobWorker '{Name}' stopped", _name);
+    }
+
+    private async Task ExecuteJobAsync(ActivatedJob job, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _handler(job, ct).ConfigureAwait(false);
+
+            // If the handler returned a full JobCompletionRequest (e.g. with
+            // corrections or a denial), forward it as-is. Otherwise treat the
+            // return value as output variables.
+            var completionRequest = result is JobCompletionRequest req
+                ? req
+                : new JobCompletionRequest { Variables = result };
+
+            await _client.CompleteJobAsync(job.JobKey, completionRequest, ct: ct).ConfigureAwait(false);
+
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("JobWorker '{Name}': completed job {JobKey}", _name, job.JobKey);
+        }
+        catch (BpmnErrorException ex)
+        {
+            await SafeThrowErrorAsync(job, ex.ErrorCode, ex.ErrorMessage, ex.Variables);
+        }
+        catch (JobFailureException ex)
+        {
+            await SafeFailAsync(job, ex.Message, ex.Retries, ex.RetryBackOffMs);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Worker is stopping — don't fail the job; it will be re-activated after timeout
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("JobWorker '{Name}': job {JobKey} cancelled due to worker shutdown",
+                    _name, job.JobKey);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "JobWorker '{Name}': handler failed for job {JobKey}", _name, job.JobKey);
+            await SafeFailAsync(job, ex.Message, Math.Max(0, job.Retries - 1), null);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _activeJobs);
+        }
+    }
+
+    private async Task SafeFailAsync(ActivatedJob job, string errorMessage, int? retries, long? retryBackOff)
+    {
+        try
+        {
+            await _client.FailJobAsync(job.JobKey, new JobFailRequest
+            {
+                ErrorMessage = errorMessage,
+                Retries = retries,
+                RetryBackOff = retryBackOff,
+            }, ct: CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "JobWorker '{Name}': failed to report job failure for {JobKey}",
+                _name, job.JobKey);
+        }
+    }
+
+    private async Task SafeThrowErrorAsync(ActivatedJob job, string errorCode, string? errorMessage, object? variables)
+    {
+        try
+        {
+            await _client.ThrowJobErrorAsync(job.JobKey, new JobErrorRequest
+            {
+                ErrorCode = errorCode,
+                ErrorMessage = errorMessage,
+                Variables = variables,
+            }, ct: CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "JobWorker '{Name}': failed to throw BPMN error for {JobKey}",
+                _name, job.JobKey);
+        }
+    }
+
+    private static List<TenantId>? ResolveTenantIds(JobWorkerConfig config)
+    {
+        if (config.TenantIds is { Count: > 0 } list)
+        {
+            var resolved = new List<TenantId>(list.Count);
+            foreach (var id in list)
+                resolved.Add(global::Camunda.Orchestration.Sdk.TenantId.AssumeExists(id));
+            return resolved;
+        }
+
+        if (config.TenantId is not null)
+            return new List<TenantId> { global::Camunda.Orchestration.Sdk.TenantId.AssumeExists(config.TenantId) };
+
+        // Leave null so the generated ActivateJobsAsync injects [DefaultTenantId]
+        // via ITenantIdsSettable.SetDefaultTenantIds — except under a non-PROVIDED
+        // tenant filter, where SetDefaultTenantIds stands down and the request goes
+        // out with no tenantIds at all.
+        return null;
+    }
+
+    private ActivatedJobResult? DeserializeJob(object rawJob)
+    {
+        try
+        {
+            if (rawJob is JsonElement je)
+                return je.Deserialize<ActivatedJobResult>(_jsonOptions);
+
+            if (rawJob is ActivatedJobResult already)
+                return already;
+
+            // Fallback: re-serialize and deserialize
+            var json = JsonSerializer.Serialize(rawJob, _jsonOptions);
+            return JsonSerializer.Deserialize<ActivatedJobResult>(json, _jsonOptions);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "JobWorker '{Name}': could not deserialize job object", _name);
+            return null;
+        }
+    }
+}
+
+/// <summary>
+/// Result of a <see cref="JobWorker.StopAsync"/> call.
+/// </summary>
+/// <param name="RemainingJobs">Number of jobs still in-flight when stop completed.</param>
+/// <param name="TimedOut">Whether the grace period was exceeded with jobs still active.</param>
+public readonly record struct StopResult(int RemainingJobs, bool TimedOut);

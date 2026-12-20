@@ -1,0 +1,392 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+      - 'stable/**'
+  workflow_dispatch:
+    inputs:
+      spec_ref:
+        description: 'Git ref (branch/tag/SHA) in camunda/camunda to fetch spec from'
+        required: false
+        default: 'stable/8.9'
+
+env:
+  SPEC_REF: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.spec_ref) || vars.SPEC_REF_OVERRIDE || 'stable/8.9' }}
+
+concurrency:
+  group: orchestration-cluster-api-csharp-release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
+  pull-requests: write
+  issues: write
+  pages: write
+  id-token: write
+
+jobs:
+  # Blocks publishing while this branch has open security alerts. It has no `needs` so its
+  # wait for CodeQL to analyse github.sha (up to 20 min) overlaps with `generate`. The default
+  # sha is the pushed commit, which CodeQL analyses; the `fix(gen): ... [skip ci]` drift commit
+  # that `generate` may add on top is not analysed, but carries only regenerated code.
+  security-gate:
+    permissions:
+      contents: read
+      security-events: read
+      id-token: write   # Vault login in the gate's read-only collect job
+    uses: camunda/sdk-infra/.github/workflows/sdk-security-gate.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
+    with:
+      # Keep SECURITY_GATE_MODE on the publish job in step with this.
+      mode: enforce
+      override-reason: ${{ vars.SECURITY_GATE_OVERRIDE_REASON }}
+      override-expires: ${{ vars.SECURITY_GATE_OVERRIDE_EXPIRES }}
+    secrets:
+      VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
+      VAULT_JWT_PATH: ${{ secrets.VAULT_JWT_PATH }}
+      VAULT_JWT_ROLE: ${{ secrets.VAULT_JWT_ROLE }}
+      VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
+
+  generate:
+    name: Generate & Test (.NET ${{ matrix.dotnet }} ${{ matrix.stack }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dotnet: ['8.0.x']
+        stack: [simple]
+        include:
+          - dotnet: '8.0.x'
+            stack: full
+    steps:
+      # This job pushes drift commits directly to a ruleset-protected branch. GITHUB_TOKEN
+      # can never bypass a ruleset (the GitHub Actions app is not an eligible bypass actor),
+      # so the push is made as camunda-sdk-automation, which is registered as one.
+      - name: Import secrets
+        id: secrets
+        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        with:
+          url: ${{ secrets.VAULT_ADDR }}
+          method: jwt
+          path: ${{ secrets.VAULT_JWT_PATH }}
+          role: ${{ secrets.VAULT_JWT_ROLE }}
+          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          exportEnv: false
+          secrets: |
+            secret/data/products/agentic-experience/github.com/apps/camunda/camunda-sdk-automation GITHUB_APP_ID | APP_ID ;
+            secret/data/products/agentic-experience/github.com/apps/camunda/camunda-sdk-automation GITHUB_APP_PRIVATE_KEY | APP_PRIVATE_KEY ;
+
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ steps.secrets.outputs.APP_ID }}
+          private-key: ${{ steps.secrets.outputs.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Validate SPEC_REF override
+        if: env.SPEC_REF != 'stable/8.9'
+        run: |
+          echo "SPEC_REF is pinned to '${SPEC_REF}' (not stable/8.9)"
+          ACK="${{ vars.SPEC_REF_OVERRIDE_ACK }}"
+          EXPIRES="${{ vars.SPEC_REF_OVERRIDE_EXPIRES }}"
+          if [ "$ACK" != "true" ]; then
+            echo "::error::SPEC_REF_OVERRIDE is set but SPEC_REF_OVERRIDE_ACK is not 'true'. Set the repo variable to acknowledge the override."
+            exit 1
+          fi
+          if [ -z "$EXPIRES" ]; then
+            echo "::error::SPEC_REF_OVERRIDE_EXPIRES repo variable is not set. Set it to a YYYY-MM-DD date."
+            exit 1
+          fi
+          TODAY=$(date +%Y-%m-%d)
+          if [[ "$TODAY" > "$EXPIRES" ]]; then
+            echo "::error::SPEC_REF_OVERRIDE expired on $EXPIRES (today is $TODAY). Remove the override or extend the expiry."
+            exit 1
+          fi
+          echo "Override valid (expires $EXPIRES)"
+
+      - name: Export stable line config
+        run: |
+          echo "CAMUNDA_SDK_CURRENT_STABLE_MAJOR=${{ vars['CAMUNDA_SDK_CURRENT_STABLE_MAJOR'] }}" >> $GITHUB_ENV
+
+      - name: Setup .NET ${{ matrix.dotnet }}
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ matrix.dotnet }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Fetch & Bundle spec
+        run: bash scripts/bundle-spec.sh
+
+      - name: Generate SDK
+        run: dotnet run --project src/Camunda.Orchestration.Sdk.Generator
+
+      - name: Format Generated Code
+        run: dotnet format src/Camunda.Orchestration.Sdk/Camunda.Orchestration.Sdk.csproj --no-restore
+
+      - name: Build
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Lint Check
+        run: dotnet format --verify-no-changes
+
+      # Blocks the release if the regenerated SDK breaks code compiled against the last
+      # stable release of this major, e.g. after upstream spec drift. Approved breaks are
+      # listed in CompatibilitySuppressions.<baseline>.xml. Skips on main until the major is stable.
+      - name: Check API compatibility with the last stable release
+        run: bash scripts/check-api-compat.sh
+
+      - name: Unit Tests
+        run: dotnet test test/Camunda.Orchestration.Sdk.Tests --configuration Release --no-build --verbosity normal
+
+      - name: Start Integration Stack
+        working-directory: docker
+        run: |
+          if [ "${{ matrix.stack }}" == "full" ]; then
+            docker compose -f docker-compose-full.yaml up -d
+          else
+            docker compose -f docker-compose.yaml up -d
+          fi
+
+      - name: Wait for Services Healthy
+        run: |
+          set -e
+          attempts=0
+          max_attempts=60
+          while [ $attempts -lt $max_attempts ]; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:9600/actuator/health/status || true)
+            [ "$code" = "200" ] && echo "Broker healthy" && break
+            sleep 5
+            attempts=$((attempts+1))
+          done
+          [ $attempts -ge $max_attempts ] && echo "Broker not healthy" && exit 1 || true
+
+      - name: Integration Tests
+        run: dotnet test test/Camunda.Orchestration.Sdk.IntegrationTests --configuration Release --no-build --verbosity normal
+
+      - name: Snapshot Spec & Metadata
+        run: |
+          set -e
+          SPEC_DIR=external-spec/upstream/zeebe/gateway-protocol/src/main/proto/v2
+          HASH=$(find "$SPEC_DIR" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d ' ' -f1)
+          SNAP=spec-snapshots/spec-${HASH}.tgz
+          mkdir -p spec-snapshots
+          if [ ! -f "$SNAP" ]; then
+            tar -czf "$SNAP" -C "$SPEC_DIR" .
+            echo "Created new spec snapshot: $SNAP"
+          else
+            echo "Spec snapshot already exists: $SNAP (no overwrite)"
+          fi
+          echo "spec snapshot: spec-snapshots/spec-${HASH}.tgz"
+
+      - name: Detect generated drift
+        id: detect
+        run: |
+          if git diff --quiet; then echo "changed=false" >> $GITHUB_OUTPUT; else echo "changed=true" >> $GITHUB_OUTPUT; fi
+
+      - name: Commit generated artifacts (canonical)
+        id: regen
+        if: steps.detect.outputs.changed == 'true' && matrix.stack == 'simple'
+        env:
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
+          git add -A
+          # [skip ci] is required: unlike GITHUB_TOKEN, a GitHub App token re-triggers
+          # workflows, so without it this push would start another release run.
+          git commit -m "fix(gen): regenerate artifacts [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
+          # publish allows exactly this commit on top of the one the security gate checked.
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload logs (always)
+        if: always()
+        working-directory: docker
+        run: docker compose logs || true
+
+      - name: Shutdown Integration Stack (always)
+        if: always()
+        working-directory: docker
+        run: docker compose down -v || true
+
+    outputs:
+      changed: ${{ steps.detect.outputs.changed }}
+      # Only the `simple` leg commits; the other leg's empty value does not overwrite it.
+      regen-sha: ${{ steps.regen.outputs.sha }}
+
+  publish:
+    name: Version & Publish (${{ github.ref_name }})
+    needs: [security-gate, generate]
+    runs-on: ubuntu-latest
+    env:
+      # Read by scripts/check-gated-commits.sh.
+      GATED_SHA: ${{ github.sha }}
+      # The only commit this run adds on top of GATED_SHA before semantic-release.
+      ALLOWED_SHAS: ${{ needs.generate.outputs.regen-sha }}
+      SECURITY_GATE_MODE: enforce   # keep in step with the security-gate job's `mode`
+    steps:
+      # semantic-release commits and pushes to a ruleset-protected branch; GITHUB_TOKEN
+      # cannot bypass a ruleset, so it runs as camunda-sdk-automation instead.
+      - name: Import secrets
+        id: secrets
+        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        with:
+          url: ${{ secrets.VAULT_ADDR }}
+          method: jwt
+          path: ${{ secrets.VAULT_JWT_PATH }}
+          role: ${{ secrets.VAULT_JWT_ROLE }}
+          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          exportEnv: false
+          secrets: |
+            secret/data/products/agentic-experience/github.com/apps/camunda/camunda-sdk-automation GITHUB_APP_ID | APP_ID ;
+            secret/data/products/agentic-experience/github.com/apps/camunda/camunda-sdk-automation GITHUB_APP_PRIVATE_KEY | APP_PRIVATE_KEY ;
+
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ steps.secrets.outputs.APP_ID }}
+          private-key: ${{ steps.secrets.outputs.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Configure committer identity
+        env:
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
+
+      # The checker must come from the commit the security gate checked, not from the
+      # branch tip it is checking: a commit merged since could otherwise change it.
+      # The check step runs it from $GATED_SCRIPTS.
+      - name: Load the release scripts from the gated commit
+        run: |
+          set -uo pipefail
+          dir="${RUNNER_TEMP}/gated"
+          mkdir -p "$dir"
+          if git archive "$GATED_SHA" scripts | tar -x -C "$dir"; then
+            echo "GATED_SCRIPTS=${dir}/scripts" >> "$GITHUB_ENV"
+          elif [ "$SECURITY_GATE_MODE" = "report" ]; then
+            echo "::warning::could not read scripts/ from ${GATED_SHA}; using the branch tip's (security gate in report mode; not blocking)"
+            echo "GATED_SCRIPTS=${GITHUB_WORKSPACE}/scripts" >> "$GITHUB_ENV"
+          else
+            echo "::error::could not read scripts/ from ${GATED_SHA}, the commit the security gate checked."
+            exit 1
+          fi
+
+      - name: Fetch remote refs for semantic-release
+        run: |
+          set -euo pipefail
+          git fetch origin '+refs/heads/*:refs/remotes/origin/*' --prune
+          git fetch origin '+refs/notes/*:refs/notes/*' || true
+          # The generate job may have pushed a commit (fix(gen): regenerate artifacts),
+          # advancing origin/main past our checkout. Reset to match so semantic-release
+          # doesn't refuse with "local branch is behind the remote one".
+          git reset --hard origin/${{ github.ref_name }}
+
+      # The reset above adopts the branch tip, which may hold commits merged after the
+      # security gate checked github.sha. Only release-automation commits may sit on top.
+      - name: Check the release only adds automation commits to the gated commit
+        run: bash "${GATED_SCRIPTS}/check-gated-commits.sh"
+
+      - name: Export stable line config
+        run: |
+          echo "CAMUNDA_SDK_CURRENT_STABLE_MAJOR=${{ vars['CAMUNDA_SDK_CURRENT_STABLE_MAJOR'] }}" >> $GITHUB_ENV
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Restore .NET dependencies
+        run: dotnet restore
+
+      - name: NuGet login (OIDC Trusted Publishing)
+        uses: NuGet/login@v1
+        id: nuget-login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Determine next version (dry-run)
+        id: next_version
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -e
+          node scripts/next-version.mjs > next-version.out 2>&1 || {
+            echo 'Semantic-release dry-run failed:'
+            cat next-version.out
+            exit 1
+          }
+          echo "semantic-release summary:"
+          grep -E '^(release_branch|release_channel|next_version)=' next-version.out || true
+          VER=$(grep -E '^next_version=' next-version.out | tail -n 1 | cut -d '=' -f2)
+          if [ -z "$VER" ]; then
+            echo "No release required"
+            echo "publish_needed=false" >> $GITHUB_OUTPUT
+            echo "version=" >> $GITHUB_OUTPUT
+          else
+            echo "Next version: $VER"
+            echo "publish_needed=true" >> $GITHUB_OUTPUT
+            echo "version=$VER" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Publish (semantic-release)
+        if: steps.next_version.outputs.publish_needed == 'true'
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: npx semantic-release
+
+      - name: Build Docs
+        if: github.ref_name == 'main'
+        run: bash scripts/build-docs.sh
+
+      - name: Deploy Docs
+        if: github.ref_name == 'main'
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          folder: docs/_site
+          branch: gh-pages
+
+      - name: Upload release analysis logs (always)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-analysis
+          path: |
+            next-version.out
+            release-assets/

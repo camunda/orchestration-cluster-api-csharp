@@ -1,0 +1,2009 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.OpenApi;
+using Microsoft.OpenApi.Reader;
+
+namespace Camunda.Orchestration.Sdk.Generator;
+
+/// <summary>
+/// Generates C# model classes and client methods from a bundled OpenAPI spec.
+/// Mirrors the JS SDK's generate-class-methods.ts pipeline.
+/// </summary>
+internal static class CSharpClientGenerator
+{
+    /// <summary>File name of the append-only enum value ledger, written into the output directory.</summary>
+    internal const string EnumLedgerFileName = "enum-values.json";
+
+    /// <summary>
+    /// Generate C# source files from the bundled OpenAPI spec.
+    /// </summary>
+    public static void Generate(string specPath, string metadataPath, string outputDir)
+    {
+        Console.WriteLine($"[generator] Reading spec from {specPath}");
+        Console.WriteLine($"[generator] Reading metadata from {metadataPath}");
+
+        using var fileStream = File.OpenRead(specPath);
+        var readResult = OpenApiModelFactory.LoadAsync(fileStream, OpenApiConstants.Json, new OpenApiReaderSettings()).GetAwaiter().GetResult();
+        var doc = readResult.Document
+            ?? throw new InvalidOperationException($"[generator] Failed to load OpenAPI document from {specPath}");
+
+        if (readResult.Diagnostic?.Errors is { Count: > 0 } errors)
+        {
+            foreach (var error in errors)
+                Console.Error.WriteLine($"[generator] OpenAPI error: {error.Message}");
+        }
+
+        var metadata = SpecMetadata.Load(metadataPath);
+        Console.WriteLine($"[generator] Metadata: {metadata.Operations.Count} operations, {metadata.SemanticKeys.Count} semantic keys");
+
+        Directory.CreateDirectory(outputDir);
+
+        // Stable enum member values (append-only ledger kept next to the generated output).
+        var enumLedgerPath = Path.Combine(outputDir, EnumLedgerFileName);
+        var enumLedger = EnumValueLedger.Load(enumLedgerPath);
+
+        // Load operation → example map (optional — generation succeeds without it)
+        var examplesDir = Path.GetFullPath(Path.Combine(outputDir, "..", "..", "..", "examples"));
+        var operationExamples = LoadOperationExamples(examplesDir);
+        if (operationExamples.Count > 0)
+            Console.WriteLine($"[generator] Loaded {operationExamples.Count} operation examples");
+
+        // Collect operations first — this also discovers inline schemas
+        var inlineSchemas = new Dictionary<string, IOpenApiSchema>();
+        var operations = CollectOperations(doc, metadata, inlineSchemas);
+
+        // Build set of schema names used as request bodies (ITenantIdSettable only applies to these)
+        var requestSchemaNames = BuildRequestSchemaNames(doc, operations);
+
+        // Generate models (component schemas + inline schemas)
+        var modelsCode = GenerateModels(doc, metadata, inlineSchemas, requestSchemaNames, enumLedger);
+        var modelsPath = Path.Combine(outputDir, "Models.Generated.cs");
+        SafeEmit.ScanGeneratedSource(modelsPath, modelsCode);
+        File.WriteAllText(modelsPath, modelsCode);
+        enumLedger.Save(enumLedgerPath);
+        Console.WriteLine($"[generator] Generated Models.Generated.cs ({doc.Components?.Schemas?.Count ?? 0} component schemas, {inlineSchemas.Count} inline schemas)");
+
+        // Generate client methods
+        var clientCode = GenerateClientMethods(operations, operationExamples);
+        var clientPath = Path.Combine(outputDir, "CamundaClient.Generated.cs");
+        SafeEmit.ScanGeneratedSource(clientPath, clientCode);
+        File.WriteAllText(clientPath, clientCode);
+        Console.WriteLine($"[generator] Generated CamundaClient.Generated.cs ({operations.Count} operations)");
+
+        // Generate spec hash constant — fail fast if missing or invalid
+        if (string.IsNullOrWhiteSpace(metadata.SpecHash) ||
+            !Regex.IsMatch(metadata.SpecHash, @"^sha256:[0-9a-fA-F]{64}$"))
+        {
+            throw new InvalidOperationException(
+                $"[generator] specHash is missing or invalid (expected sha256:<64 hex chars>): \"{metadata.SpecHash}\"");
+        }
+
+        var specHashCode = GenerateSpecHash(metadata.SpecHash);
+        var specHashPath = Path.Combine(outputDir, "SpecHash.Generated.cs");
+        SafeEmit.ScanGeneratedSource(specHashPath, specHashCode);
+        File.WriteAllText(specHashPath, specHashCode);
+        Console.WriteLine($"[generator] Generated SpecHash.Generated.cs (specHash: {metadata.SpecHash})");
+    }
+
+    private static List<OperationMeta> CollectOperations(OpenApiDocument doc, SpecMetadata metadata, Dictionary<string, IOpenApiSchema> inlineSchemas)
+    {
+        var ops = new List<OperationMeta>();
+        var (oneOfParents, _, _) = BuildOneOfMaps(doc);
+
+        foreach (var (path, pathItem) in doc.Paths)
+        {
+            if (pathItem.Operations is not { } pathOps)
+                continue;
+            foreach (var (verb, op) in pathOps)
+            {
+                if (string.IsNullOrEmpty(op.OperationId))
+                    continue;
+
+                var opId = SanitizeOperationId(op.OperationId);
+                var parameters = op.Parameters ?? (IList<IOpenApiParameter>)Array.Empty<IOpenApiParameter>();
+                var pathParams = parameters
+                    .Where(p => p.In == ParameterLocation.Path)
+                    .Select(p => new ParamMeta(RequireParameterName(p, op.OperationId), MapType(p.Schema), true))
+                    .ToList();
+                var queryParams = parameters
+                    .Where(p => p.In == ParameterLocation.Query)
+                    .OrderByDescending(p => p.Required)
+                    .Select(p => new ParamMeta(RequireParameterName(p, op.OperationId), MapType(p.Schema), p.Required))
+                    .ToList();
+
+                var hasBody = op.RequestBody?.Content?.Any(c =>
+                    (c.Key.Contains("json", StringComparison.OrdinalIgnoreCase) && c.Value.Schema != null) ||
+                    c.Key.Contains("multipart", StringComparison.OrdinalIgnoreCase)) == true;
+
+                var bodySchemaRef = hasBody ? GetBodySchemaRef(op) : null;
+                var responseSchemaRef = GetResponseSchemaRef(doc, op);
+
+                // Use pre-computed metadata for behavioral flags
+                var metaEntry = metadata.GetOperation(op.OperationId);
+                var isEventual = metaEntry?.EventuallyConsistent ?? false;
+                var isMultipart = op.RequestBody?.Content?.Any(c =>
+                    c.Key.Contains("multipart", StringComparison.OrdinalIgnoreCase)) == true;
+
+                var bodyTypeName = bodySchemaRef ?? (hasBody ? opId + "Request" : null);
+                var responseTypeName = responseSchemaRef ?? "object";
+
+                // Collect inline request body schema (no $ref → needs a generated class)
+                if (hasBody && bodySchemaRef == null && !isMultipart && bodyTypeName != null)
+                {
+                    var inlineBodySchema = GetInlineBodySchema(op);
+                    if (inlineBodySchema != null)
+                    {
+                        // For inline oneOf bodies, try to find a matching component oneOf schema
+                        if (inlineBodySchema.OneOf is { Count: > 0 })
+                        {
+                            var matchingComponent = FindMatchingOneOfComponent(doc, inlineBodySchema, oneOfParents);
+                            if (matchingComponent != null)
+                            {
+                                bodyTypeName = matchingComponent;
+                                // Don't add inline schema — use the component schema instead
+                            }
+                            else if (!ComponentSchemaExists(doc, bodyTypeName))
+                            {
+                                inlineSchemas.TryAdd(bodyTypeName, inlineBodySchema);
+                            }
+                        }
+                        else if (!ComponentSchemaExists(doc, bodyTypeName))
+                        {
+                            inlineSchemas.TryAdd(bodyTypeName, inlineBodySchema);
+                        }
+                    }
+                }
+
+                // Collect inline response schema (no $ref → needs a generated class)
+                if (responseSchemaRef != null && !ComponentSchemaExists(doc, responseSchemaRef))
+                {
+                    var inlineRespSchema = GetInlineResponseSchema(op);
+                    if (inlineRespSchema != null)
+                        inlineSchemas.TryAdd(responseSchemaRef, inlineRespSchema);
+                }
+
+                // Detect optional plural `tenantIds` array in the request body.
+                // Self-contained here (rather than via spec-metadata) so this fix
+                // does not require a camunda-schema-bundler release. See issue #123.
+                var hasOptionalTenantIdsInBody = false;
+                if (hasBody && !isMultipart)
+                {
+                    var bodySchema = ResolveRequestBodySchema(doc, op);
+                    if (bodySchema != null)
+                        hasOptionalTenantIdsInBody = HasOptionalTenantIdsArrayInAnyVariant(bodySchema, doc);
+                }
+
+                ops.Add(new OperationMeta
+                {
+                    OperationId = opId,
+                    OriginalOperationId = op.OperationId,
+                    Verb = verb,
+                    Path = path,
+                    PathParams = pathParams,
+                    QueryParams = queryParams,
+                    HasBody = hasBody,
+                    IsMultipart = isMultipart,
+                    BodyTypeName = bodyTypeName,
+                    ResponseTypeName = responseTypeName,
+                    IsVoidResponse = responseSchemaRef == null && GetSuccessStatusCode(op) is 204 or 202,
+                    IsEventuallyConsistent = isEventual,
+                    HasOptionalTenantIdInBody = metaEntry?.OptionalTenantIdInBody ?? false,
+                    HasOptionalTenantIdsInBody = hasOptionalTenantIdsInBody,
+                    Summary = op.Summary,
+                    Description = op.Description,
+                    Tags = op.Tags?.Select(t => t.Name ?? string.Empty).ToList() ?? [],
+                    IsExemptFromBackpressure = IsExempt(opId),
+                    IsBinaryResponse = responseTypeName == "byte[]",
+                });
+            }
+        }
+
+        ops.Sort((a, b) => string.Compare(a.OperationId, b.OperationId, StringComparison.Ordinal));
+        return ops;
+    }
+
+    private static string? GetBodySchemaRef(OpenApiOperation op)
+    {
+        var content = op.RequestBody?.Content;
+        if (content == null)
+            return null;
+
+        foreach (var (_, mediaType) in content)
+        {
+            if (GetRefId(mediaType.Schema) != null)
+                return SanitizeTypeName(GetRefId(mediaType.Schema)!);
+            // For multipart, we generate a special type
+        }
+        return null;
+    }
+
+    private static string? GetResponseSchemaRef(OpenApiDocument doc, OpenApiOperation op)
+    {
+        if (op.Responses == null)
+            return null;
+        foreach (var (code, response) in op.Responses)
+        {
+            if (!code.StartsWith('2'))
+                continue;
+            if (response.Content == null || response.Content.Count == 0)
+                return null;
+
+            foreach (var (contentType, mediaType) in response.Content)
+            {
+                // Binary (octet-stream) responses return byte[]
+                if (contentType.Contains("octet-stream", StringComparison.OrdinalIgnoreCase))
+                    return "byte[]";
+
+                // Resolve $ref before checking format so that referenced
+                // schemas with format: binary are detected correctly.
+                var schema = mediaType.Schema;
+                var refId = GetRefId(schema);
+                if (refId != null
+                    && doc.Components?.Schemas != null
+                    && doc.Components.Schemas.TryGetValue(refId, out var resolved))
+                {
+                    if (resolved.Format == "binary")
+                        return "byte[]";
+                    return SanitizeTypeName(refId);
+                }
+
+                if (schema?.Format == "binary")
+                    return "byte[]";
+
+                // Preserve the original stable/9 response type logic for non-binary schemas.
+                if (GetRefId(mediaType.Schema) != null)
+                    return SanitizeTypeName(GetRefId(mediaType.Schema)!);
+                if (SchemaTypeName(mediaType.Schema) == "object" || mediaType.Schema?.Properties?.Count > 0)
+                    return SanitizeOperationId(op.OperationId!) + "Response";
+            }
+        }
+        return null;
+    }
+
+    private static IOpenApiSchema? GetInlineBodySchema(OpenApiOperation op)
+    {
+        var content = op.RequestBody?.Content;
+        if (content == null)
+            return null;
+        foreach (var (ct, mediaType) in content)
+        {
+            if (!ct.Contains("json", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (GetRefId(mediaType.Schema) == null)
+                return mediaType.Schema;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Returns the JSON request body schema for an operation, resolving a
+    /// component <c>$ref</c> against the document. Returns the inline schema
+    /// when no <c>$ref</c> is present.
+    /// </summary>
+    private static IOpenApiSchema? ResolveRequestBodySchema(OpenApiDocument doc, OpenApiOperation op)
+    {
+        var content = op.RequestBody?.Content;
+        if (content == null)
+            return null;
+        foreach (var (ct, mediaType) in content)
+        {
+            if (!ct.Contains("json", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (mediaType.Schema == null)
+                continue;
+            if (GetRefId(mediaType.Schema) != null
+                && doc.Components?.Schemas != null
+                && doc.Components.Schemas.TryGetValue(GetRefId(mediaType.Schema)!, out var resolved))
+                return resolved;
+            return mediaType.Schema;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// True if the schema (or every variant in a <c>oneOf</c>/<c>anyOf</c>) has
+    /// an optional <c>tenantIds: array</c> property. Mirrors the JS hook
+    /// <c>collectOpsWithOptionalTenantIdsArray</c> introduced in
+    /// orchestration-cluster-api-js#171.
+    /// </summary>
+    private static bool HasOptionalTenantIdsArrayInAnyVariant(IOpenApiSchema schema, OpenApiDocument doc)
+    {
+        var variants = schema.OneOf?.Count > 0 ? schema.OneOf : (schema.AnyOf?.Count > 0 ? schema.AnyOf : null);
+        if (variants is { Count: > 0 })
+        {
+            foreach (var v in variants)
+            {
+                var resolved = GetRefId(v) != null
+                    && doc.Components?.Schemas != null
+                    && doc.Components.Schemas.TryGetValue(GetRefId(v)!, out var r)
+                    ? r
+                    : v;
+                if (!HasOptionalTenantIdsArrayDirect(resolved, doc))
+                    return false;
+            }
+            return true;
+        }
+        return HasOptionalTenantIdsArrayDirect(schema, doc);
+    }
+
+    private static bool HasOptionalTenantIdsArrayDirect(IOpenApiSchema schema, OpenApiDocument? doc = null)
+    {
+        var properties = new Dictionary<string, IOpenApiSchema>(
+            schema.Properties ?? new Dictionary<string, IOpenApiSchema>());
+        var required = new HashSet<string>(
+            schema.Required ?? new HashSet<string>());
+        // Resolve and flatten allOf transitively — a schema that composes
+        // `tenantIds` through a nested allOf chain would otherwise be missed.
+        FlattenAllOf(schema, doc, properties, required);
+        if (!properties.TryGetValue("tenantIds", out var tenantIdsProp))
+            return false;
+        if (required.Contains("tenantIds"))
+            return false;
+        return SchemaTypeName(tenantIdsProp) == "array";
+    }
+
+    private static IOpenApiSchema? GetInlineResponseSchema(OpenApiOperation op)
+    {
+        if (op.Responses == null)
+            return null;
+        foreach (var (code, response) in op.Responses)
+        {
+            if (!code.StartsWith('2'))
+                continue;
+            if (response.Content == null)
+                continue;
+            foreach (var (_, mediaType) in response.Content)
+            {
+                if (GetRefId(mediaType.Schema) == null &&
+                    (SchemaTypeName(mediaType.Schema) == "object" || mediaType.Schema?.Properties?.Count > 0))
+                    return mediaType.Schema;
+            }
+        }
+        return null;
+    }
+
+    private static int? GetSuccessStatusCode(OpenApiOperation op)
+    {
+        if (op.Responses == null)
+            return null;
+        foreach (var (code, _) in op.Responses)
+        {
+            if (int.TryParse(code, out var val) && val is >= 200 and < 300)
+                return val;
+        }
+        return null;
+    }
+
+    private static bool IsExempt(string opId) =>
+        opId is "CompleteJob" or "FailJob" or "ThrowJobError" or "CompleteUserTask";
+
+    /// <summary>
+    /// Check if a type name corresponds to an existing component schema
+    /// (accounting for SanitizeTypeName transformation).
+    /// </summary>
+    private static bool ComponentSchemaExists(OpenApiDocument doc, string sanitizedTypeName)
+    {
+        if (doc.Components?.Schemas == null)
+            return false;
+        return doc.Components.Schemas.Keys.Any(k => SanitizeTypeName(k) == sanitizedTypeName);
+    }
+
+    /// <summary>
+    /// Build maps of oneOf parent→variant relationships for component schemas.
+    /// Only includes schemas where ALL oneOf entries are $refs to non-primitive types.
+    /// Also collects discriminator info (property name + value mapping) for schemas that declare one.
+    /// </summary>
+    private static (Dictionary<string, List<string>> oneOfParents, Dictionary<string, string> variantToParent, Dictionary<string, (string PropertyName, Dictionary<string, string> ValueToVariant)> discriminators) BuildOneOfMaps(OpenApiDocument doc)
+    {
+        var oneOfParents = new Dictionary<string, List<string>>();
+        var variantToParent = new Dictionary<string, string>();
+        var discriminators = new Dictionary<string, (string PropertyName, Dictionary<string, string> ValueToVariant)>();
+
+        if (doc.Components?.Schemas == null)
+            return (oneOfParents, variantToParent, discriminators);
+
+        foreach (var (name, schema) in doc.Components.Schemas)
+        {
+            if (schema.OneOf is not { Count: > 0 })
+                continue;
+
+            // Check: all variants must be $refs to schemas that generate as classes (not primitives)
+            var allRefsToClasses = schema.OneOf.All(v =>
+                GetRefId(v) != null &&
+                doc.Components.Schemas.TryGetValue(GetRefId(v)!, out var refSchema) &&
+                !IsPrimitiveSchemaResolved(refSchema, doc));
+
+            if (!allRefsToClasses)
+                continue;
+
+            var parentName = SanitizeTypeName(name);
+            var variants = schema.OneOf
+                .Where(v => GetRefId(v) != null)
+                .Select(v => SanitizeTypeName(GetRefId(v)!))
+                .ToList();
+
+            oneOfParents[parentName] = variants;
+            foreach (var v in variants)
+                variantToParent.TryAdd(v, parentName);
+
+            // Collect discriminator mapping if present
+            if (schema.Discriminator is { PropertyName: { Length: > 0 } } disc && disc.Mapping?.Count > 0)
+            {
+                var valueToVariant = new Dictionary<string, string>();
+                foreach (var (discValue, mappingRef) in disc.Mapping)
+                {
+                    var schemaName = mappingRef?.Reference?.Id;
+                    if (schemaName != null)
+                        valueToVariant[discValue] = SanitizeTypeName(schemaName);
+                }
+                discriminators[parentName] = (disc.PropertyName, valueToVariant);
+            }
+        }
+
+        return (oneOfParents, variantToParent, discriminators);
+    }
+
+    /// <summary>
+    /// For an inline oneOf body schema, find a matching component oneOf schema
+    /// by comparing the required fields of inline variants to component variants.
+    /// </summary>
+    private static string? FindMatchingOneOfComponent(
+        OpenApiDocument doc,
+        IOpenApiSchema inlineSchema,
+        Dictionary<string, List<string>> oneOfParents)
+    {
+        if (inlineSchema.OneOf is not { Count: > 0 })
+            return null;
+        if (doc.Components?.Schemas == null)
+            return null;
+
+        // Collect required field sets from inline variants
+        var inlineRequiredSets = inlineSchema.OneOf
+            .Select(v => new HashSet<string>(v.Required ?? (ISet<string>)new HashSet<string>()))
+            .Where(s => s.Count > 0)
+            .ToList();
+
+        if (inlineRequiredSets.Count != inlineSchema.OneOf.Count || inlineRequiredSets.Count == 0)
+            return null;
+
+        // Search component oneOf schemas for matching required fields
+        foreach (var (parentName, variantNames) in oneOfParents)
+        {
+            if (variantNames.Count != inlineRequiredSets.Count)
+                continue;
+
+            // Get the required fields from each component variant
+            var componentRequiredSets = new List<HashSet<string>>();
+            bool allResolved = true;
+            foreach (var variantName in variantNames)
+            {
+                // Find the original schema name
+                var entry = doc.Components.Schemas.FirstOrDefault(kv => SanitizeTypeName(kv.Key) == variantName);
+                if (entry.Value == null)
+                { allResolved = false; break; }
+                componentRequiredSets.Add(new HashSet<string>(entry.Value.Required ?? (ISet<string>)new HashSet<string>()));
+            }
+            if (!allResolved)
+                continue;
+
+            // Check if the required field sets match (in any order)
+            var matched = new bool[inlineRequiredSets.Count];
+            bool allMatched = true;
+            foreach (var componentSet in componentRequiredSets)
+            {
+                bool found = false;
+                for (int i = 0; i < inlineRequiredSets.Count; i++)
+                {
+                    if (!matched[i] && componentSet.SetEquals(inlineRequiredSets[i]))
+                    {
+                        matched[i] = true;
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found)
+                { allMatched = false; break; }
+            }
+
+            if (allMatched)
+                return parentName;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// For a oneOf schema with mixed primitive/class variants (FilterProperty pattern),
+    /// finds and returns the resolved schema of the non-primitive variant.
+    /// Returns null if the pattern doesn't match (e.g. all variants are primitive).
+    /// </summary>
+    private static IOpenApiSchema? FindNonPrimitiveOneOfVariant(IOpenApiSchema schema, OpenApiDocument doc)
+    {
+        if (schema.OneOf is not { Count: 2 })
+            return null;
+
+        foreach (var variant in schema.OneOf)
+        {
+            // Resolve $ref if present
+            var resolved = GetRefId(variant) != null && doc.Components?.Schemas != null
+                && doc.Components.Schemas.TryGetValue(GetRefId(variant)!, out var refSchema)
+                ? refSchema : variant;
+
+            // Skip primitive variants (inline primitives or allOf-wrapped primitives/enums)
+            if (IsPrimitiveSchemaResolved(resolved, doc))
+                continue;
+
+            // This is the non-primitive (class) variant
+            return resolved;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Build a set of schema type names that are used as request bodies.
+    /// Includes oneOf variant names when a parent is used as a body type.
+    /// </summary>
+    private static HashSet<string> BuildRequestSchemaNames(
+        OpenApiDocument doc, List<OperationMeta> operations)
+    {
+        var (oneOfParents, _, _) = BuildOneOfMaps(doc);
+        var names = new HashSet<string>();
+
+        foreach (var op in operations)
+        {
+            if (op.BodyTypeName == null)
+                continue;
+            names.Add(op.BodyTypeName);
+
+            // If the body type is a oneOf parent, include all its variants
+            if (oneOfParents.TryGetValue(op.BodyTypeName, out var variants))
+            {
+                foreach (var v in variants)
+                    names.Add(v);
+            }
+        }
+
+        return names;
+    }
+
+    private static string GenerateModels(OpenApiDocument doc, SpecMetadata metadata, Dictionary<string, IOpenApiSchema> inlineSchemas, HashSet<string> requestSchemaNames, EnumValueLedger enumLedger)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("// <auto-generated />");
+        sb.AppendLine("// Generated from OpenAPI spec. DO NOT EDIT.");
+        sb.AppendLine();
+        sb.AppendLine("#nullable enable");
+        sb.AppendLine();
+        sb.AppendLine("using System.Text.Json.Serialization;");
+        sb.AppendLine();
+        sb.AppendLine("namespace Camunda.Orchestration.Sdk;");
+        sb.AppendLine();
+
+        if (doc.Components?.Schemas == null)
+            return sb.ToString();
+
+        var (oneOfParents, variantToParent, discriminators) = BuildOneOfMaps(doc);
+
+        foreach (var (name, schema) in doc.Components.Schemas.OrderBy(kv => kv.Key))
+        {
+            var typeName = SanitizeTypeName(name);
+
+            // Skip array-type component schemas — they are resolved inline in MapType
+            if (SchemaTypeName(schema) == "array")
+                continue;
+
+            // Union of semantic keys — generate with implicit conversion operators and cross-type equality
+            if (metadata.IsSemanticKeyUnion(name))
+            {
+                var branches = metadata.GetSemanticKeyUnionBranches(name)!;
+                GenerateSemanticKeyUnionStruct(sb, typeName, schema, doc, branches);
+                continue;
+            }
+
+            // Skip schemas that are semantic keys or primitive scalars — generate as domain structs
+            if (metadata.IsSemanticKey(name) || IsPrimitiveSchemaResolved(schema, doc))
+            {
+                GenerateDomainStruct(sb, typeName, schema, doc);
+                continue;
+            }
+
+            if (schema.Enum?.Count > 0 && SchemaTypeName(schema) == "string")
+            {
+                // Generate enum
+                sb.AppendLine($"/// <summary>");
+                AppendXmlDocLines(sb, schema.Description ?? name, "");
+                sb.AppendLine($"/// </summary>");
+                sb.AppendLine($"[JsonConverter(typeof(JsonStringEnumConverter))]");
+                sb.AppendLine($"public enum {typeName}");
+                sb.AppendLine("{");
+                var wireValues = EnumStringValues(schema).ToList();
+                var numbers = enumLedger.Assign(typeName, wireValues);
+                for (var i = 0; i < wireValues.Count; i++)
+                {
+                    var e = wireValues[i];
+                    var enumName = ToPascalCase(e);
+                    var deprecatedVersion = metadata.GetDeprecatedEnumMemberVersion(name, e);
+                    if (deprecatedVersion != null)
+                    {
+                        sb.AppendLine($"    [Obsolete(\"Deprecated since {deprecatedVersion}\")]");
+                    }
+                    sb.AppendLine($"    [JsonPropertyName(\"{SafeEmit.SafeCSharpStringLiteral(e)}\")]");
+                    sb.AppendLine($"    {enumName} = {numbers[i]},");
+                }
+                sb.AppendLine("}");
+                sb.AppendLine();
+                continue;
+            }
+
+            // oneOf parent schemas → abstract class with [JsonDerivedType] attributes
+            if (oneOfParents.TryGetValue(typeName, out var variants))
+            {
+                sb.AppendLine($"/// <summary>");
+                AppendXmlDocLines(sb, schema.Description ?? name, "");
+                sb.AppendLine($"/// </summary>");
+                sb.AppendLine($"/// <remarks>");
+                sb.AppendLine($"/// Use one of the following concrete types:");
+                sb.AppendLine($"/// <list type=\"bullet\">");
+                foreach (var variant in variants)
+                    sb.AppendLine($"/// <item><description><see cref=\"{variant}\"/></description></item>");
+                sb.AppendLine($"/// </list>");
+                sb.AppendLine($"/// </remarks>");
+                foreach (var variant in variants)
+                    sb.AppendLine($"/// <seealso cref=\"{variant}\"/>");
+                if (discriminators.TryGetValue(typeName, out var disc))
+                    sb.AppendLine($"[JsonPolymorphic(TypeDiscriminatorPropertyName = \"{SafeEmit.SafeCSharpStringLiteral(disc.PropertyName)}\")]");
+                foreach (var variant in variants)
+                {
+                    if (disc.ValueToVariant != null)
+                    {
+                        var matchingEntry = disc.ValueToVariant.FirstOrDefault(kv => kv.Value == variant);
+                        if (matchingEntry.Key != null)
+                        {
+                            sb.AppendLine($"[JsonDerivedType(typeof({variant}), \"{SafeEmit.SafeCSharpStringLiteral(matchingEntry.Key)}\")]");
+                            continue;
+                        }
+                    }
+                    sb.AppendLine($"[JsonDerivedType(typeof({variant}))]");
+                }
+                sb.AppendLine($"public abstract class {typeName} {{ }}");
+                sb.AppendLine();
+                continue;
+            }
+
+            // oneOf with mixed primitive/class variants (FilterProperty pattern)
+            // → generate class using properties from the non-primitive (advanced filter) variant
+            if (schema.OneOf is { Count: > 0 } && !oneOfParents.ContainsKey(typeName))
+            {
+                var classVariantSchema = FindNonPrimitiveOneOfVariant(schema, doc);
+                if (classVariantSchema != null)
+                {
+                    sb.AppendLine($"/// <summary>");
+                    AppendXmlDocLines(sb, schema.Description ?? name, "");
+                    sb.AppendLine($"/// </summary>");
+                    sb.AppendLine($"public sealed class {typeName}");
+                    sb.AppendLine("{");
+
+                    var filterRequired = new HashSet<string>(
+                        classVariantSchema.Required ?? new HashSet<string>());
+                    var filterProperties = new Dictionary<string, IOpenApiSchema>();
+
+                    // Collect properties from the variant, including allOf composition
+                    // (transitively — see FlattenAllOf).
+                    if (classVariantSchema.Properties != null)
+                    {
+                        foreach (var (propName, propSchema) in classVariantSchema.Properties)
+                            filterProperties.TryAdd(propName, propSchema);
+                    }
+                    FlattenAllOf(classVariantSchema, doc, filterProperties, filterRequired);
+
+                    foreach (var (propName, propSchema) in filterProperties)
+                    {
+                        var csharpType = MapType(propSchema, doc);
+                        var csharpPropName = ToPascalCase(propName);
+                        var isRequired = filterRequired.Contains(propName);
+                        var isNullable = IsNullable(propSchema);
+
+                        if ((!isRequired || isNullable) && !csharpType.EndsWith('?'))
+                            csharpType += "?";
+
+                        if (!string.IsNullOrEmpty(propSchema.Description))
+                        {
+                            sb.AppendLine($"    /// <summary>");
+                            AppendXmlDocLines(sb, propSchema.Description);
+                            sb.AppendLine($"    /// </summary>");
+                        }
+
+                        sb.AppendLine($"    [JsonPropertyName(\"{SafeEmit.SafeCSharpStringLiteral(propName)}\")]");
+                        var initializer = IsReferenceType(csharpType, doc) ? " = null!;" : "";
+                        sb.AppendLine($"    public {csharpType} {csharpPropName} {{ get; set; }}{initializer}");
+                        sb.AppendLine();
+                    }
+
+                    sb.AppendLine("}");
+                    sb.AppendLine();
+                    continue;
+                }
+            }
+
+            // Determine if this class is a variant of a oneOf parent
+            var baseClass = variantToParent.TryGetValue(typeName, out var parent) ? $" : {parent}" : "";
+
+            // Check if this class has an optional tenantId property AND is used as a request body
+            var tenantIdInfo = requestSchemaNames.Contains(typeName) ? GetOptionalTenantIdInfo(schema, doc) : null;
+            var tenantIdsInfo = requestSchemaNames.Contains(typeName) ? GetOptionalTenantIdsInfo(schema, doc) : null;
+            var tenantFilterGuard = tenantIdsInfo != null ? GetTenantFilterGuardInfo(schema, doc) : null;
+            var ifaceList = new List<string>();
+            if (tenantIdInfo != null)
+                ifaceList.Add("global::Camunda.Orchestration.Sdk.ITenantIdSettable");
+            if (tenantIdsInfo != null)
+                ifaceList.Add("global::Camunda.Orchestration.Sdk.ITenantIdsSettable");
+            var interfaces = ifaceList.Count == 0
+                ? ""
+                : (baseClass != "" ? ", " + string.Join(", ", ifaceList) : " : " + string.Join(", ", ifaceList));
+
+            // Generate class
+            sb.AppendLine($"/// <summary>");
+            AppendXmlDocLines(sb, schema.Description ?? name, "");
+            sb.AppendLine($"/// </summary>");
+            sb.AppendLine($"public sealed class {typeName}{baseClass}{interfaces}");
+            sb.AppendLine("{");
+
+            var required = new HashSet<string>(schema.Required ?? new HashSet<string>());
+            var properties = new Dictionary<string, IOpenApiSchema>(
+                schema.Properties ?? new Dictionary<string, IOpenApiSchema>());
+
+            // Handle allOf composition (transitively — see FlattenAllOf).
+            FlattenAllOf(schema, doc, properties, required);
+
+            // If this type is a variant of a polymorphic parent, skip the discriminator
+            // property — it is managed by [JsonPolymorphic] on the base class and
+            // re-declaring it on the derived type causes a conflict on .NET 10+.
+            string? discriminatorPropToSkip = null;
+            if (parent != null && discriminators.TryGetValue(parent, out var parentDisc))
+                discriminatorPropToSkip = parentDisc.PropertyName;
+
+            foreach (var (propName, propSchema) in properties)
+            {
+                if (propName == discriminatorPropToSkip)
+                    continue;
+
+                var csharpType = MapType(propSchema, doc);
+                var csharpPropName = ToPascalCase(propName);
+                var isRequired = required.Contains(propName);
+                var isNullable = IsNullable(propSchema);
+
+                if ((!isRequired || isNullable) && !csharpType.EndsWith('?'))
+                    csharpType += "?";
+
+                if (!string.IsNullOrEmpty(propSchema.Description))
+                {
+                    sb.AppendLine($"    /// <summary>");
+                    AppendXmlDocLines(sb, propSchema.Description);
+                    sb.AppendLine($"    /// </summary>");
+                }
+
+                sb.AppendLine($"    [JsonPropertyName(\"{SafeEmit.SafeCSharpStringLiteral(propName)}\")]");
+                var initializer = IsReferenceType(csharpType, doc) ? " = null!;" : "";
+                sb.AppendLine($"    public {csharpType} {csharpPropName} {{ get; set; }}{initializer}");
+                sb.AppendLine();
+            }
+
+            if (tenantIdInfo != null)
+                EmitSetDefaultTenantIdMethod(sb, tenantIdInfo.Value);
+            if (tenantIdsInfo != null)
+                EmitSetDefaultTenantIdsMethod(sb, tenantIdsInfo.Value, tenantFilterGuard);
+
+            sb.AppendLine("}");
+            sb.AppendLine();
+        }
+
+        // Generate classes for inline schemas (request/response bodies without $ref)
+        foreach (var (typeName, schema) in inlineSchemas.OrderBy(kv => kv.Key))
+        {
+            GenerateClass(sb, typeName, schema, doc, requestSchemaNames.Contains(typeName));
+        }
+
+        return sb.ToString();
+    }
+
+    private static void GenerateClass(StringBuilder sb, string typeName, IOpenApiSchema schema, OpenApiDocument? doc = null, bool isRequestSchema = false)
+    {
+        var tenantIdInfo = isRequestSchema ? GetOptionalTenantIdInfo(schema, doc) : null;
+        var tenantIdsInfo = isRequestSchema ? GetOptionalTenantIdsInfo(schema, doc) : null;
+        var tenantFilterGuard = tenantIdsInfo != null ? GetTenantFilterGuardInfo(schema, doc) : null;
+        var ifaceList = new List<string>();
+        if (tenantIdInfo != null)
+            ifaceList.Add("global::Camunda.Orchestration.Sdk.ITenantIdSettable");
+        if (tenantIdsInfo != null)
+            ifaceList.Add("global::Camunda.Orchestration.Sdk.ITenantIdsSettable");
+        var interfaces = ifaceList.Count == 0 ? "" : " : " + string.Join(", ", ifaceList);
+
+        sb.AppendLine($"/// <summary>");
+        AppendXmlDocLines(sb, schema.Description ?? typeName, "");
+        sb.AppendLine($"/// </summary>");
+        sb.AppendLine($"public sealed class {typeName}{interfaces}");
+        sb.AppendLine("{");
+
+        var required = new HashSet<string>(schema.Required ?? new HashSet<string>());
+        var properties = new Dictionary<string, IOpenApiSchema>(
+            schema.Properties ?? new Dictionary<string, IOpenApiSchema>());
+
+        // Handle allOf composition (transitively — see FlattenAllOf).
+        FlattenAllOf(schema, doc, properties, required);
+
+        foreach (var (propName, propSchema) in properties)
+        {
+            var csharpType = MapType(propSchema, doc);
+            var csharpPropName = ToPascalCase(propName);
+            var isRequired = required.Contains(propName);
+            var isNullable = IsNullable(propSchema);
+
+            if ((!isRequired || isNullable) && !csharpType.EndsWith('?'))
+                csharpType += "?";
+
+            if (!string.IsNullOrEmpty(propSchema.Description))
+            {
+                sb.AppendLine($"    /// <summary>");
+                AppendXmlDocLines(sb, propSchema.Description);
+                sb.AppendLine($"    /// </summary>");
+            }
+
+            sb.AppendLine($"    [JsonPropertyName(\"{SafeEmit.SafeCSharpStringLiteral(propName)}\")]");
+            var initializer = IsReferenceType(csharpType, doc) ? " = null!;" : "";
+            sb.AppendLine($"    public {csharpType} {csharpPropName} {{ get; set; }}{initializer}");
+            sb.AppendLine();
+        }
+
+        if (tenantIdInfo != null)
+            EmitSetDefaultTenantIdMethod(sb, tenantIdInfo.Value);
+        if (tenantIdsInfo != null)
+            EmitSetDefaultTenantIdsMethod(sb, tenantIdsInfo.Value, tenantFilterGuard);
+
+        sb.AppendLine("}");
+        sb.AppendLine();
+    }
+
+    /// <summary>
+    /// Generates a strongly-typed readonly record struct for a primitive schema
+    /// (nominal/branded type pattern — C# equivalent of TypeScript's branded types).
+    /// </summary>
+    private static void GenerateDomainStruct(StringBuilder sb, string typeName, IOpenApiSchema schema, OpenApiDocument doc)
+    {
+        var underlyingType = GetUnderlyingPrimitiveType(schema, doc);
+        var isString = underlyingType == "string";
+        var interfaceName = isString ? "global::Camunda.Orchestration.Sdk.ICamundaKey" : "global::Camunda.Orchestration.Sdk.ICamundaLongKey";
+        var (pattern, minLength, maxLength) = isString ? GetConstraints(schema, doc) : (null, null, null);
+
+        sb.AppendLine($"/// <summary>");
+        AppendXmlDocLines(sb, schema.Description ?? $"Strongly-typed wrapper for {typeName}.", "");
+        sb.AppendLine($"/// </summary>");
+        sb.AppendLine($"public readonly record struct {typeName} : {interfaceName}");
+        sb.AppendLine("{");
+
+        // Value property
+        sb.AppendLine($"    /// <summary>The underlying {underlyingType} value.</summary>");
+        sb.AppendLine($"    public {underlyingType} Value {{ get; }}");
+        sb.AppendLine();
+
+        // Private constructor
+        sb.AppendLine($"    private {typeName}({underlyingType} value) => Value = value;");
+        sb.AppendLine();
+
+        // AssumeExists factory
+        sb.AppendLine($"    /// <summary>");
+        sb.AppendLine($"    /// Creates a <see cref=\"{typeName}\"/> from a raw {underlyingType} value.");
+        sb.AppendLine($"    /// Use this when side-loading values not received from an API call.");
+        sb.AppendLine($"    /// </summary>");
+        sb.AppendLine($"    public static {typeName} AssumeExists({underlyingType} value)");
+        sb.AppendLine("    {");
+
+        if (isString)
+        {
+            // Build AssertConstraints call
+            var constraintArgs = new List<string> { "value", $"\"{typeName}\"" };
+            if (pattern != null)
+                constraintArgs.Add($"pattern: @\"{pattern.Replace("\"", "\"\"")}\"");
+            if (minLength != null)
+                constraintArgs.Add($"minLength: {minLength}");
+            if (maxLength != null)
+                constraintArgs.Add($"maxLength: {maxLength}");
+
+            sb.AppendLine($"        global::Camunda.Orchestration.Sdk.CamundaKeyValidation.AssertConstraints({string.Join(", ", constraintArgs)});");
+        }
+
+        sb.AppendLine($"        return new {typeName}(value);");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+
+        // IsValid static method
+        if (isString)
+        {
+            var checkArgs = new List<string> { "value" };
+            if (pattern != null)
+                checkArgs.Add($"pattern: @\"{pattern.Replace("\"", "\"\"")}\"");
+            if (minLength != null)
+                checkArgs.Add($"minLength: {minLength}");
+            if (maxLength != null)
+                checkArgs.Add($"maxLength: {maxLength}");
+
+            sb.AppendLine($"    /// <summary>Returns true if the value satisfies this type's constraints.</summary>");
+            sb.AppendLine($"    public static bool IsValid(string value) =>");
+            sb.AppendLine($"        global::Camunda.Orchestration.Sdk.CamundaKeyValidation.CheckConstraints({string.Join(", ", checkArgs)});");
+            sb.AppendLine();
+        }
+
+        // ToString override
+        sb.AppendLine($"    /// <inheritdoc />");
+        sb.AppendLine($"    public override string ToString() => Value.ToString()!;");
+
+        sb.AppendLine("}");
+        sb.AppendLine();
+    }
+
+    /// <summary>
+    /// Generates a strongly-typed readonly record struct for a schema that is a union of
+    /// semantic key types (e.g. ScopeKey = ProcessInstanceKey | ElementInstanceKey).
+    /// Emits implicit conversion operators from each branch type and cross-type == / != overloads
+    /// so that branch values are directly assignable and comparable without casting.
+    /// </summary>
+    private static void GenerateSemanticKeyUnionStruct(StringBuilder sb, string typeName,
+       IOpenApiSchema schema, OpenApiDocument doc, List<string> branchTypeNames)
+    {
+        var (pattern, minLength, maxLength) = GetConstraints(schema, doc);
+
+        sb.AppendLine($"/// <summary>");
+        AppendXmlDocLines(sb, schema.Description ?? $"Strongly-typed union wrapper for {typeName}.", "");
+        sb.AppendLine($"/// </summary>");
+        sb.AppendLine($"public readonly record struct {typeName} : global::Camunda.Orchestration.Sdk.ICamundaKey");
+        sb.AppendLine("{");
+
+        sb.AppendLine($"    /// <summary>The underlying string value.</summary>");
+        sb.AppendLine($"    public string Value {{ get; }}");
+        sb.AppendLine();
+
+        sb.AppendLine($"    private {typeName}(string value) => Value = value;");
+        sb.AppendLine();
+
+        // AssumeExists factory
+        sb.AppendLine($"    /// <summary>");
+        sb.AppendLine($"    /// Creates a <see cref=\"{typeName}\"/> from a raw string value.");
+        sb.AppendLine($"    /// Use this when side-loading values not received from an API call.");
+        sb.AppendLine($"    /// </summary>");
+        sb.AppendLine($"    public static {typeName} AssumeExists(string value)");
+        sb.AppendLine("    {");
+        var constraintArgs = new List<string> { "value", $"\"{typeName}\"" };
+        if (pattern != null)
+            constraintArgs.Add($"pattern: @\"{pattern.Replace("\"", "\"\"")}\"");
+        if (minLength != null)
+            constraintArgs.Add($"minLength: {minLength}");
+        if (maxLength != null)
+            constraintArgs.Add($"maxLength: {maxLength}");
+        sb.AppendLine($"        global::Camunda.Orchestration.Sdk.CamundaKeyValidation.AssertConstraints({string.Join(", ", constraintArgs)});");
+        sb.AppendLine($"        return new {typeName}(value);");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+
+        // IsValid
+        var checkArgs = new List<string> { "value" };
+        if (pattern != null)
+            checkArgs.Add($"pattern: @\"{pattern.Replace("\"", "\"\"")}\"");
+        if (minLength != null)
+            checkArgs.Add($"minLength: {minLength}");
+        if (maxLength != null)
+            checkArgs.Add($"maxLength: {maxLength}");
+        sb.AppendLine($"    /// <summary>Returns true if the value satisfies this type's constraints.</summary>");
+        sb.AppendLine($"    public static bool IsValid(string value) =>");
+        sb.AppendLine($"        global::Camunda.Orchestration.Sdk.CamundaKeyValidation.CheckConstraints({string.Join(", ", checkArgs)});");
+        sb.AppendLine();
+
+        // Implicit conversion operators from each branch type
+        foreach (var branch in branchTypeNames)
+        {
+            sb.AppendLine($"    /// <summary>Implicitly converts a <see cref=\"{branch}\"/> to <see cref=\"{typeName}\"/>.</summary>");
+            sb.AppendLine($"    public static implicit operator {typeName}({branch} key) => new {typeName}(key.Value);");
+            sb.AppendLine();
+        }
+
+        // Cross-type == / != overloads for each branch type
+        foreach (var branch in branchTypeNames)
+        {
+            sb.AppendLine($"    /// <summary>Compares a <see cref=\"{typeName}\"/> and a <see cref=\"{branch}\"/> by value.</summary>");
+            sb.AppendLine($"    public static bool operator ==({typeName} left, {branch} right) => left.Value == right.Value;");
+            sb.AppendLine($"    /// <summary>Compares a <see cref=\"{typeName}\"/> and a <see cref=\"{branch}\"/> by value.</summary>");
+            sb.AppendLine($"    public static bool operator !=({typeName} left, {branch} right) => left.Value != right.Value;");
+            sb.AppendLine();
+        }
+
+        // ToString override
+        sb.AppendLine($"    /// <inheritdoc />");
+        sb.AppendLine($"    public override string ToString() => Value.ToString()!;");
+
+        sb.AppendLine("}");
+        sb.AppendLine();
+    }
+
+    /// <summary>
+    /// Resolves the underlying primitive C# type for a schema, traversing allOf composition.
+    /// </summary>
+    private static string GetUnderlyingPrimitiveType(IOpenApiSchema schema, OpenApiDocument doc)
+    {
+        if (SchemaTypeName(schema) != null)
+            return MapPrimitiveType(schema);
+
+        foreach (var allOf in schema.AllOf ?? [])
+        {
+            var resolved = GetRefId(allOf) != null && doc.Components?.Schemas != null
+                && doc.Components.Schemas.TryGetValue(GetRefId(allOf)!, out var refSchema)
+                ? refSchema : allOf;
+            if (SchemaTypeName(resolved) != null)
+                return MapPrimitiveType(resolved);
+        }
+
+        return "string"; // fallback
+    }
+
+    /// <remarks>
+    /// The caller must validate <paramref name="specHash"/> before invoking this method.
+    /// </remarks>
+    private static string GenerateSpecHash(string specHash)
+    {
+        // Defence-in-depth: ensure the value is safe for a C# string literal.
+        var escaped = specHash.Replace("\\", "\\\\").Replace("\"", "\\\"");
+
+        var sb = new StringBuilder();
+        sb.AppendLine("// <auto-generated />");
+        sb.AppendLine("// Generated from OpenAPI spec. DO NOT EDIT.");
+        sb.AppendLine();
+        sb.AppendLine("#nullable enable");
+        sb.AppendLine();
+        sb.AppendLine("namespace Camunda.Orchestration.Sdk;");
+        sb.AppendLine();
+        sb.AppendLine("public partial class CamundaClient");
+        sb.AppendLine("{");
+        sb.AppendLine("    /// <summary>");
+        sb.AppendLine("    /// SHA-256 digest of the OpenAPI spec this SDK was generated from.");
+        sb.AppendLine("    /// </summary>");
+        sb.AppendLine($"    public const string SpecHash = \"{escaped}\";");
+        sb.AppendLine("}");
+        return sb.ToString();
+    }
+
+    private static string GenerateClientMethods(List<OperationMeta> operations, Dictionary<string, List<string>> operationExamples)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("// <auto-generated />");
+        sb.AppendLine("// Generated from OpenAPI spec. DO NOT EDIT.");
+        sb.AppendLine();
+        sb.AppendLine("#nullable enable");
+        sb.AppendLine();
+        sb.AppendLine();
+        sb.AppendLine("namespace Camunda.Orchestration.Sdk;");
+        sb.AppendLine();
+        sb.AppendLine("public partial class CamundaClient");
+        sb.AppendLine("{");
+
+        foreach (var op in operations)
+        {
+            GenerateMethod(sb, op, operationExamples);
+        }
+
+        sb.AppendLine("}");
+        return sb.ToString();
+    }
+
+    private static void GenerateMethod(StringBuilder sb, OperationMeta op, Dictionary<string, List<string>> operationExamples)
+    {
+        // XML doc
+        sb.AppendLine($"    /// <summary>");
+        if (!string.IsNullOrEmpty(op.Summary))
+            AppendXmlDocLines(sb, op.Summary);
+        if (!string.IsNullOrEmpty(op.Description))
+            AppendXmlDocLines(sb, op.Description);
+        sb.AppendLine($"    /// </summary>");
+
+        // Inject code examples into <remarks> (shown in IntelliSense) and <example> (for doc generators)
+        if (operationExamples.TryGetValue(op.OriginalOperationId, out var examples))
+        {
+            sb.AppendLine($"    /// <remarks>");
+            sb.AppendLine($"    /// Operation: {SafeEmit.SafeXmlDocText(op.OriginalOperationId)}");
+            for (var i = 0; i < examples.Count; i++)
+            {
+                var exampleCode = examples[i];
+                var exampleHeading = examples.Count == 1 ? "Example:" : $"Example {i + 1}:";
+                sb.AppendLine($"    /// <para><b>{exampleHeading}</b></para>");
+                sb.AppendLine($"    /// <code>");
+                foreach (var line in exampleCode.Split('\n'))
+                {
+                    var trimmed = line.TrimEnd('\r');
+                    sb.AppendLine($"    /// {SafeEmit.SafeXmlDocText(trimmed)}");
+                }
+                sb.AppendLine($"    /// </code>");
+            }
+            sb.AppendLine($"    /// </remarks>");
+
+            for (var i = 0; i < examples.Count; i++)
+            {
+                var exampleCode = examples[i];
+                var exampleHeading = examples.Count == 1 ? "Example:" : $"Example {i + 1}:";
+                sb.AppendLine($"    /// <example>");
+                sb.AppendLine($"    /// <para><b>{exampleHeading}</b></para>");
+                sb.AppendLine($"    /// <code>");
+                foreach (var line in exampleCode.Split('\n'))
+                {
+                    var trimmed = line.TrimEnd('\r');
+                    sb.AppendLine($"    /// {SafeEmit.SafeXmlDocText(trimmed)}");
+                }
+                sb.AppendLine($"    /// </code>");
+                sb.AppendLine($"    /// </example>");
+            }
+        }
+        else
+        {
+            sb.AppendLine($"    /// <remarks>Operation: {SafeEmit.SafeXmlDocText(op.OriginalOperationId)}</remarks>");
+        }
+
+        // Build parameters
+        var methodParams = new List<string>();
+        foreach (var p in op.PathParams)
+            methodParams.Add($"{p.Type} {ToCamelCase(p.Name)}");
+        if (op.HasBody && !op.IsMultipart && op.BodyTypeName != null)
+            methodParams.Add($"{op.BodyTypeName} body");
+        if (op.IsMultipart)
+            methodParams.Add("MultipartFormDataContent content");
+        foreach (var q in op.QueryParams)
+        {
+            var type = q.Required ? q.Type : q.Type + "?";
+            methodParams.Add($"{type} {ToCamelCase(q.Name)}{(q.Required ? "" : " = null")}");
+        }
+        if (op.IsEventuallyConsistent)
+            methodParams.Add($"ConsistencyOptions<{(op.IsVoidResponse ? "object" : op.ResponseTypeName)}>? consistency = null");
+        methodParams.Add("CancellationToken ct = default");
+
+        var returnType = op.IsVoidResponse ? "Task" : $"Task<{op.ResponseTypeName}>";
+        var paramsStr = string.Join(", ", methodParams);
+
+        sb.AppendLine($"    public async {returnType} {op.OperationId}Async({paramsStr})");
+        sb.AppendLine("    {");
+
+        // Build path with parameter substitution
+        var pathExpr = op.Path;
+        foreach (var p in op.PathParams)
+        {
+            pathExpr = pathExpr.Replace($"{{{p.Name}}}", $"{{Uri.EscapeDataString(FormatParam({ToCamelCase(p.Name)}))}}");
+        }
+
+        // Add query string
+        if (op.QueryParams.Count > 0)
+        {
+            sb.AppendLine("        var queryParts = new List<string>();");
+            foreach (var q in op.QueryParams)
+            {
+                var varName = ToCamelCase(q.Name);
+                if (q.Required)
+                    sb.AppendLine($"        queryParts.Add($\"{q.Name}={{Uri.EscapeDataString(FormatParam({varName}))}}\");");
+                else
+                    sb.AppendLine($"        if ({varName} != null) queryParts.Add($\"{q.Name}={{Uri.EscapeDataString(FormatParam({varName}))}}\");");
+            }
+            sb.AppendLine($"        var path = queryParts.Count > 0 ? $\"{pathExpr}?{{string.Join(\"&\", queryParts)}}\" : $\"{pathExpr}\";");
+        }
+        else
+        {
+            sb.AppendLine($"        var path = $\"{pathExpr}\";");
+        }
+
+        // Inject default tenant ID enrichment for operations with optional tenantId in body
+        if (op.HasOptionalTenantIdInBody && op.HasBody && !op.IsMultipart)
+        {
+            sb.AppendLine($"        if (body is ITenantIdSettable __t) __t.SetDefaultTenantId(_config.DefaultTenantId);");
+        }
+
+        // Inject default tenant ID enrichment for operations with optional plural
+        // `tenantIds` array in body (e.g. activateJobs). The singular DefaultTenantId
+        // is wrapped into a single-element list when the caller omits TenantIds.
+        // See issue #123 / orchestration-cluster-api-js#170.
+        if (op.HasOptionalTenantIdsInBody && op.HasBody && !op.IsMultipart)
+        {
+            sb.AppendLine($"        if (body is ITenantIdsSettable __ts) __ts.SetDefaultTenantIds(_config.DefaultTenantId);");
+        }
+
+        // Inject default tenant ID into multipart content when applicable
+        if (op.HasOptionalTenantIdInBody && op.IsMultipart)
+        {
+            sb.AppendLine($"        if (_config.DefaultTenantId != null)");
+            sb.AppendLine($"        {{");
+            sb.AppendLine($"            var hasTenant = content.Any(p => p.Headers.ContentDisposition?.Name?.Trim('\"') == \"tenantId\");");
+            sb.AppendLine($"            if (!hasTenant)");
+            sb.AppendLine($"                content.Add(new StringContent(_config.DefaultTenantId), \"tenantId\");");
+            sb.AppendLine($"        }}");
+        }
+
+        // Normalize once: HttpMethod.Method is canonicalized to uppercase for the well-known
+        // verbs by HttpClient, but defensively upper-case here in case the OpenAPI reader
+        // surfaces a lowercase verb (e.g. via a custom HttpMethod ctor). Unknown verbs throw
+        // rather than silently degrading to GET, which would mask spec bugs.
+        var verbUpper = op.Verb.Method.ToUpperInvariant();
+        var httpMethod = verbUpper switch
+        {
+            "GET" => "HttpMethod.Get",
+            "POST" => "HttpMethod.Post",
+            "PUT" => "HttpMethod.Put",
+            "DELETE" => "HttpMethod.Delete",
+            "PATCH" => "HttpMethod.Patch",
+            _ => throw new InvalidOperationException(
+                $"Unsupported HTTP verb '{op.Verb.Method}' on operation '{op.OriginalOperationId}'."),
+        };
+        var isGetLiteral = verbUpper == "GET" ? "true" : "false";
+
+        // Generate the call
+        var bodyArg = op.IsMultipart ? "null" : (op.HasBody ? "body" : "null");
+
+        if (op.IsEventuallyConsistent)
+        {
+            sb.AppendLine("        if (consistency != null && consistency.WaitUpToMs > 0)");
+            sb.AppendLine("        {");
+            if (op.IsVoidResponse)
+            {
+                if (op.IsMultipart)
+                {
+                    sb.AppendLine($"            await EventualPoller.PollAsync(\"{op.OriginalOperationId}\", {isGetLiteral},");
+                    sb.AppendLine($"                async () => {{ await InvokeWithRetryAsync(() => SendMultipartAsync<object>(path, content, ct), \"{op.OriginalOperationId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, ct); return new object(); }},");
+                    sb.AppendLine($"                consistency!, _logger, ct);");
+                }
+                else
+                {
+                    sb.AppendLine($"            await EventualPoller.PollAsync(\"{op.OriginalOperationId}\", {isGetLiteral},");
+                    sb.AppendLine($"                async () => {{ await SendVoidAsync({httpMethod}, path, {bodyArg}, ct); return new object(); }},");
+                    sb.AppendLine($"                consistency!, _logger, ct);");
+                }
+                sb.AppendLine("            return;");
+            }
+            else
+            {
+                if (op.IsMultipart)
+                {
+                    sb.AppendLine($"            return await EventualPoller.PollAsync(\"{op.OriginalOperationId}\", {isGetLiteral},");
+                    sb.AppendLine($"                () => InvokeWithRetryAsync(() => SendMultipartAsync<{op.ResponseTypeName}>(path, content, ct), \"{op.OriginalOperationId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, ct),");
+                    sb.AppendLine($"                consistency!, _logger, ct);");
+                }
+                else if (op.IsBinaryResponse)
+                {
+                    sb.AppendLine($"            return await EventualPoller.PollAsync(\"{op.OriginalOperationId}\", {isGetLiteral},");
+                    sb.AppendLine($"                () => InvokeWithRetryAsync(() => SendBinaryAsync({httpMethod}, path, {bodyArg}, ct), \"{op.OriginalOperationId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, ct),");
+                    sb.AppendLine($"                consistency!, _logger, ct);");
+                }
+                else
+                {
+                    sb.AppendLine($"            return await EventualPoller.PollAsync(\"{op.OriginalOperationId}\", {isGetLiteral},");
+                    sb.AppendLine($"                () => InvokeWithRetryAsync(() => SendAsync<{op.ResponseTypeName}>({httpMethod}, path, {bodyArg}, ct), \"{op.OriginalOperationId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, ct),");
+                    sb.AppendLine($"                consistency!, _logger, ct);");
+                }
+            }
+            sb.AppendLine("        }");
+            sb.AppendLine();
+        }
+
+        if (op.IsMultipart)
+        {
+            var returnKw = op.IsVoidResponse ? "" : "return ";
+            sb.AppendLine($"        {returnKw}await InvokeWithRetryAsync(() => SendMultipartAsync<{op.ResponseTypeName}>(path, content, ct), \"{op.OriginalOperationId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, ct);");
+        }
+        else if (op.IsVoidResponse)
+        {
+            sb.AppendLine($"        await InvokeWithRetryAsync(async () => {{ await SendVoidAsync({httpMethod}, path, {bodyArg}, ct); return 0; }}, \"{op.OriginalOperationId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, ct);");
+        }
+        else if (op.IsBinaryResponse)
+        {
+            sb.AppendLine($"        return await InvokeWithRetryAsync(() => SendBinaryAsync({httpMethod}, path, {bodyArg}, ct), \"{op.OriginalOperationId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, ct);");
+        }
+        else
+        {
+            var returnKw = op.IsEventuallyConsistent ? "return " : "return ";
+            sb.AppendLine($"        {returnKw}await InvokeWithRetryAsync(() => SendAsync<{op.ResponseTypeName}>({httpMethod}, path, {bodyArg}, ct), \"{op.OriginalOperationId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, ct);");
+        }
+
+        sb.AppendLine("    }");
+        sb.AppendLine();
+    }
+
+    /// <summary>
+    /// Returns true if a C# type string represents a reference type that needs a null-forgiving
+    /// initializer (= null!;) to avoid CS8618 warnings.
+    /// </summary>
+    private static bool IsReferenceType(string csharpType, OpenApiDocument? doc)
+    {
+        if (csharpType.EndsWith('?'))
+            return false;
+        // Known value types
+        if (csharpType is "int" or "long" or "double" or "float" or "bool"
+            or "DateTimeOffset" or "DateOnly" or "byte" or "short")
+            return false;
+        // Known reference types
+        if (csharpType is "string" or "object" or "byte[]"
+            || csharpType.StartsWith("List<", StringComparison.Ordinal)
+            || csharpType.StartsWith("Dictionary<", StringComparison.Ordinal))
+            return true;
+        // Check if it's an enum or domain struct (value type) in the spec
+        if (doc?.Components?.Schemas != null)
+        {
+            foreach (var (name, schema) in doc.Components.Schemas)
+            {
+                if (SanitizeTypeName(name) != csharpType)
+                    continue;
+                // Enums are value types
+                if (schema.Enum?.Count > 0 && SchemaTypeName(schema) == "string")
+                    return false;
+                // Domain key structs (primitive wrappers) are value types
+                if (IsPrimitiveSchemaResolved(schema, doc))
+                    return false;
+                // Everything else is a class (reference type)
+                return true;
+            }
+        }
+        // Unknown type — assume reference type to be safe
+        return true;
+    }
+
+    /// <summary>
+    /// Returns true if the schema is a primitive scalar (string, integer, number, boolean)
+    /// with no object properties — i.e. it should map to a strongly-typed wrapper, not a class.
+    /// </summary>
+    private static bool IsPrimitiveSchema(IOpenApiSchema schema) =>
+        SchemaTypeName(schema) is "string" or "integer" or "number" or "boolean"
+        && (schema.Properties == null || schema.Properties.Count == 0)
+        && (schema.Enum == null || schema.Enum.Count == 0);
+
+    /// <summary>
+    /// Returns true if the schema (or its allOf base) is a primitive scalar,
+    /// resolving through allOf composition (e.g. AuditLogKey → allOf[LongKey] → string).
+    /// </summary>
+    private static bool IsPrimitiveSchemaResolved(IOpenApiSchema schema, OpenApiDocument doc)
+    {
+        if (IsPrimitiveSchema(schema))
+            return true;
+        // Check allOf: if all fragments resolve to primitives, it's a primitive wrapper
+        if (schema.AllOf is { Count: > 0 } && (schema.Properties == null || schema.Properties.Count == 0))
+        {
+            foreach (var fragment in schema.AllOf)
+            {
+                var resolved = GetRefId(fragment) != null && doc.Components?.Schemas != null
+                    && doc.Components.Schemas.TryGetValue(GetRefId(fragment)!, out var refSchema)
+                    ? refSchema : fragment;
+                if (!IsPrimitiveSchema(resolved))
+                    return false;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Extracts constraints (pattern, minLength, maxLength) from a schema,
+    /// resolving through allOf composition.
+    /// </summary>
+    private static (string? pattern, int? minLength, int? maxLength) GetConstraints(IOpenApiSchema schema, OpenApiDocument doc)
+    {
+        string? pattern = schema.Pattern;
+        int? minLength = schema.MinLength > 0 ? schema.MinLength : null;
+        int? maxLength = schema.MaxLength > 0 ? schema.MaxLength : null;
+
+        foreach (var allOf in schema.AllOf ?? [])
+        {
+            var resolved = GetRefId(allOf) != null && doc.Components?.Schemas != null
+                && doc.Components.Schemas.TryGetValue(GetRefId(allOf)!, out var refSchema)
+                ? refSchema : allOf;
+            pattern ??= resolved.Pattern;
+            minLength ??= resolved.MinLength > 0 ? resolved.MinLength : null;
+            maxLength ??= resolved.MaxLength > 0 ? resolved.MaxLength : null;
+        }
+        return (pattern, minLength, maxLength);
+    }
+
+    // Type mapping
+    internal static string MapType(IOpenApiSchema? schema, OpenApiDocument? doc = null)
+    {
+        if (schema == null)
+            return "object";
+        // $ref to a named schema — resolve array-type schemas inline as List<ItemType>
+        if (GetRefId(schema) != null)
+        {
+            if (doc != null
+                && doc.Components?.Schemas != null
+                && doc.Components.Schemas.TryGetValue(GetRefId(schema)!, out var resolved)
+                && SchemaTypeName(resolved) == "array")
+            {
+                return $"List<{MapType(resolved.Items, doc)}>";
+            }
+
+            return SanitizeTypeName(GetRefId(schema)!);
+        }
+
+        // allOf with a single $ref (common pattern: allOf: [{$ref: "..."}] + description overlay)
+        if (schema.AllOf is { Count: > 0 } && SchemaTypeName(schema) == null)
+        {
+            var refFragment = schema.AllOf.FirstOrDefault(a => GetRefId(a) != null);
+            if (refFragment != null)
+                return SanitizeTypeName(GetRefId(refFragment)!);
+        }
+
+        return MapPrimitiveType(schema, doc);
+    }
+
+    private static string MapPrimitiveType(IOpenApiSchema schema, OpenApiDocument? doc = null)
+    {
+        return SchemaTypeName(schema) switch
+        {
+            "string" when schema.Format == "date-time" => "DateTimeOffset",
+            "string" when schema.Format == "date" => "DateOnly",
+            "string" when schema.Format == "binary" => "byte[]",
+            "string" => "string",
+            "integer" when schema.Format == "int64" => "long",
+            "integer" => "int",
+            "number" when schema.Format == "double" => "double",
+            "number" when schema.Format == "float" => "float",
+            "number" => "double",
+            "boolean" => "bool",
+            "array" => $"List<{MapType(schema.Items, doc)}>",
+            "object" when schema.AdditionalProperties != null => $"Dictionary<string, {MapType(schema.AdditionalProperties, doc)}>",
+            "object" when doc != null && schema.Properties?.Count > 0 => FindMatchingComponentSchema(doc, schema) ?? "object",
+            "object" => "object",
+            _ => "object",
+        };
+    }
+
+    /// <summary>
+    /// When an inline object schema has properties, try to find a component schema
+    /// with the same set of property names. This handles cases where the spec uses
+    /// inline definitions instead of $ref for schemas that match existing components.
+    /// </summary>
+    private static string? FindMatchingComponentSchema(OpenApiDocument doc, IOpenApiSchema inlineSchema)
+    {
+        var inlineProps = inlineSchema.Properties?.Keys.ToHashSet();
+        if (inlineProps == null || inlineProps.Count == 0)
+            return null;
+
+        var schemas = doc.Components?.Schemas;
+        if (schemas == null)
+            return null;
+
+        foreach (var (name, componentSchema) in schemas)
+        {
+            var componentProps = componentSchema.Properties?.Keys.ToHashSet();
+            if (componentProps != null && componentProps.Count > 0 && componentProps.SetEquals(inlineProps))
+                return SanitizeTypeName(name);
+        }
+        return null;
+    }
+
+    internal static string SanitizeTypeName(string name)
+    {
+        // Handle names like "ProcessInstance" → "ProcessInstance"
+        // Handle names with special chars
+        var stripped = name
+            .Replace("XML", "Xml")
+            .Replace("-", "")
+            .Replace(".", "")
+            .Replace("$", "")
+            .Replace(" ", "");
+        // Final safety net: even if a future spec name slips a character past
+        // the strip set, SafeCSharpIdentifier guarantees a valid C# identifier.
+        return SafeEmit.SafeCSharpIdentifier(stripped);
+    }
+
+    /// <summary>
+    /// Returns the C# type of the optional tenantId property if present, or null if not.
+    /// Used to determine the SetDefaultTenantId implementation.
+    /// </summary>
+    private static (string CSharpType, bool IsBrandedKey)? GetOptionalTenantIdInfo(IOpenApiSchema schema, OpenApiDocument? doc = null)
+    {
+        // Collect all properties including allOf composition (transitively — see
+        // FlattenAllOf).
+        var properties = new Dictionary<string, IOpenApiSchema>(
+            schema.Properties ?? new Dictionary<string, IOpenApiSchema>());
+        var required = new HashSet<string>(
+            schema.Required ?? new HashSet<string>());
+        FlattenAllOf(schema, doc, properties, required);
+
+        if (!properties.TryGetValue("tenantId", out var tenantProp))
+            return null;
+        if (required.Contains("tenantId"))
+            return null;
+
+        var mappedType = MapType(tenantProp);
+        // Only support plain string or branded TenantId key — not complex filter types
+        if (mappedType != "string" && mappedType != "TenantId")
+            return null;
+        var isBranded = mappedType == "TenantId";
+        return (mappedType, isBranded);
+    }
+
+    /// <summary>
+    /// Returns the C# element type of the optional <c>tenantIds</c> array
+    /// property if present (and not in the schema's required set), or null
+    /// otherwise. Used to determine the <see cref="Camunda.Orchestration.Sdk.ITenantIdsSettable"/>
+    /// implementation. See issue camunda/orchestration-cluster-api-csharp#123.
+    /// </summary>
+    private static (string ItemCSharpType, bool IsBrandedKey)? GetOptionalTenantIdsInfo(IOpenApiSchema schema, OpenApiDocument? doc = null)
+    {
+        // Mirror HasOptionalTenantIdsArrayInAnyVariant: when the schema is a
+        // oneOf/anyOf, every variant must agree on the same optional tenantIds
+        // item type. Otherwise the operation-level injection (which IS
+        // variant-aware) would emit a SetDefaultTenantIds call against a
+        // wrapper class whose variants didn't implement ITenantIdsSettable
+        // consistently, making the injection a no-op or inconsistent.
+        var variants = schema.OneOf?.Count > 0 ? schema.OneOf : (schema.AnyOf?.Count > 0 ? schema.AnyOf : null);
+        if (variants is { Count: > 0 })
+        {
+            (string ItemCSharpType, bool IsBrandedKey)? agreed = null;
+            foreach (var v in variants)
+            {
+                var resolvedVariant = GetRefId(v) != null
+                    && doc?.Components?.Schemas != null
+                    && doc.Components.Schemas.TryGetValue(GetRefId(v)!, out var r)
+                    ? r
+                    : v;
+                var info = GetOptionalTenantIdsInfo(resolvedVariant, doc);
+                if (info == null)
+                    return null;
+                if (agreed == null)
+                    agreed = info;
+                else if (agreed.Value.ItemCSharpType != info.Value.ItemCSharpType
+                    || agreed.Value.IsBrandedKey != info.Value.IsBrandedKey)
+                    return null;
+            }
+            return agreed;
+        }
+
+        var properties = new Dictionary<string, IOpenApiSchema>(
+            schema.Properties ?? new Dictionary<string, IOpenApiSchema>());
+        var required = new HashSet<string>(
+            schema.Required ?? new HashSet<string>());
+        // Resolve and flatten allOf transitively — see FlattenAllOf.
+        FlattenAllOf(schema, doc, properties, required);
+
+        if (!properties.TryGetValue("tenantIds", out var tenantIdsProp))
+            return null;
+        if (required.Contains("tenantIds"))
+            return null;
+        if (SchemaTypeName(tenantIdsProp) != "array" || tenantIdsProp.Items == null)
+            return null;
+
+        var itemType = MapType(tenantIdsProp.Items, doc);
+        // Only support a branded TenantId or plain string element type.
+        if (itemType != "string" && itemType != "TenantId")
+            return null;
+        return (itemType, itemType == "TenantId");
+    }
+
+    /// <summary>
+    /// Detects a sibling tenant-filter enum property (e.g. <c>tenantFilter</c> on
+    /// <c>JobActivationRequest</c>) on a schema that also carries an optional
+    /// <c>tenantIds</c> array. When the caller selects a strategy other than
+    /// <c>PROVIDED</c>, the server derives the tenant set from the authenticated
+    /// principal and ignores the body's tenant IDs — so the default-tenant
+    /// injection emitted by <c>SetDefaultTenantIds</c> must stand down.
+    ///
+    /// Returns the C# property name, the enum type name, and the <c>PROVIDED</c>
+    /// member name, or <c>null</c> when the schema has no such property (in which
+    /// case injection is unconditional, as before).
+    /// </summary>
+    private static (string PropertyName, string EnumTypeName, string ProvidedMember)? GetTenantFilterGuardInfo(IOpenApiSchema schema, OpenApiDocument? doc = null)
+    {
+        // Mirror GetOptionalTenantIdsInfo: for a oneOf/anyOf, every variant must
+        // agree, otherwise the guard would apply inconsistently across variants.
+        var variants = schema.OneOf?.Count > 0 ? schema.OneOf : (schema.AnyOf?.Count > 0 ? schema.AnyOf : null);
+        if (variants is { Count: > 0 })
+        {
+            (string PropertyName, string EnumTypeName, string ProvidedMember)? agreed = null;
+            foreach (var v in variants)
+            {
+                var resolvedVariant = GetRefId(v) != null
+                    && doc?.Components?.Schemas != null
+                    && doc.Components.Schemas.TryGetValue(GetRefId(v)!, out var r)
+                    ? r
+                    : v;
+                var info = GetTenantFilterGuardInfo(resolvedVariant, doc);
+                if (info == null)
+                    return null;
+                if (agreed == null)
+                    agreed = info;
+                else if (agreed.Value != info.Value)
+                    return null;
+            }
+            return agreed;
+        }
+
+        var properties = new Dictionary<string, IOpenApiSchema>(
+            schema.Properties ?? new Dictionary<string, IOpenApiSchema>());
+        var required = new HashSet<string>(
+            schema.Required ?? new HashSet<string>());
+        FlattenAllOf(schema, doc, properties, required);
+
+        if (!properties.TryGetValue("tenantFilter", out var tenantFilterProp))
+            return null;
+
+        // Unwrap the `allOf: [ $ref ]` wrapper the spec uses to attach a
+        // description and default to a shared enum.
+        var refId = GetRefId(tenantFilterProp)
+            ?? (tenantFilterProp.AllOf?.Count == 1 ? GetRefId(tenantFilterProp.AllOf[0]) : null);
+        if (refId == null || doc?.Components?.Schemas == null)
+            return null;
+        if (!doc.Components.Schemas.TryGetValue(refId, out var tenantFilterSchema))
+            return null;
+        if (SchemaTypeName(tenantFilterSchema) != "string" || !(tenantFilterSchema.Enum?.Count > 0))
+            return null;
+
+        // Only guard against an enum that actually models the "caller provided the
+        // tenants" case — without it there is no safe member to compare against.
+        var provided = EnumStringValues(tenantFilterSchema).FirstOrDefault(v => v == "PROVIDED");
+        if (provided == null)
+            return null;
+
+        return (ToPascalCase("tenantFilter"), SanitizeTypeName(refId), ToPascalCase(provided));
+    }
+
+    /// <summary>
+    /// Emits the SetDefaultTenantIds method implementation for ITenantIdsSettable.
+    /// Mirrors <see cref="EmitSetDefaultTenantIdMethod"/> but for the plural
+    /// array shape (e.g. JobActivationRequest.TenantIds).
+    /// </summary>
+    private static void EmitSetDefaultTenantIdsMethod(
+        StringBuilder sb,
+        (string ItemCSharpType, bool IsBrandedKey) info,
+        (string PropertyName, string EnumTypeName, string ProvidedMember)? tenantFilterGuard = null)
+    {
+        sb.AppendLine("    /// <inheritdoc />");
+        sb.AppendLine("    public void SetDefaultTenantIds(string tenantId)");
+        sb.AppendLine("    {");
+        if (tenantFilterGuard is { } guard)
+        {
+            // A non-PROVIDED tenant filter means the server resolves the tenant set
+            // itself (ASSIGNED = the authenticated principal's assigned tenants) and
+            // ignores any tenantIds in the body, so injecting the default tenant would
+            // only put a meaningless value on the wire. See issue #376.
+            sb.AppendLine($"        if ({guard.PropertyName} != null && {guard.PropertyName} != {guard.EnumTypeName}.{guard.ProvidedMember})");
+            sb.AppendLine("            return;");
+        }
+        sb.AppendLine("        if (TenantIds == null || TenantIds.Count == 0)");
+        if (info.IsBrandedKey)
+        {
+            sb.AppendLine($"            TenantIds = new List<{info.ItemCSharpType}> {{ global::Camunda.Orchestration.Sdk.TenantId.AssumeExists(tenantId) }};");
+        }
+        else
+        {
+            sb.AppendLine($"            TenantIds = new List<{info.ItemCSharpType}> {{ tenantId }};");
+        }
+        sb.AppendLine("    }");
+        sb.AppendLine();
+    }
+
+    /// <summary>
+    /// Emits the SetDefaultTenantId method implementation for ITenantIdSettable.
+    /// </summary>
+    private static void EmitSetDefaultTenantIdMethod(StringBuilder sb, (string CSharpType, bool IsBrandedKey) info)
+    {
+        sb.AppendLine("    /// <inheritdoc />");
+        if (info.IsBrandedKey)
+        {
+            sb.AppendLine("    public void SetDefaultTenantId(string tenantId) { TenantId ??= global::Camunda.Orchestration.Sdk.TenantId.AssumeExists(tenantId); }");
+        }
+        else
+        {
+            sb.AppendLine("    public void SetDefaultTenantId(string tenantId) { TenantId ??= tenantId; }");
+        }
+        sb.AppendLine();
+    }
+
+    internal static string SanitizeOperationId(string id)
+    {
+        var result = ToPascalCase(id.Replace("XML", "Xml"));
+        return SafeEmit.SafeCSharpIdentifier(result);
+    }
+
+    internal static string ToPascalCase(string s)
+    {
+        var pascal = ToPascalCaseRaw(s);
+        // Final safety net: ensure the result is a valid C# identifier even
+        // if the input contained Unicode characters outside the ECMA-334
+        // identifier classes (homoglyphs, bidi controls, etc.).
+        return SafeEmit.SafeCSharpIdentifier(pascal);
+    }
+
+    private static string ToPascalCaseRaw(string s)
+    {
+        if (string.IsNullOrEmpty(s))
+            return s;
+        // Strip leading $ for identifiers like $eq, $like
+        if (s.StartsWith('$'))
+            s = s[1..];
+        if (string.IsNullOrEmpty(s))
+            return s;
+        // Handle separators: dots, underscores, hyphens
+        if (s.Contains('_') || s.Contains('-') || s.Contains('.'))
+        {
+            var parts = s.Split(['_', '-', '.'], StringSplitOptions.RemoveEmptyEntries);
+            return string.Concat(parts.Select(p =>
+                p.Length == 0 ? "" : char.ToUpperInvariant(p[0]) + p[1..]));
+        }
+        // Handle camelCase → PascalCase
+        if (char.IsLower(s[0]))
+            return char.ToUpperInvariant(s[0]) + s[1..];
+        return s;
+    }
+
+    internal static string ToCamelCase(string s)
+    {
+        var pascal = ToPascalCase(s);
+        if (string.IsNullOrEmpty(pascal))
+            return pascal;
+        return char.ToLowerInvariant(pascal[0]) + pascal[1..];
+    }
+
+    /// <summary>
+    /// Formats a potentially multi-line string as XML doc comment lines,
+    /// each prefixed with the given indent + "/// ". Each line is independently
+    /// run through <see cref="SafeEmit.SafeXmlDocText"/> so the per-line output
+    /// can never contain a Unicode line-terminator that would close the
+    /// surrounding `///` comment.
+    /// </summary>
+    private static void AppendXmlDocLines(StringBuilder sb, string text, string indent = "    ")
+    {
+        // Split on physical newlines FIRST so each comment line is preserved.
+        // Per-line escape strips XML metacharacters and Unicode line-terminators
+        // (which would otherwise terminate the `///` comment per ECMA-334).
+        foreach (var line in text.Split('\n'))
+        {
+            var trimmed = line.TrimEnd('\r');
+            sb.AppendLine($"{indent}/// {SafeEmit.SafeXmlDocText(trimmed)}");
+        }
+    }
+
+    /// <summary>
+    /// Load operation-map.json and resolve each region reference to its code block.
+    /// Returns a map of operationId → list of extracted code strings.
+    /// </summary>
+    private static Dictionary<string, List<string>> LoadOperationExamples(string examplesDir)
+    {
+        var result = new Dictionary<string, List<string>>();
+        var mapPath = Path.Combine(examplesDir, "operation-map.json");
+        if (!File.Exists(mapPath))
+            return result;
+
+        var json = File.ReadAllText(mapPath);
+        var map = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json);
+        if (map == null)
+            return result;
+
+        foreach (var (opId, refs) in map)
+        {
+            var codes = new List<string>();
+            foreach (var refEl in refs.EnumerateArray())
+            {
+                var file = refEl.GetProperty("file").GetString();
+                var region = refEl.GetProperty("region").GetString();
+                if (file == null || region == null)
+                    continue;
+                var code = ExtractRegion(Path.Combine(examplesDir, file), region);
+                if (code != null)
+                    codes.Add(code);
+            }
+            if (codes.Count > 0)
+                result[opId] = codes;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Extract code between // &lt;RegionName&gt; and // &lt;/RegionName&gt; markers.
+    /// </summary>
+    private static string? ExtractRegion(string filePath, string regionName)
+    {
+        if (!File.Exists(filePath))
+            return null;
+
+        var lines = File.ReadAllLines(filePath);
+        var capturing = false;
+        var captured = new List<string>();
+        var startTag = $"// <{regionName}>";
+        var endTag = $"// </{regionName}>";
+
+        foreach (var line in lines)
+        {
+            if (line.TrimStart().StartsWith(startTag, StringComparison.Ordinal))
+            {
+                capturing = true;
+                continue;
+            }
+            if (line.TrimStart().StartsWith(endTag, StringComparison.Ordinal))
+                break;
+            if (capturing)
+                captured.Add(line);
+        }
+
+        if (captured.Count == 0)
+            return null;
+
+        // Dedent: find minimum indentation of non-empty lines
+        var nonEmpty = captured.Where(l => l.Trim().Length > 0).ToList();
+        if (nonEmpty.Count > 0)
+        {
+            var minIndent = nonEmpty.Min(l => l.Length - l.TrimStart().Length);
+            captured = captured.Select(l => l.Length >= minIndent ? l[minIndent..] : l).ToList();
+        }
+
+        // Trim leading/trailing blank lines
+        while (captured.Count > 0 && string.IsNullOrWhiteSpace(captured[0]))
+            captured.RemoveAt(0);
+        while (captured.Count > 0 && string.IsNullOrWhiteSpace(captured[^1]))
+            captured.RemoveAt(captured.Count - 1);
+
+        return string.Join("\n", captured);
+    }
+
+    // ───────────────────────────────────────────────────────────────────────────
+    // Microsoft.OpenApi 3.x interop helpers
+    // ───────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Returns the referenced component schema name if <paramref name="schema"/>
+    /// is a <c>$ref</c> (an <see cref="OpenApiSchemaReference"/>), or null when
+    /// the schema is inline.
+    /// </summary>
+    private static string? GetRefId(IOpenApiSchema? schema) =>
+        (schema as OpenApiSchemaReference)?.Reference?.Id;
+
+    /// <summary>
+    /// Flattens a schema's <c>allOf</c> composition into <paramref name="properties"/>
+    /// and <paramref name="required"/>, resolving <c>$ref</c> entries against the
+    /// document and recursing into nested <c>allOf</c>.
+    ///
+    /// Microsoft.OpenApi's reference proxy surfaces only a referenced schema's
+    /// <em>direct</em> members, so a schema composed of another schema that is
+    /// <em>itself</em> an <c>allOf</c> (e.g. <c>Filter → Fields → BaseFields</c>)
+    /// would otherwise silently drop every transitively-inherited member — the
+    /// exact shape of the orchestration-cluster filter schemas (issue #265).
+    /// Flattening must therefore be transitive, not one level deep.
+    ///
+    /// First writer wins: properties pre-seeded by the caller (the schema's own
+    /// declarations) take precedence, and among <c>allOf</c> entries the earliest
+    /// contributor wins (via <see cref="IDictionary{TKey,TValue}.TryAdd"/>),
+    /// preserving the behaviour of the per-site loops this consolidates.
+    /// </summary>
+    private static void FlattenAllOf(
+        IOpenApiSchema schema,
+        OpenApiDocument? doc,
+        IDictionary<string, IOpenApiSchema> properties,
+        ISet<string> required,
+        HashSet<string>? visitedRefs = null)
+    {
+        visitedRefs ??= new HashSet<string>(StringComparer.Ordinal);
+        foreach (var allOf in schema.AllOf ?? [])
+        {
+            var refId = GetRefId(allOf);
+            var resolved = allOf;
+            if (refId != null)
+            {
+                // Cycle guard: a component already merged on this path must not be
+                // re-entered (self/mutual allOf references would otherwise recurse
+                // without end).
+                if (!visitedRefs.Add(refId))
+                    continue;
+                if (doc?.Components?.Schemas != null
+                    && doc.Components.Schemas.TryGetValue(refId, out var refSchema))
+                    resolved = refSchema;
+            }
+
+            if (resolved.Properties != null)
+                foreach (var (propName, propSchema) in resolved.Properties)
+                    properties.TryAdd(propName, propSchema);
+            if (resolved.Required != null)
+                foreach (var r in resolved.Required)
+                    required.Add(r);
+
+            // Recurse — the resolved schema may itself compose via allOf.
+            FlattenAllOf(resolved, doc, properties, required, visitedRefs);
+        }
+    }
+
+    /// <summary>
+    /// OpenAPI requires every parameter to have a non-empty <c>name</c>. The v3
+    /// model surfaces <see cref="IOpenApiParameter.Name"/> as nullable, so guard
+    /// here rather than substituting <see cref="string.Empty"/> (which would
+    /// silently emit invalid C# identifiers and broken path/query assembly).
+    /// </summary>
+    private static string RequireParameterName(IOpenApiParameter parameter, string? operationId)
+    {
+        if (string.IsNullOrEmpty(parameter.Name))
+        {
+            throw new InvalidOperationException(
+                $"Parameter is missing a name on operation '{operationId ?? "<unknown>"}'. " +
+                "OpenAPI requires every parameter to declare a non-empty 'name' — fix the spec.");
+        }
+        return parameter.Name;
+    }
+
+    /// <summary>
+    /// Maps the v3 <see cref="JsonSchemaType"/> flag enum back to the legacy
+    /// OpenAPI 3.0 string ("string", "integer", "number", "boolean", "array",
+    /// "object"). The <c>"null"</c> bit (added by the v3 reader to model
+    /// OpenAPI 3.0's <c>nullable: true</c>) is masked out so existing
+    /// type-string comparisons remain stable. Returns null when the schema
+    /// declares no type.
+    /// </summary>
+    private static string? SchemaTypeName(IOpenApiSchema? schema)
+    {
+        if (schema?.Type is not { } t)
+            return null;
+        var nonNull = t & ~JsonSchemaType.Null;
+        if (nonNull == 0)
+            return null;
+        if (nonNull.HasFlag(JsonSchemaType.Object))
+            return "object";
+        if (nonNull.HasFlag(JsonSchemaType.Array))
+            return "array";
+        if (nonNull.HasFlag(JsonSchemaType.String))
+            return "string";
+        if (nonNull.HasFlag(JsonSchemaType.Integer))
+            return "integer";
+        if (nonNull.HasFlag(JsonSchemaType.Number))
+            return "number";
+        if (nonNull.HasFlag(JsonSchemaType.Boolean))
+            return "boolean";
+        return null;
+    }
+
+    /// <summary>
+    /// True when the schema is nullable. v1's <c>OpenApiSchema.Nullable</c>
+    /// (OpenAPI 3.0 <c>nullable: true</c>) is normalised by the v3 reader into
+    /// the <see cref="JsonSchemaType.Null"/> bit on <see cref="IOpenApiSchema.Type"/>.
+    /// </summary>
+    private static bool IsNullable(IOpenApiSchema? schema) =>
+        schema?.Type?.HasFlag(JsonSchemaType.Null) == true;
+
+    /// <summary>
+    /// Enumerates string enum values declared on a schema. v1 surfaced these as
+    /// <c>OpenApiString</c>; v3 stores them as <see cref="System.Text.Json.Nodes.JsonNode"/>.
+    /// Non-string members are skipped — the generator only emits string enums.
+    /// </summary>
+    private static IEnumerable<string> EnumStringValues(IOpenApiSchema schema)
+    {
+        if (schema.Enum == null)
+            yield break;
+        foreach (var node in schema.Enum)
+        {
+            if (node is System.Text.Json.Nodes.JsonValue jv
+                && jv.GetValueKind() == System.Text.Json.JsonValueKind.String
+                && jv.TryGetValue<string>(out var s))
+            {
+                yield return s;
+            }
+        }
+    }
+}
+
+internal sealed class OperationMeta
+{
+    public required string OperationId { get; init; }
+    public required string OriginalOperationId { get; init; }
+    public required HttpMethod Verb { get; init; }
+    public required string Path { get; init; }
+    public required List<ParamMeta> PathParams { get; init; }
+    public required List<ParamMeta> QueryParams { get; init; }
+    public required bool HasBody { get; init; }
+    public required bool IsMultipart { get; init; }
+    public string? BodyTypeName { get; init; }
+    public required string ResponseTypeName { get; init; }
+    public required bool IsVoidResponse { get; init; }
+    public required bool IsEventuallyConsistent { get; init; }
+    public string? Summary { get; init; }
+    public string? Description { get; init; }
+    public required List<string> Tags { get; init; }
+    public required bool IsExemptFromBackpressure { get; init; }
+    public required bool HasOptionalTenantIdInBody { get; init; }
+    public required bool HasOptionalTenantIdsInBody { get; init; }
+    public required bool IsBinaryResponse { get; init; }
+}
+
+internal readonly record struct ParamMeta(string Name, string Type, bool Required);

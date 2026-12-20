@@ -1,0 +1,36 @@
+name: Dependency review
+
+# Blocks pull requests that introduce a dependency with a known high or critical
+# vulnerability (runtime, development, or unclassified scope). Uses the GitHub
+# dependency graph, so it covers every ecosystem the graph tracks without
+# language-specific tooling.
+#
+# It gates on the *diff*: vulnerabilities already present on the base branch are
+# tracked as Dependabot alerts and do not fail unrelated PRs.
+
+# Runs on `pull_request`: GitHub's default Actions policy blocks
+# `pull_request_target` in public repositories (enforced since 2026-12-02). The
+# action only compares the dependency graph via the GitHub API, so the read-only
+# token that fork PRs get is enough. The PR's own copy of this file is what runs,
+# so review changes to it as changes to a required check.
+on:
+  pull_request:
+    # `edited` fires when a PR is retargeted onto a protected base branch.
+    types: [opened, synchronize, reopened, edited]
+    branches:
+      - main
+      - 'stable/**'
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    name: dependency-review
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime, development, unknown
+          show-openssf-scorecard: false
