@@ -31,7 +31,7 @@ jobs:
       contents: read
       pull-requests: read    # is a sync branch's PR still open?
       id-token: write        # mint GitHub OIDC token for Vault JWT auth (publish job)
-    uses: camunda/sdk-infra/.github/workflows/sdk-spec-sync.yml@b89cbd00303265f10900b3ac5c465ed3b94fde24 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-spec-sync.yml@791217f0d5539909a634a8e250b32be3f4339bc1 # v1
     secrets:
       VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
       VAULT_JWT_PATH: ${{ secrets.VAULT_JWT_PATH }}
@@ -39,6 +39,9 @@ jobs:
       VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
     with:
       branches: main
+      # main is the prerelease (alpha) line: a breaking spec change only moves it to the
+      # next alpha, so it is approved rather than held for a human.
+      breaking-branches: main
       # Synced once a day (and on every manual run). A branch listed here must carry
       # the spec-sync settings in .github/sdk-agent.yml and .github/backport.yml.
       daily-branches: |
