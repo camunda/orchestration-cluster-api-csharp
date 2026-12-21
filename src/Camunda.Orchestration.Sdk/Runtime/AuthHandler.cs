@@ -22,6 +22,18 @@ internal sealed class AuthHandler : DelegatingHandler
     private HttpClient? _tokenClient;
     private bool _disposed;
 
+    /// <summary>
+    /// Data key marking an exception whose 401/403 was already published to
+    /// <see cref="CredentialRejected"/>, so the send path does not record it again.
+    /// </summary>
+    internal const string AuthRejectionRecordedDataKey = "Camunda.AuthRejectionRecorded";
+
+    /// <summary>
+    /// Receives a token-endpoint 401/403 under the refresh lock, before queued callers re-check
+    /// admission, so they observe the hold it establishes (activate.auth-backoff).
+    /// </summary>
+    internal Action<int>? CredentialRejected { get; set; }
+
     public AuthHandler(CamundaConfig config, HttpMessageHandler? inner, ILogger? logger, TimeProvider timeProvider, IRandomSource randomSource)
         : base(inner ?? new HttpClientHandler())
     {
@@ -49,13 +61,41 @@ internal sealed class AuthHandler : DelegatingHandler
         }
     }
 
+    private void OnTokenFetchFailure(Exception ex)
+    {
+        if (CredentialRejected is { } publish && CamundaClient.AuthRejectionStatus(ex) is { } status)
+        {
+            publish(status);
+            ex.Data[AuthRejectionRecordedDataKey] = true;
+        }
+        TransportAdmission.ClaimOnCredentialFailure();
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         try
         {
             if (_oauth != null)
             {
-                var token = await _oauth.GetTokenAsync(GetTokenClient(), ct);
+                // A gated send (the worker's auth probe) must not fetch tokens while the shared
+                // auth hold is active; and a failed fetch still spends the probe, so the window
+                // advances (activate.auth-backoff). Both are re-checked under the refresh lock: a
+                // caller queued behind a failing fetch must see the hold that failure renewed.
+                TransportAdmission.EnsureMayAcquireCredentials();
+                string token;
+                try
+                {
+                    token = await _oauth.GetTokenAsync(GetTokenClient(),
+                        beforeFetch: TransportAdmission.EnsureMayAcquireCredentials,
+                        onFetchFailure: OnTokenFetchFailure, ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException and not CamundaClient.SendNotAdmittedException)
+                {
+                    // Failures outside the fetch itself (e.g. building the token client); the
+                    // claim is one-shot, so this is a no-op when the lock-held hook already ran.
+                    TransportAdmission.ClaimOnCredentialFailure();
+                    throw;
+                }
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             }
             else if (_staticHeader != null)
@@ -66,6 +106,10 @@ internal sealed class AuthHandler : DelegatingHandler
             // Authentication may have waited (token fetch): an unfenced job command whose lease
             // lapsed meanwhile must not reach the wire (#606).
             JobCommandLedger.EnsureHeldAtTransport(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
+
+            // A send gated on admission (the worker's auth probe) claims it only now, after any
+            // token wait, so callers held up by one shared refresh cannot all send together.
+            TransportAdmission.EnsureAdmittedAtTransport();
         }
         catch (Exception ex)
         {

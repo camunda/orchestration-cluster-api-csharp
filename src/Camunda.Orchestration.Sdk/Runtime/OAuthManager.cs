@@ -30,7 +30,18 @@ internal sealed class OAuthManager : IDisposable, IAsyncDisposable
         _randomSource = randomSource;
     }
 
-    public async Task<string> GetTokenAsync(HttpClient httpClient, CancellationToken ct = default)
+    public Task<string> GetTokenAsync(HttpClient httpClient, CancellationToken ct = default)
+        => GetTokenAsync(httpClient, beforeFetch: null, onFetchFailure: null, ct);
+
+    /// <param name="httpClient">Client used for the token endpoint.</param>
+    /// <param name="beforeFetch">Runs under the refresh lock immediately before a token fetch
+    /// (not on a cache hit); may throw to refuse the fetch. Lets callers re-check admission after
+    /// queueing behind another caller's refresh.</param>
+    /// <param name="onFetchFailure">Runs under the refresh lock with the failure when a fetch fails,
+    /// before the lock is released, so queued callers observe its effects.</param>
+    /// <param name="ct">Cancellation.</param>
+    public async Task<string> GetTokenAsync(HttpClient httpClient, Action? beforeFetch, Action<Exception>? onFetchFailure,
+        CancellationToken ct = default)
     {
         if (_token != null && !ShouldRefresh(_token))
             return _token.AccessToken;
@@ -42,7 +53,16 @@ internal sealed class OAuthManager : IDisposable, IAsyncDisposable
             if (_token != null && !ShouldRefresh(_token))
                 return _token.AccessToken;
 
-            return await FetchAndStoreAsync(httpClient, ct);
+            beforeFetch?.Invoke();
+            try
+            {
+                return await FetchAndStoreAsync(httpClient, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                onFetchFailure?.Invoke(ex);
+                throw;
+            }
         }
         finally
         {
@@ -94,6 +114,7 @@ internal sealed class OAuthManager : IDisposable, IAsyncDisposable
         var max = _config.OAuth.Retry.Max;
         var baseDelay = _config.OAuth.Retry.BaseDelayMs;
         Exception? lastError = null;
+        var attempts = 0;
 
         for (var attempt = 0; attempt < max; attempt++)
         {
@@ -143,7 +164,11 @@ internal sealed class OAuthManager : IDisposable, IAsyncDisposable
             catch (Exception ex) when (ex is not CamundaAuthException)
             {
                 lastError = ex;
-                if (attempt + 1 >= max)
+                attempts = attempt + 1;
+                // A credential rejection (401/403) is not transient: retrying it would pace it as
+                // a transient failure, and a later transient failure would mask it as lastError.
+                // Stop here so it surfaces as an auth rejection and drives the auth backoff.
+                if (attempt + 1 >= max || CamundaClient.AuthRejectionStatus(ex) is not null)
                     break;
 
                 var delay = baseDelay * (int)Math.Pow(2, attempt);
@@ -154,7 +179,7 @@ internal sealed class OAuthManager : IDisposable, IAsyncDisposable
 
         throw new CamundaAuthException(
             CamundaAuthErrorCode.TokenFetchFailed,
-            $"Failed to fetch token after {max} attempts: {lastError?.Message ?? "unknown"}",
+            $"Failed to fetch token after {attempts} attempt(s): {lastError?.Message ?? "unknown"}",
             lastError);
     }
 

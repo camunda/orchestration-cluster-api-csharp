@@ -40,6 +40,12 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     internal readonly JsonSerializerOptions _jsonOptions;
 
     /// <summary>
+    /// The client-scoped auth backoff (<c>activate.auth-backoff</c>), shared by every worker of
+    /// this client and fed by every request outcome.
+    /// </summary>
+    internal ClientAuthBackoff AuthBackoff { get; private set; } = null!;
+
+    /// <summary>
     /// Create a new CamundaClient with the given options.
     /// </summary>
     public CamundaClient(CamundaOptions? options = null)
@@ -71,6 +77,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         _timeProvider = CamundaTimeProvider.Resolve(options.TimeProvider);
         _randomSource = options.RandomSource ?? CamundaRandomSource.Live;
 
+        AuthHandler? authHandler = null;
         if (options.HttpClient != null)
         {
             _httpClient = options.HttpClient;
@@ -80,7 +87,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         {
             var tlsHandler = TlsHelper.BuildHandler(_config.Tls, _logger);
             var innerHandler = options.HttpMessageHandler ?? tlsHandler;
-            var authHandler = new AuthHandler(_config, innerHandler, _logger, _timeProvider, _randomSource);
+            authHandler = new AuthHandler(_config, innerHandler, _logger, _timeProvider, _randomSource);
             _httpClient = new HttpClient(authHandler)
             {
                 BaseAddress = string.IsNullOrEmpty(_config.RestAddress)
@@ -91,6 +98,9 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
 
         _bp = new BackpressureManager(_config.Backpressure, _logger, _timeProvider);
+        AuthBackoff = new ClientAuthBackoff(_timeProvider, _logger);
+        if (authHandler != null)
+            authHandler.CredentialRejected = AuthBackoff.NoteRequestOutcome;
 
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("CamundaClient constructed with auth strategy {Strategy}", _config.Auth.Strategy);
@@ -105,6 +115,9 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     /// Current backpressure state snapshot.
     /// </summary>
     public BackpressureState GetBackpressureState() => _bp.GetState();
+
+    /// <summary>Backpressure permits currently counted (test seam).</summary>
+    internal int BackpressureOutstanding => _bp.Outstanding;
 
     /// <summary>
     /// Invoke an API operation with retry and backpressure management.
@@ -126,7 +139,9 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         bool exempt,
         bool? retryUnknownOutcome,
         CancellationToken ct,
-        HttpRetryConfig? retryConfig = null)
+        HttpRetryConfig? retryConfig = null,
+        Func<bool>? admit = null,
+        Func<bool>? admitAvailable = null)
     {
         // Job commands free capacity: they never wait for a permit and never feed the gate
         // (contract kernel: only initiating RPCs go through the backpressure gate).
@@ -136,6 +151,14 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         var permit = exempt ? default : await _bp.AcquireAsync(ct);
         try
         {
+            // A gate on the send itself, checked only once the permit is held, so a caller
+            // queued for a permit cannot claim it early and then send late (e.g. an auth probe).
+            // With our own pipeline the auth handler runs it after token acquisition, right
+            // before transport, so a caller delayed by a shared token refresh cannot claim it
+            // early either. A caller-supplied HttpClient has no auth wait: check it here.
+            if (admit is not null && !_ownsHttpClient && !admit())
+                throw new SendNotAdmittedException();
+            using var admission = admit is not null && _ownsHttpClient ? TransportAdmission.Install(admit, admitAvailable) : null;
             var result = await HttpRetryExecutor.ExecuteWithRetryAsync(
                 operation,
                 retryConfig ?? _config.HttpRetry,
@@ -173,7 +196,20 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     /// owns every retry of a failed activation (contract rule <c>activate.error-backoff</c>).
     /// Backpressure is still acquired and recorded as for <see cref="ActivateJobsAsync"/>.
     /// </summary>
-    internal async Task<JobActivationResult> ActivateJobsSingleAttemptAsync(JobActivationRequest body, CancellationToken ct = default)
+    /// <param name="body">The activation request.</param>
+    /// <param name="admit">
+    /// Checked after the backpressure permit is acquired and after authentication (including any
+    /// token refresh), immediately before sending; when it
+    /// returns false nothing is sent, the permit is released, and
+    /// <see cref="SendNotAdmittedException"/> is thrown.
+    /// </param>
+    /// <param name="ct">Cancellation.</param>
+    /// <param name="admitAvailable">
+    /// Answers, without claiming, whether <paramref name="admit"/> would pass now; checked before
+    /// OAuth token acquisition so a held send never reaches the token endpoint. A failed token
+    /// acquisition claims <paramref name="admit"/>.
+    /// </param>
+    internal async Task<JobActivationResult> ActivateJobsSingleAttemptAsync(JobActivationRequest body, Func<bool>? admit = null, Func<bool>? admitAvailable = null, CancellationToken ct = default)
     {
         const string path = "/jobs/activation";
         if (body is ITenantIdsSettable ts)
@@ -189,7 +225,13 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         };
         return await InvokeWithRetryAsync(
             () => SendAsync<JobActivationResult>(HttpMethod.Post, path, body, useRootServer: false, ct),
-            "activateJobs", exempt: false, retryUnknownOutcome: null, ct, singleAttempt);
+            "activateJobs", exempt: false, retryUnknownOutcome: null, ct, singleAttempt, admit, admitAvailable);
+    }
+
+    /// <summary>A send refused by its admission check; nothing was sent.</summary>
+    internal sealed class SendNotAdmittedException : Exception
+    {
+        public SendNotAdmittedException() : base("Send not admitted") { }
     }
 
     private static readonly AsyncLocal<bool?> InitiationBackpressureOverride = new();
@@ -399,6 +441,54 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     };
 
     /// <summary>
+    /// Sends one request and feeds its outcome to the client's shared auth machine
+    /// (activate.auth-backoff). A 401/403 from the OAuth token endpoint never yields a response:
+    /// it surfaces as a <see cref="CamundaAuthException"/> thrown by the auth handler, so that
+    /// rejection is recorded here, once per request (a thrown request has no response to record).
+    /// A caller-supplied handler can also throw a status-bearing <see cref="HttpRequestException"/>
+    /// (401/403) instead of returning a response; that is recorded the same way.
+    /// </summary>
+    private async Task<HttpResponseMessage> SendTrackedAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        HttpResponseMessage response;
+        try
+        {
+            response = await _httpClient.SendAsync(request, ct);
+        }
+        catch (Exception ex) when (ex is CamundaAuthException or HttpRequestException
+            && AuthRejectionStatus(ex) is { } status)
+        {
+            // A token-endpoint rejection is published under the refresh lock by the auth handler.
+            if (!IsRejectionRecorded(ex))
+                AuthBackoff.NoteRequestOutcome(status);
+            throw;
+        }
+        AuthBackoff.NoteRequestOutcome((int)response.StatusCode);
+        return response;
+    }
+
+    private static bool IsRejectionRecorded(Exception ex)
+    {
+        for (Exception? e = ex; e is not null; e = e.InnerException)
+        {
+            if (e.Data.Contains(AuthHandler.AuthRejectionRecordedDataKey))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>The 401/403 carried by an exception or its cause chain, if any.</summary>
+    internal static int? AuthRejectionStatus(Exception ex)
+    {
+        for (Exception? e = ex; e is not null; e = e.InnerException)
+        {
+            if (e is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } h)
+                return (int)h.StatusCode!.Value;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Execute an HTTP request and deserialize the response.
     /// </summary>
     internal async Task<TResponse> SendAsync<TResponse>(
@@ -427,7 +517,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
 
         SdkUserAgent.Apply(request, _config.UserAgent, _httpClient.DefaultRequestHeaders.UserAgent);
-        var response = await _httpClient.SendAsync(request, ct);
+        var response = await SendTrackedAsync(request, ct);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -538,7 +628,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             // instead: otherwise updates are never anchored and lease loss is not caught.
             if (!_ownsHttpClient)
                 JobCommandLedger.EnsureHeldAtTransport(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
-            response = await _httpClient.SendAsync(request, ct);
+            response = await SendTrackedAsync(request, ct);
             applied = response.IsSuccessStatusCode;
         }
         finally
@@ -594,7 +684,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
 
         SdkUserAgent.Apply(request, _config.UserAgent, _httpClient.DefaultRequestHeaders.UserAgent);
-        using var response = await _httpClient.SendAsync(request, ct);
+        using var response = await SendTrackedAsync(request, ct);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -633,7 +723,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             Content = await CloneMultipartAsync(content, ct),
         };
         SdkUserAgent.Apply(request, _config.UserAgent, _httpClient.DefaultRequestHeaders.UserAgent);
-        var response = await _httpClient.SendAsync(request, ct);
+        var response = await SendTrackedAsync(request, ct);
         if (!response.IsSuccessStatusCode)
         {
             var errorBody = await response.Content.ReadAsStringAsync(ct);

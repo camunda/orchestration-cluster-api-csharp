@@ -430,7 +430,7 @@ public class SecretLeakageTests
     /// HTTP. The listener owns its port (bound to 0), so there is no race for a free one.
     /// Requests are served one at a time, which is all these tests need.
     /// </summary>
-    private sealed class LoopbackTokenEndpoint : IDisposable
+    internal sealed class LoopbackTokenEndpoint : IDisposable
     {
         private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
         private readonly CancellationTokenSource _stop = new();
