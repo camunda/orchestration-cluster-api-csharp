@@ -33,7 +33,7 @@ jobs:
       id-token: write        # mint GitHub OIDC token for Vault JWT auth
       pull-requests: write   # enable/disable auto-merge
       issues: write          # PR comments go through the Issues API
-    uses: camunda/sdk-infra/.github/workflows/sdk-agent-auto-merge.yml@791217f0d5539909a634a8e250b32be3f4339bc1 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-agent-auto-merge.yml@6050b2ffb7d3d8468c118d1ebbd12dbebd104f82 # v1
     # Explicit rather than `inherit`, matching the other agent workflows.
     secrets:
       VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
@@ -64,7 +64,7 @@ jobs:
       id-token: write        # mint GitHub OIDC token for Vault JWT auth
       pull-requests: write   # enable/disable auto-merge
       issues: write          # PR comments go through the Issues API
-    uses: camunda/sdk-infra/.github/workflows/sdk-agent-auto-merge.yml@791217f0d5539909a634a8e250b32be3f4339bc1 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-agent-auto-merge.yml@6050b2ffb7d3d8468c118d1ebbd12dbebd104f82 # v1
     secrets:
       VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
       VAULT_JWT_PATH: ${{ secrets.VAULT_JWT_PATH }}
