@@ -157,7 +157,7 @@ jobs:
         run: dotnet test test/Camunda.Orchestration.Sdk.Tests --configuration Release --no-build --verbosity normal
 
       - name: Start Integration Stack
-        uses: camunda/sdk-infra/actions/start-camunda@791217f0d5539909a634a8e250b32be3f4339bc1 # v1
+        uses: camunda/sdk-infra/actions/start-camunda@6050b2ffb7d3d8468c118d1ebbd12dbebd104f82 # v1
         with:
           stack: ${{ matrix.stack }}
           docker-dir: docker
@@ -167,7 +167,7 @@ jobs:
 
       - name: Stop Integration Stack
         if: always()
-        uses: camunda/sdk-infra/actions/stop-camunda@791217f0d5539909a634a8e250b32be3f4339bc1 # v1
+        uses: camunda/sdk-infra/actions/stop-camunda@6050b2ffb7d3d8468c118d1ebbd12dbebd104f82 # v1
         with:
           stack: ${{ matrix.stack }}
           docker-dir: docker
