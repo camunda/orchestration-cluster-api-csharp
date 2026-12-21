@@ -30391,6 +30391,12 @@ references:
   commentId: F:Camunda.Orchestration.Sdk.ElementInstanceWaitStateQuerySortRequestField.RootProcessInstanceKey
   fullName: Camunda.Orchestration.Sdk.ElementInstanceWaitStateQuerySortRequestField.RootProcessInstanceKey
   nameWithType: ElementInstanceWaitStateQuerySortRequestField.RootProcessInstanceKey
+- uid: Camunda.Orchestration.Sdk.ElementInstanceWaitStateQuerySortRequestField.StartDate
+  name: StartDate
+  href: api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateQuerySortRequestField.html#Camunda_Orchestration_Sdk_ElementInstanceWaitStateQuerySortRequestField_StartDate
+  commentId: F:Camunda.Orchestration.Sdk.ElementInstanceWaitStateQuerySortRequestField.StartDate
+  fullName: Camunda.Orchestration.Sdk.ElementInstanceWaitStateQuerySortRequestField.StartDate
+  nameWithType: ElementInstanceWaitStateQuerySortRequestField.StartDate
 - uid: Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult
   name: ElementInstanceWaitStateResult
   href: api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.html
@@ -30481,6 +30487,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.RootProcessInstanceKey
   fullName: Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.RootProcessInstanceKey
   nameWithType: ElementInstanceWaitStateResult.RootProcessInstanceKey
+- uid: Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.StartDate
+  name: StartDate
+  href: api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.StartDate.html#Camunda_Orchestration_Sdk_ElementInstanceWaitStateResult_StartDate
+  commentId: P:Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.StartDate
+  fullName: Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.StartDate
+  nameWithType: ElementInstanceWaitStateResult.StartDate
+- uid: Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.StartDate*
+  name: StartDate
+  href: api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.StartDate.html
+  commentId: Overload:Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.StartDate
+  fullName: Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.StartDate
+  nameWithType: ElementInstanceWaitStateResult.StartDate
 - uid: Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.TenantId
   name: TenantId
   href: api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.TenantId.html#Camunda_Orchestration_Sdk_ElementInstanceWaitStateResult_TenantId

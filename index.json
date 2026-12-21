@@ -7027,7 +7027,7 @@
   "api/Camunda.Orchestration.Sdk.CamundaClient.SpecHash.html": {
     "href": "api/Camunda.Orchestration.Sdk.CamundaClient.SpecHash.html",
     "title": "Field SpecHash | Camunda C# SDK",
-    "summary": "Field SpecHash Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll SHA-256 digest of the OpenAPI spec this SDK was generated from. public const string SpecHash = \"sha256:fb2b1e548fd53976db94d6616e8c5a71f2b14bde7bf4d9421c1e3fb979f4827b\" Returns string SHA-256 digest of the OpenAPI spec this SDK was generated from."
+    "summary": "Field SpecHash Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll SHA-256 digest of the OpenAPI spec this SDK was generated from. public const string SpecHash = \"sha256:e8026f067e303c4ebafd5d7bdb802ae17b13ad4fa2c620090e0b2466eae2189b\" Returns string SHA-256 digest of the OpenAPI spec this SDK was generated from."
   },
   "api/Camunda.Orchestration.Sdk.CamundaClient.StopAllWorkersAsync.html": {
     "href": "api/Camunda.Orchestration.Sdk.CamundaClient.StopAllWorkersAsync.html",
@@ -12227,7 +12227,7 @@
   "api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateQuerySortRequestField.html": {
     "href": "api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateQuerySortRequestField.html",
     "title": "Enum ElementInstanceWaitStateQuerySortRequestField | Camunda C# SDK",
-    "summary": "Enum ElementInstanceWaitStateQuerySortRequestField Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll The field to sort by. [JsonConverter(typeof(JsonStringEnumConverter))] public enum ElementInstanceWaitStateQuerySortRequestField Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Fields [JsonPropertyName(\"elementId\")] ElementId = 3 [JsonPropertyName(\"elementInstanceKey\")] ElementInstanceKey = 0 [JsonPropertyName(\"processInstanceKey\")] ProcessInstanceKey = 1 [JsonPropertyName(\"rootProcessInstanceKey\")] RootProcessInstanceKey = 2"
+    "summary": "Enum ElementInstanceWaitStateQuerySortRequestField Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll The field to sort by. [JsonConverter(typeof(JsonStringEnumConverter))] public enum ElementInstanceWaitStateQuerySortRequestField Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Fields [JsonPropertyName(\"elementId\")] ElementId = 3 [JsonPropertyName(\"elementInstanceKey\")] ElementInstanceKey = 0 [JsonPropertyName(\"processInstanceKey\")] ProcessInstanceKey = 1 [JsonPropertyName(\"rootProcessInstanceKey\")] RootProcessInstanceKey = 2 [JsonPropertyName(\"startDate\")] StartDate = 4"
   },
   "api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.BpmnProcessId.html": {
     "href": "api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.BpmnProcessId.html",
@@ -12264,6 +12264,11 @@
     "title": "Property RootProcessInstanceKey | Camunda C# SDK",
     "summary": "Property RootProcessInstanceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll RootProcessInstanceKey Key of the root process instance. [JsonPropertyName(\"rootProcessInstanceKey\")] public ProcessInstanceKey? RootProcessInstanceKey { get; set; } Property Value ProcessInstanceKey?"
   },
+  "api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.StartDate.html": {
+    "href": "api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.StartDate.html",
+    "title": "Property StartDate | Camunda C# SDK",
+    "summary": "Property StartDate Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll StartDate The date when the element instance entered this wait state. Can be null for wait states that were created before this property was introduced. [JsonPropertyName(\"startDate\")] public DateTimeOffset? StartDate { get; set; } Property Value DateTimeOffset?"
+  },
   "api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.TenantId.html": {
     "href": "api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.TenantId.html",
     "title": "Property TenantId | Camunda C# SDK",
@@ -12272,7 +12277,7 @@
   "api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.html": {
     "href": "api/Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult.html",
     "title": "Class ElementInstanceWaitStateResult | Camunda C# SDK",
-    "summary": "Class ElementInstanceWaitStateResult Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll An element instance waiting state. public sealed class ElementInstanceWaitStateResult Inheritance object ElementInstanceWaitStateResult Inherited Members object.Equals(object) object.Equals(object, object) object.GetHashCode() object.GetType() object.ReferenceEquals(object, object) object.ToString() Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Properties BpmnProcessId The BPMN process ID of the process definition associated to this element instance. Details Wait-state-specific details, resolved by waitStateType. ElementId The element ID for this element instance. ElementInstanceKey The element instance key associated to this element instance. ElementType The BPMN element type of this element instance. ProcessInstanceKey The process instance key associated to this element instance. RootProcessInstanceKey Key of the root process instance. TenantId The tenant ID of the element instance."
+    "summary": "Class ElementInstanceWaitStateResult Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll An element instance waiting state. public sealed class ElementInstanceWaitStateResult Inheritance object ElementInstanceWaitStateResult Inherited Members object.Equals(object) object.Equals(object, object) object.GetHashCode() object.GetType() object.ReferenceEquals(object, object) object.ToString() Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Properties BpmnProcessId The BPMN process ID of the process definition associated to this element instance. Details Wait-state-specific details, resolved by waitStateType. ElementId The element ID for this element instance. ElementInstanceKey The element instance key associated to this element instance. ElementType The BPMN element type of this element instance. ProcessInstanceKey The process instance key associated to this element instance. RootProcessInstanceKey Key of the root process instance. StartDate The date when the element instance entered this wait state. Can be null for wait states that were created before this property was introduced. TenantId The tenant ID of the element instance."
   },
   "api/Camunda.Orchestration.Sdk.EndCursor.AssumeExists.html": {
     "href": "api/Camunda.Orchestration.Sdk.EndCursor.AssumeExists.html",
