@@ -21,16 +21,16 @@ env:
 jobs:
   commitlint:
     if: github.event_name == 'pull_request'
-    uses: camunda/sdk-infra/.github/workflows/sdk-commitlint.yml@6050b2ffb7d3d8468c118d1ebbd12dbebd104f82 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-commitlint.yml@c0ec44c298237ae6e772f696dda7987d85024906 # v1
     with:
       node-version: '24'
 
   breaking-change-guard:
     if: github.event_name == 'pull_request'
-    uses: camunda/sdk-infra/.github/workflows/sdk-breaking-change-guard.yml@6050b2ffb7d3d8468c118d1ebbd12dbebd104f82 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-breaking-change-guard.yml@c0ec44c298237ae6e772f696dda7987d85024906 # v1
 
   spec-ref-guard:
-    uses: camunda/sdk-infra/.github/workflows/sdk-spec-ref-guard.yml@6050b2ffb7d3d8468c118d1ebbd12dbebd104f82 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-spec-ref-guard.yml@c0ec44c298237ae6e772f696dda7987d85024906 # v1
     with:
       spec-ref: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.spec_ref) || vars.SPEC_REF_OVERRIDE || 'stable/8.9' }}
       default-ref: 'stable/8.9'
