@@ -37395,7 +37395,8 @@
               "elementInstanceKey",
               "processInstanceKey",
               "rootProcessInstanceKey",
-              "elementId"
+              "elementId",
+              "startDate"
             ]
           },
           "order": {
@@ -38090,6 +38091,7 @@
           "elementType",
           "processInstanceKey",
           "rootProcessInstanceKey",
+          "startDate",
           "tenantId"
         ],
         "properties": {
@@ -38153,8 +38155,20 @@
                 "$ref": "#/components/schemas/WaitStateDetails"
               }
             ]
+          },
+          "startDate": {
+            "description": "The date when the element instance entered this wait state. Can be null for wait\nstates that were created before this property was introduced.\n",
+            "nullable": true,
+            "type": "string",
+            "format": "date-time"
           }
-        }
+        },
+        "x-properties-added-in-version": [
+          {
+            "propertyName": "startDate",
+            "addedInVersion": "8.11"
+          }
+        ]
       },
       "WaitStateDetails": {
         "x-polymorphic-schema": true,

@@ -494,7 +494,8 @@
     "elementId": 3,
     "elementInstanceKey": 0,
     "processInstanceKey": 1,
-    "rootProcessInstanceKey": 2
+    "rootProcessInstanceKey": 2,
+    "startDate": 4
   },
   "ExportingStatusCode": {
     "EXPORTING": 0,
