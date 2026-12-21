@@ -139,4 +139,75 @@ public class WorkerActivationPacingTests
 
         await worker.StopAsync();
     }
+
+    /// <summary>
+    /// Every send path feeds the shared auth machine, including a rejection that never yields a
+    /// response: a 401/403 from the OAuth token endpoint surfaces as a CamundaAuthException.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task TokenEndpointRejectionIsRecordedInTheSharedAuthMachine(HttpStatusCode code)
+    {
+        using var tokenEndpoint = new SecretLeakageTests.LoopbackTokenEndpoint(_ => (code, "{}"));
+        var resource = new MockHttpMessageHandler();
+        using var client = new CamundaClient(new CamundaOptions
+        {
+            Config = new Dictionary<string, string>
+            {
+                [ConfigKeys.RestAddress] = "https://mock.local",
+                [ConfigKeys.AuthStrategy] = "OAUTH",
+                [ConfigKeys.ClientId] = "id",
+                [ConfigKeys.ClientSecret] = "secret",
+                [ConfigKeys.OAuthUrl] = tokenEndpoint.Url,
+                [ConfigKeys.TokenAudience] = "aud",
+                [ConfigKeys.OAuthRetryMax] = "1",
+                [ConfigKeys.OAuthRetryBaseDelayMs] = "1",
+                [ConfigKeys.OAuthTimeoutMs] = "5000",
+                [ConfigKeys.HttpRetryMaxAttempts] = "1",
+            },
+            HttpMessageHandler = resource,
+            TimeProvider = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch),
+        });
+
+        await Assert.ThrowsAnyAsync<Exception>(() => client.ActivateJobsSingleAttemptAsync(
+            new JobActivationRequest { Type = "t", Timeout = 1000, MaxJobsToActivate = 1 }));
+        Assert.True(client.AuthBackoff.IsRejected);
+        // Recorded once: the window is the base window, not a doubled one.
+        Assert.Equal(2000, client.AuthBackoff.RemainingWaitMs());
+    }
+
+    /// <summary>
+    /// The auth probe is claimed after the backpressure permit is acquired, so a denied claim
+    /// sends nothing and gives the permit back.
+    /// </summary>
+    [Fact]
+    public async Task ActivationAdmissionIsCheckedWhileHoldingThePermit()
+    {
+        var handler = new ScriptHandler(_ => Status(HttpStatusCode.OK, """{"jobs":[]}"""));
+        using var client = CamundaClient.Create(new CamundaOptions
+        {
+            Config = new Dictionary<string, string>
+            {
+                ["CAMUNDA_REST_ADDRESS"] = "http://localhost:8080/v2",
+                ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
+            },
+            HttpMessageHandler = handler,
+        });
+        var request = new JobActivationRequest { Type = "t", Timeout = 1000, MaxJobsToActivate = 1 };
+        var outstandingAtClaim = -1;
+        await Assert.ThrowsAsync<CamundaClient.SendNotAdmittedException>(() =>
+            client.ActivateJobsSingleAttemptAsync(request, admit: () =>
+            {
+                outstandingAtClaim = client.BackpressureOutstanding;
+                return false;
+            }));
+        // Claimed while holding a permit (the gate may run unbounded; then nothing is counted).
+        Assert.True(outstandingAtClaim >= 0);
+        Assert.Equal(0, handler.Count);
+        Assert.Equal(0, client.BackpressureOutstanding);
+
+        await client.ActivateJobsSingleAttemptAsync(request, admit: () => true);
+        Assert.Equal(1, handler.Count);
+    }
 }

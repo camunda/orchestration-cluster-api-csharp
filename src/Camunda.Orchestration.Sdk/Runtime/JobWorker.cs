@@ -743,19 +743,16 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                     continue;
                 }
 
-                // activate.auth-backoff: while the client's credentials are rejected, its workers
-                // send at most one activation probe per window in total.
-                if (!_client.AuthBackoff.TryProbe(out var authWaitMs))
-                {
-                    await Task.Delay(TimeSpan.FromMilliseconds(Math.Max(1, authWaitMs)), _timeProvider, ct).ConfigureAwait(false);
-                    continue;
-                }
-
                 try
                 {
                     JobActivationResult response;
+                    var authWaitMs = 0;
                     try
                     {
+                        // activate.auth-backoff: while the client's credentials are rejected, its
+                        // workers send at most one activation probe per window in total. The probe
+                        // is claimed only once the backpressure permit is held, right before the
+                        // send, so probes claimed while queued cannot be sent back-to-back later.
                         response = await _client.ActivateJobsSingleAttemptAsync(new JobActivationRequest
                         {
                             Type = _config.JobType,
@@ -767,7 +764,12 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                             TenantIds = _resolvedTenantIds,
                             TenantFilter = _config.TenantFilter,
                             WithLease = _config.WithLease ? true : null,
-                        }, ct: ct).ConfigureAwait(false);
+                        }, ct: ct, admit: () => _client.AuthBackoff.TryProbe(out authWaitMs)).ConfigureAwait(false);
+                    }
+                    catch (CamundaClient.SendNotAdmittedException)
+                    {
+                        await Task.Delay(TimeSpan.FromMilliseconds(Math.Max(1, authWaitMs)), _timeProvider, ct).ConfigureAwait(false);
+                        continue;
                     }
                     catch (Exception ex) when (_config.WithLease && IsLeaseTokenValidationFailure(ex))
                     {

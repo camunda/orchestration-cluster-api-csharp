@@ -113,6 +113,9 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     /// </summary>
     public BackpressureState GetBackpressureState() => _bp.GetState();
 
+    /// <summary>Backpressure permits currently counted (test seam).</summary>
+    internal int BackpressureOutstanding => _bp.Outstanding;
+
     /// <summary>
     /// Invoke an API operation with retry and backpressure management.
     /// </summary>
@@ -133,7 +136,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         bool exempt,
         bool? retryUnknownOutcome,
         CancellationToken ct,
-        HttpRetryConfig? retryConfig = null)
+        HttpRetryConfig? retryConfig = null,
+        Func<bool>? admit = null)
     {
         // Job commands free capacity: they never wait for a permit and never feed the gate
         // (contract kernel: only initiating RPCs go through the backpressure gate).
@@ -143,6 +147,10 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         var permit = exempt ? default : await _bp.AcquireAsync(ct);
         try
         {
+            // A gate on the send itself, checked only once the permit is held, so a caller
+            // queued for a permit cannot claim it early and then send late (e.g. an auth probe).
+            if (admit is not null && !admit())
+                throw new SendNotAdmittedException();
             var result = await HttpRetryExecutor.ExecuteWithRetryAsync(
                 operation,
                 retryConfig ?? _config.HttpRetry,
@@ -180,7 +188,14 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     /// owns every retry of a failed activation (contract rule <c>activate.error-backoff</c>).
     /// Backpressure is still acquired and recorded as for <see cref="ActivateJobsAsync"/>.
     /// </summary>
-    internal async Task<JobActivationResult> ActivateJobsSingleAttemptAsync(JobActivationRequest body, CancellationToken ct = default)
+    /// <param name="body">The activation request.</param>
+    /// <param name="admit">
+    /// Checked after the backpressure permit is acquired and immediately before sending; when it
+    /// returns false nothing is sent, the permit is released, and
+    /// <see cref="SendNotAdmittedException"/> is thrown.
+    /// </param>
+    /// <param name="ct">Cancellation.</param>
+    internal async Task<JobActivationResult> ActivateJobsSingleAttemptAsync(JobActivationRequest body, Func<bool>? admit = null, CancellationToken ct = default)
     {
         const string path = "/jobs/activation";
         if (body is ITenantIdsSettable ts)
@@ -196,7 +211,13 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         };
         return await InvokeWithRetryAsync(
             () => SendAsync<JobActivationResult>(HttpMethod.Post, path, body, useRootServer: false, ct),
-            "activateJobs", exempt: false, retryUnknownOutcome: null, ct, singleAttempt);
+            "activateJobs", exempt: false, retryUnknownOutcome: null, ct, singleAttempt, admit);
+    }
+
+    /// <summary>A send refused by its admission check; nothing was sent.</summary>
+    internal sealed class SendNotAdmittedException : Exception
+    {
+        public SendNotAdmittedException() : base("Send not admitted") { }
     }
 
     private static readonly AsyncLocal<bool?> InitiationBackpressureOverride = new();
@@ -406,6 +427,39 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     };
 
     /// <summary>
+    /// Sends one request and feeds its outcome to the client's shared auth machine
+    /// (activate.auth-backoff). A 401/403 from the OAuth token endpoint never yields a response:
+    /// it surfaces as a <see cref="CamundaAuthException"/> thrown by the auth handler, so that
+    /// rejection is recorded here, once per request (a thrown request has no response to record).
+    /// </summary>
+    private async Task<HttpResponseMessage> SendTrackedAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        HttpResponseMessage response;
+        try
+        {
+            response = await _httpClient.SendAsync(request, ct);
+        }
+        catch (CamundaAuthException ex) when (AuthRejectionStatus(ex) is { } status)
+        {
+            AuthBackoff.NoteRequestOutcome(status);
+            throw;
+        }
+        AuthBackoff.NoteRequestOutcome((int)response.StatusCode);
+        return response;
+    }
+
+    /// <summary>The 401/403 carried by an auth exception's cause chain, if any.</summary>
+    internal static int? AuthRejectionStatus(Exception ex)
+    {
+        for (var e = ex.InnerException; e is not null; e = e.InnerException)
+        {
+            if (e is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } h)
+                return (int)h.StatusCode!.Value;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Execute an HTTP request and deserialize the response.
     /// </summary>
     internal async Task<TResponse> SendAsync<TResponse>(
@@ -434,8 +488,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
 
         SdkUserAgent.Apply(request, _config.UserAgent, _httpClient.DefaultRequestHeaders.UserAgent);
-        var response = await _httpClient.SendAsync(request, ct);
-        AuthBackoff.NoteRequestOutcome((int)response.StatusCode);
+        var response = await SendTrackedAsync(request, ct);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -546,8 +599,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             // instead: otherwise updates are never anchored and lease loss is not caught.
             if (!_ownsHttpClient)
                 JobCommandLedger.EnsureHeldAtTransport(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
-            response = await _httpClient.SendAsync(request, ct);
-            AuthBackoff.NoteRequestOutcome((int)response.StatusCode);
+            response = await SendTrackedAsync(request, ct);
             applied = response.IsSuccessStatusCode;
         }
         finally
@@ -603,8 +655,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
 
         SdkUserAgent.Apply(request, _config.UserAgent, _httpClient.DefaultRequestHeaders.UserAgent);
-        using var response = await _httpClient.SendAsync(request, ct);
-        AuthBackoff.NoteRequestOutcome((int)response.StatusCode);
+        using var response = await SendTrackedAsync(request, ct);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -643,8 +694,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             Content = await CloneMultipartAsync(content, ct),
         };
         SdkUserAgent.Apply(request, _config.UserAgent, _httpClient.DefaultRequestHeaders.UserAgent);
-        var response = await _httpClient.SendAsync(request, ct);
-        AuthBackoff.NoteRequestOutcome((int)response.StatusCode);
+        var response = await SendTrackedAsync(request, ct);
         if (!response.IsSuccessStatusCode)
         {
             var errorBody = await response.Content.ReadAsStringAsync(ct);
