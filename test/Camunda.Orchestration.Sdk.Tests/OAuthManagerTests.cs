@@ -47,6 +47,48 @@ public class OAuthManagerTests : IDisposable
     private static string TokenJson(string accessToken = "tok-123", int expiresIn = 3600)
         => JsonSerializer.Serialize(new { access_token = accessToken, expires_in = expiresIn });
 
+    /// <summary>
+    /// A token-endpoint 401/403 on ANY attempt of a multi-attempt OAuth retry sequence must surface
+    /// as an auth rejection (so it drives the shared auth backoff), never be masked by a later
+    /// transient failure, and must not be retried as if it were transient.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, new[] { HttpStatusCode.ServiceUnavailable, HttpStatusCode.ServiceUnavailable })]
+    [InlineData(HttpStatusCode.Forbidden, new[] { HttpStatusCode.ServiceUnavailable, HttpStatusCode.ServiceUnavailable })]
+    [InlineData(HttpStatusCode.Unauthorized, new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized })]
+    [InlineData(HttpStatusCode.Forbidden, new[] { HttpStatusCode.Forbidden, HttpStatusCode.Forbidden })]
+    public async Task MultiAttemptRetry_NeverMasksCredentialRejection(HttpStatusCode first, HttpStatusCode[] later)
+    {
+        using var oauth = new OAuthManager(CreateConfig(retryMax: 3), NullLogger.Instance, TimeProvider.System, CamundaRandomSource.Live);
+        _tokenHandler.Enqueue(first, """{"error":"invalid_client"}""");
+        foreach (var s in later)
+            _tokenHandler.Enqueue(s, "{}");
+
+        Exception? observed = null;
+        var ex = await Assert.ThrowsAsync<CamundaAuthException>(() =>
+            oauth.GetTokenAsync(_tokenClient, beforeFetch: null, onFetchFailure: e => observed = e));
+
+        Assert.Same(ex, observed);
+        Assert.Equal((int)first, CamundaClient.AuthRejectionStatus(ex));
+        // A rejection is terminal for the sequence: no further attempts paced as transient.
+        Assert.Single(_tokenHandler.Requests);
+    }
+
+    /// <summary>A rejection after transient failures still surfaces as the rejection.</summary>
+    [Fact]
+    public async Task MultiAttemptRetry_RejectionAfterTransient_SurfacesRejection()
+    {
+        using var oauth = new OAuthManager(CreateConfig(retryMax: 3), NullLogger.Instance, TimeProvider.System, CamundaRandomSource.Live);
+        _tokenHandler.Enqueue(HttpStatusCode.ServiceUnavailable, "{}");
+        _tokenHandler.Enqueue(HttpStatusCode.Unauthorized, """{"error":"invalid_client"}""");
+        _tokenHandler.Enqueue(HttpStatusCode.ServiceUnavailable, "{}");
+
+        var ex = await Assert.ThrowsAsync<CamundaAuthException>(() => oauth.GetTokenAsync(_tokenClient));
+
+        Assert.Equal(401, CamundaClient.AuthRejectionStatus(ex));
+        Assert.Equal(2, _tokenHandler.Requests.Count);
+    }
+
     [Fact]
     public async Task GetToken_FetchesAndCachesToken()
     {

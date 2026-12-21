@@ -114,6 +114,7 @@ internal sealed class OAuthManager : IDisposable, IAsyncDisposable
         var max = _config.OAuth.Retry.Max;
         var baseDelay = _config.OAuth.Retry.BaseDelayMs;
         Exception? lastError = null;
+        var attempts = 0;
 
         for (var attempt = 0; attempt < max; attempt++)
         {
@@ -163,7 +164,11 @@ internal sealed class OAuthManager : IDisposable, IAsyncDisposable
             catch (Exception ex) when (ex is not CamundaAuthException)
             {
                 lastError = ex;
-                if (attempt + 1 >= max)
+                attempts = attempt + 1;
+                // A credential rejection (401/403) is not transient: retrying it would pace it as
+                // a transient failure, and a later transient failure would mask it as lastError.
+                // Stop here so it surfaces as an auth rejection and drives the auth backoff.
+                if (attempt + 1 >= max || CamundaClient.AuthRejectionStatus(ex) is not null)
                     break;
 
                 var delay = baseDelay * (int)Math.Pow(2, attempt);
@@ -174,7 +179,7 @@ internal sealed class OAuthManager : IDisposable, IAsyncDisposable
 
         throw new CamundaAuthException(
             CamundaAuthErrorCode.TokenFetchFailed,
-            $"Failed to fetch token after {max} attempts: {lastError?.Message ?? "unknown"}",
+            $"Failed to fetch token after {attempts} attempt(s): {lastError?.Message ?? "unknown"}",
             lastError);
     }
 
