@@ -40,6 +40,12 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     internal readonly JsonSerializerOptions _jsonOptions;
 
     /// <summary>
+    /// The client-scoped auth backoff (<c>activate.auth-backoff</c>), shared by every worker of
+    /// this client and fed by every request outcome.
+    /// </summary>
+    internal ClientAuthBackoff AuthBackoff { get; private set; } = null!;
+
+    /// <summary>
     /// Create a new CamundaClient with the given options.
     /// </summary>
     public CamundaClient(CamundaOptions? options = null)
@@ -91,6 +97,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
 
         _bp = new BackpressureManager(_config.Backpressure, _logger, _timeProvider);
+        AuthBackoff = new ClientAuthBackoff(_timeProvider, _logger);
 
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("CamundaClient constructed with auth strategy {Strategy}", _config.Auth.Strategy);
@@ -428,6 +435,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
 
         SdkUserAgent.Apply(request, _config.UserAgent, _httpClient.DefaultRequestHeaders.UserAgent);
         var response = await _httpClient.SendAsync(request, ct);
+        AuthBackoff.NoteRequestOutcome((int)response.StatusCode);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -539,6 +547,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             if (!_ownsHttpClient)
                 JobCommandLedger.EnsureHeldAtTransport(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
             response = await _httpClient.SendAsync(request, ct);
+            AuthBackoff.NoteRequestOutcome((int)response.StatusCode);
             applied = response.IsSuccessStatusCode;
         }
         finally
@@ -595,6 +604,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
 
         SdkUserAgent.Apply(request, _config.UserAgent, _httpClient.DefaultRequestHeaders.UserAgent);
         using var response = await _httpClient.SendAsync(request, ct);
+        AuthBackoff.NoteRequestOutcome((int)response.StatusCode);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -634,6 +644,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         };
         SdkUserAgent.Apply(request, _config.UserAgent, _httpClient.DefaultRequestHeaders.UserAgent);
         var response = await _httpClient.SendAsync(request, ct);
+        AuthBackoff.NoteRequestOutcome((int)response.StatusCode);
         if (!response.IsSuccessStatusCode)
         {
             var errorBody = await response.Content.ReadAsStringAsync(ct);

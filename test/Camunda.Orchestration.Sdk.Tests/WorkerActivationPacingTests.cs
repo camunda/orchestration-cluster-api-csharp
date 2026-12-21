@@ -1,74 +1,42 @@
 using System.Net;
 using System.Text;
+using Camunda.Orchestration.Sdk.Contract;
 
 namespace Camunda.Orchestration.Sdk.Tests;
 
 /// <summary>
-/// Poll contract rules <c>activate.error-backoff</c> and <c>activate.backoff-reset</c>
-/// (Ada spec/traces/poll.json).
+/// The worker's activation pacing comes from the contract kernel: the poll machine
+/// (<c>activate.error-backoff</c>, <c>activate.backoff-reset</c>) and the client-scoped auth
+/// machine (<c>activate.auth-backoff</c>). The machines themselves are replayed against the Ada
+/// traces in <see cref="ContractTraceReplayTests"/>.
 /// </summary>
-public class ActivationErrorBackoffTests
+public class WorkerActivationPacingTests
 {
     private sealed class FixedRandom(double value) : IRandomSource
     {
         public double NextDouble() => value;
     }
 
-    // [streak, pollIntervalMs, expectedLo, expectedHi] — the windows from poll.json.
-    [Theory]
-    [InlineData(1, 500, 1000, 2000)]     // poll:transient-errors-then-success, gap 0
-    [InlineData(2, 500, 2000, 4000)]     // streak of 2
-    [InlineData(3, 500, 4000, 8000)]
-    [InlineData(1, 5000, 5000, 5000)]    // poll:floor-above-backoff
-    [InlineData(1, 0, 1000, 2000)]       // no poll interval: still never 0
-    [InlineData(10, 500, 30000, 60000)]  // capped at 60 s
-    [InlineData(100, 500, 30000, 60000)] // no overflow on long streaks
-    public void DelayFallsInTheContractWindow(int streak, int poll, int lo, int hi)
-    {
-        Assert.Equal(lo, ActivationErrorBackoff.ComputeDelayMs(streak, poll, 2000, 60000, 0.0));
-        Assert.Equal(hi, ActivationErrorBackoff.ComputeDelayMs(streak, poll, 2000, 60000, 1.0));
-        var mid = ActivationErrorBackoff.ComputeDelayMs(streak, poll, 2000, 60000, 0.5);
-        Assert.InRange(mid, lo, hi);
-        Assert.True(mid > 0);
-    }
-
     [Fact]
-    public void SuccessResetsTheStreak()
+    public void SharedAuthBackoffAllowsOneProbePerWindowAcrossWorkers()
     {
-        var backoff = new ActivationErrorBackoff();
-        var rnd = new FixedRandom(0);
-        Assert.Equal(1000, backoff.OnTransientError(500, rnd));
-        Assert.Equal(2000, backoff.OnTransientError(500, rnd));
-        backoff.Reset();
-        Assert.Equal(0, backoff.Streak);
-        Assert.Equal(1000, backoff.OnTransientError(500, rnd));
-    }
-
-    [Theory]
-    [InlineData(0, true)]
-    [InlineData(429, true)]
-    [InlineData(500, true)]
-    [InlineData(503, true)]
-    [InlineData(400, false)]
-    [InlineData(401, false)]
-    [InlineData(403, false)]
-    [InlineData(404, false)]
-    public void ClassifiesTransientStatuses(int status, bool transient)
-    {
-        Assert.Equal(transient, ActivationErrorBackoff.IsTransient(new HttpSdkException("x", status)));
-    }
-
-    [Fact]
-    public void TransportCancellationIsTransient()
-    {
-        Assert.True(ActivationErrorBackoff.IsTransient(new OperationCanceledException("timeout")));
-        Assert.True(ActivationErrorBackoff.IsTransient(new TaskCanceledException("timeout")));
-    }
-
-    [Fact]
-    public void TransportFailureIsTransient()
-    {
-        Assert.True(ActivationErrorBackoff.IsTransient(new HttpRequestException("connection refused")));
+        var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch);
+        var auth = new ClientAuthBackoff(clock);
+        Assert.True(auth.TryProbe(out _));
+        auth.NoteRequestOutcome(401);
+        // Every worker of the client is held for the window, not just the one rejected.
+        Assert.False(auth.TryProbe(out var wait));
+        Assert.Equal(2000, wait);
+        clock.Advance(TimeSpan.FromMilliseconds(2000));
+        Assert.True(auth.TryProbe(out _));
+        Assert.False(auth.TryProbe(out _));
+        auth.NoteRequestOutcome(403);
+        Assert.Equal(4000, auth.RemainingWaitMs());
+        // Any successful request clears it for every worker.
+        auth.NoteRequestOutcome(204);
+        Assert.False(auth.IsRejected);
+        Assert.True(auth.TryProbe(out _));
+        Assert.True(auth.TryProbe(out _));
     }
 
     private static HttpResponseMessage Status(HttpStatusCode code, string body) => new(code)
@@ -79,6 +47,7 @@ public class ActivationErrorBackoffTests
 
     private static readonly string Problem503 = """{"type":"about:blank","title":"Unavailable","status":503,"detail":"down"}""";
     private static readonly string Problem401 = """{"type":"about:blank","title":"Unauthorized","status":401,"detail":"no"}""";
+    private static readonly string Problem403 = """{"type":"about:blank","title":"Forbidden","status":403,"detail":"no"}""";
 
     private sealed class ScriptHandler(Func<int, HttpResponseMessage> script) : HttpMessageHandler
     {
@@ -112,15 +81,18 @@ public class ActivationErrorBackoffTests
 
     /// <summary>
     /// Replays the gaps of poll:errors-success-empty-polls and
-    /// poll:auth-rejection-holds-transient-streak through a real worker on a fake clock
+    /// poll:auth-rejection-holds-transient-streak (with the auth machine) through a real worker on a fake clock
     /// (jitter pinned to the low end of the window).
     /// </summary>
     [Theory]
     // errors, success (empty) resets, error again starts at base
     [InlineData(new[] { 503, 503, 200, 503 }, new[] { 1000, 2000, 500, 1000 })]
-    // auth rejection holds (does not reset) the transient streak
-    [InlineData(new[] { 503, 401, 503 }, new[] { 1000, 500, 2000 })]
-    public async Task WorkerGapsFollowTheErrorBackoff(int[] statuses, int[] expectedGaps)
+    // auth rejection holds (does not reset) the transient streak, and waits the auth window
+    [InlineData(new[] { 503, 401, 503 }, new[] { 1000, 2000, 2000 })]
+    // conformance poll:auth-rejection-holds-transient-streak: 401 waits the 2 s auth window,
+    // 403 doubles it, a transient error while rejected waits out the window, success clears it
+    [InlineData(new[] { 401, 403, 503, 200, 503 }, new[] { 2000, 4000, 4000, 500, 1000 })]
+    public async Task WorkerGapsFollowTheKernelMachines(int[] statuses, int[] expectedGaps)
     {
         var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch);
         var handler = new ScriptHandler(i => i < statuses.Length
@@ -128,6 +100,7 @@ public class ActivationErrorBackoffTests
             {
                 200 => Status(HttpStatusCode.OK, """{"jobs":[]}"""),
                 401 => Status(HttpStatusCode.Unauthorized, Problem401),
+                403 => Status(HttpStatusCode.Forbidden, Problem403),
                 _ => Status((HttpStatusCode)statuses[i], Problem503),
             }
             : Status(HttpStatusCode.OK, """{"jobs":[]}"""));

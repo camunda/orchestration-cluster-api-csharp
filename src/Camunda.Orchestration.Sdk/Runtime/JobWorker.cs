@@ -355,7 +355,9 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     private readonly List<TenantId>? _resolvedTenantIds;
     private readonly TimeProvider _timeProvider;
     private readonly IRandomSource _randomSource;
-    private readonly ActivationErrorBackoff _activationErrorBackoff = new();
+    // Activation poll pacing is the contract kernel's poll machine (activate.error-backoff),
+    // stepped only by the poll loop. Auth pacing is the client's shared auth machine.
+    private PollState _poll;
     private readonly JobCommandRetrySettings _jobCommandRetry;
 
     private CancellationTokenSource? _cts;
@@ -422,6 +424,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         _jobTimeoutMs = config.JobTimeoutMs.Value;
         _maxConcurrentJobs = config.MaxConcurrentJobs.Value;
         _slots = WorkerSlotState.Make(_maxConcurrentJobs);
+        _poll = PollState.Make(_config.PollIntervalMs);
         _activationLimit = ActivationLimiter.Make(
             _slots.Capacity,
             client.Config.Backpressure.ObserveOnly || !client.Config.Backpressure.Enabled);
@@ -559,15 +562,43 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// The delay before the next activation after a failed one. A transient failure
-    /// (status 0, 5xx, 429) grows the error streak and waits the exponential backoff
-    /// (activate.error-backoff); any other failure, including an auth rejection, leaves the
-    /// streak untouched and waits the poll interval.
+    /// The delay before the next activation after a failed one. The worker only classifies the
+    /// failure; the kernel's poll machine (activate.error-backoff) gives the wait, and an auth
+    /// rejection (401/403) is held for the rest of the client's shared auth window
+    /// (activate.auth-backoff).
     /// </summary>
-    private int ActivationErrorDelayMs(Exception ex) =>
-        ActivationErrorBackoff.IsTransient(ex) && !ActivationErrorBackoff.IsAuthRejection(ex)
-            ? _activationErrorBackoff.OnTransientError(_config.PollIntervalMs, _randomSource)
-            : _config.PollIntervalMs;
+    private int ActivationErrorDelayMs(Exception ex)
+    {
+        var status = ActivationStatus(ex);
+        var errorClass = IsBackpressureRejection(ex)
+            ? ActivateErrorClass.Backpressure
+            : PollState.Classify(status);
+        var o = _poll.Step(PollEvent.ActivateError, errorClass: errorClass);
+        var waitMs = Draw(o);
+        if (errorClass == ActivateErrorClass.Auth || _client.AuthBackoff.IsRejected)
+            waitMs = Math.Max(waitMs, _client.AuthBackoff.RemainingWaitMs());
+        return waitMs;
+    }
+
+    /// <summary>A wait drawn uniformly from the poll machine's jitter range.</summary>
+    private int Draw(PollOutput o) =>
+        o.MaxMs <= o.MinMs ? o.MinMs : (int)Math.Round(o.MinMs + (o.MaxMs - o.MinMs) * _randomSource.NextDouble());
+
+    /// <summary>The HTTP status of a failed activation; 0 for a transport or local failure.</summary>
+    private static int ActivationStatus(Exception ex)
+    {
+        for (var e = ex; e is not null; e = e.InnerException)
+        {
+            switch (e)
+            {
+                case CamundaSdkException { Status: { } s }:
+                    return s;
+                case HttpRequestException { StatusCode: { } code }:
+                    return (int)code;
+            }
+        }
+        return 0;
+    }
 
     private void OnActivationBackpressure()
     {
@@ -712,6 +743,14 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                     continue;
                 }
 
+                // activate.auth-backoff: while the client's credentials are rejected, its workers
+                // send at most one activation probe per window in total.
+                if (!_client.AuthBackoff.TryProbe(out var authWaitMs))
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(Math.Max(1, authWaitMs)), _timeProvider, ct).ConfigureAwait(false);
+                    continue;
+                }
+
                 try
                 {
                     JobActivationResult response;
@@ -742,11 +781,11 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
 
                     OnActivationHealthy();
                     // activate.backoff-reset: any successful activation resets the error streak.
-                    _activationErrorBackoff.Reset();
+                    var okWait = Draw(_poll.Step(PollEvent.ActivateOk, nJobs: response?.Jobs?.Count ?? 0));
 
                     if (response?.Jobs == null || response.Jobs.Count == 0)
                     {
-                        await Task.Delay(TimeSpan.FromMilliseconds(_config.PollIntervalMs), _timeProvider, ct).ConfigureAwait(false);
+                        await Task.Delay(TimeSpan.FromMilliseconds(okWait), _timeProvider, ct).ConfigureAwait(false);
                         continue;
                     }
 
