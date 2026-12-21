@@ -22,6 +22,18 @@ internal sealed class AuthHandler : DelegatingHandler
     private HttpClient? _tokenClient;
     private bool _disposed;
 
+    /// <summary>
+    /// Data key marking an exception whose 401/403 was already published to
+    /// <see cref="CredentialRejected"/>, so the send path does not record it again.
+    /// </summary>
+    internal const string AuthRejectionRecordedDataKey = "Camunda.AuthRejectionRecorded";
+
+    /// <summary>
+    /// Receives a token-endpoint 401/403 under the refresh lock, before queued callers re-check
+    /// admission, so they observe the hold it establishes (activate.auth-backoff).
+    /// </summary>
+    internal Action<int>? CredentialRejected { get; set; }
+
     public AuthHandler(CamundaConfig config, HttpMessageHandler? inner, ILogger? logger, TimeProvider timeProvider, IRandomSource randomSource)
         : base(inner ?? new HttpClientHandler())
     {
@@ -49,6 +61,16 @@ internal sealed class AuthHandler : DelegatingHandler
         }
     }
 
+    private void OnTokenFetchFailure(Exception ex)
+    {
+        if (CredentialRejected is { } publish && CamundaClient.AuthRejectionStatus(ex) is { } status)
+        {
+            publish(status);
+            ex.Data[AuthRejectionRecordedDataKey] = true;
+        }
+        TransportAdmission.ClaimOnCredentialFailure();
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         try
@@ -65,7 +87,7 @@ internal sealed class AuthHandler : DelegatingHandler
                 {
                     token = await _oauth.GetTokenAsync(GetTokenClient(),
                         beforeFetch: TransportAdmission.EnsureMayAcquireCredentials,
-                        onFetchFailure: TransportAdmission.ClaimOnCredentialFailure, ct);
+                        onFetchFailure: OnTokenFetchFailure, ct);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException and not CamundaClient.SendNotAdmittedException)
                 {

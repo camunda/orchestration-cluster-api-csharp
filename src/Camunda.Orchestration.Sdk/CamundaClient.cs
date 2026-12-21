@@ -77,6 +77,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         _timeProvider = CamundaTimeProvider.Resolve(options.TimeProvider);
         _randomSource = options.RandomSource ?? CamundaRandomSource.Live;
 
+        AuthHandler? authHandler = null;
         if (options.HttpClient != null)
         {
             _httpClient = options.HttpClient;
@@ -86,7 +87,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         {
             var tlsHandler = TlsHelper.BuildHandler(_config.Tls, _logger);
             var innerHandler = options.HttpMessageHandler ?? tlsHandler;
-            var authHandler = new AuthHandler(_config, innerHandler, _logger, _timeProvider, _randomSource);
+            authHandler = new AuthHandler(_config, innerHandler, _logger, _timeProvider, _randomSource);
             _httpClient = new HttpClient(authHandler)
             {
                 BaseAddress = string.IsNullOrEmpty(_config.RestAddress)
@@ -98,6 +99,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
 
         _bp = new BackpressureManager(_config.Backpressure, _logger, _timeProvider);
         AuthBackoff = new ClientAuthBackoff(_timeProvider, _logger);
+        if (authHandler != null)
+            authHandler.CredentialRejected = AuthBackoff.NoteRequestOutcome;
 
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("CamundaClient constructed with auth strategy {Strategy}", _config.Auth.Strategy);
@@ -455,11 +458,23 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         catch (Exception ex) when (ex is CamundaAuthException or HttpRequestException
             && AuthRejectionStatus(ex) is { } status)
         {
-            AuthBackoff.NoteRequestOutcome(status);
+            // A token-endpoint rejection is published under the refresh lock by the auth handler.
+            if (!IsRejectionRecorded(ex))
+                AuthBackoff.NoteRequestOutcome(status);
             throw;
         }
         AuthBackoff.NoteRequestOutcome((int)response.StatusCode);
         return response;
+    }
+
+    private static bool IsRejectionRecorded(Exception ex)
+    {
+        for (Exception? e = ex; e is not null; e = e.InnerException)
+        {
+            if (e.Data.Contains(AuthHandler.AuthRejectionRecordedDataKey))
+                return true;
+        }
+        return false;
     }
 
     /// <summary>The 401/403 carried by an exception or its cause chain, if any.</summary>

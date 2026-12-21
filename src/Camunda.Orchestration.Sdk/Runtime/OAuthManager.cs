@@ -37,10 +37,10 @@ internal sealed class OAuthManager : IDisposable, IAsyncDisposable
     /// <param name="beforeFetch">Runs under the refresh lock immediately before a token fetch
     /// (not on a cache hit); may throw to refuse the fetch. Lets callers re-check admission after
     /// queueing behind another caller's refresh.</param>
-    /// <param name="onFetchFailure">Runs under the refresh lock when a fetch fails, before the lock
-    /// is released, so queued callers observe its effects.</param>
+    /// <param name="onFetchFailure">Runs under the refresh lock with the failure when a fetch fails,
+    /// before the lock is released, so queued callers observe its effects.</param>
     /// <param name="ct">Cancellation.</param>
-    public async Task<string> GetTokenAsync(HttpClient httpClient, Action? beforeFetch, Action? onFetchFailure,
+    public async Task<string> GetTokenAsync(HttpClient httpClient, Action? beforeFetch, Action<Exception>? onFetchFailure,
         CancellationToken ct = default)
     {
         if (_token != null && !ShouldRefresh(_token))
@@ -60,7 +60,7 @@ internal sealed class OAuthManager : IDisposable, IAsyncDisposable
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                onFetchFailure?.Invoke();
+                onFetchFailure?.Invoke(ex);
                 throw;
             }
         }

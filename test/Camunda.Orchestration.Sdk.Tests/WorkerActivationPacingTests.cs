@@ -293,6 +293,45 @@ public class WorkerActivationPacingTests
     }
 
     /// <summary>
+    /// From healthy auth state, a worker queued on the token refresh lock behind a fetch that the
+    /// token endpoint rejects (401/403) must see that rejection's hold under the lock: the
+    /// rejection is published before the lock is released, and recorded only once.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task QueuedTokenFetchSeesARejectionFromHealthyState(HttpStatusCode code)
+    {
+        var n = 0;
+        using var firstFetchSeen = new ManualResetEventSlim();
+        using var releaseFirstFetch = new ManualResetEventSlim();
+        using var tokenEndpoint = new SecretLeakageTests.LoopbackTokenEndpoint(_ =>
+        {
+            if (Interlocked.Increment(ref n) == 1)
+            {
+                firstFetchSeen.Set();
+                releaseFirstFetch.Wait(TimeSpan.FromSeconds(10));
+            }
+            return (code, "{}");
+        });
+        var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch);
+        using var client = OAuthClient(tokenEndpoint.Url, clock);
+        Assert.False(client.AuthBackoff.IsRejected);
+
+        var first = Probe(client);
+        Assert.True(firstFetchSeen.Wait(TimeSpan.FromSeconds(5)));
+        var second = Probe(client); // healthy: passes the pre-lock check, queues on the refresh lock
+        releaseFirstFetch.Set();
+
+        await Assert.ThrowsAnyAsync<Exception>(() => first);
+        await Assert.ThrowsAsync<CamundaClient.SendNotAdmittedException>(() => second);
+        Assert.Equal(1, Volatile.Read(ref n));
+        Assert.True(client.AuthBackoff.IsRejected);
+        // Recorded once: the base window, not a doubled one.
+        Assert.Equal(2000, client.AuthBackoff.RemainingWaitMs());
+    }
+
+    /// <summary>
     /// The auth probe is claimed after the backpressure permit is acquired, so a denied claim
     /// sends nothing and gives the permit back.
     /// </summary>
