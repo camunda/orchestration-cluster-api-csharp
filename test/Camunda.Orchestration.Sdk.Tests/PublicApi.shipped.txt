@@ -4848,7 +4848,7 @@ TYPE Camunda.Orchestration.Sdk.JobResult : abstract class
 
 TYPE Camunda.Orchestration.Sdk.JobResultActivateElement : sealed class
   CTOR ()
-  PROP Camunda.Orchestration.Sdk.ElementId? ElementId { get; set; } [JsonPropertyName("elementId")]
+  PROP Camunda.Orchestration.Sdk.ElementId ElementId { get; set; } [JsonPropertyName("elementId")]
   PROP System.Object? Variables { get; set; } [JsonPropertyName("variables")]
 
 TYPE Camunda.Orchestration.Sdk.JobResultAdHocSubProcess : sealed class base=Camunda.Orchestration.Sdk.JobResult
