@@ -26839,11 +26839,14 @@ public sealed class ProcessInstanceCreationInstructionByVersionTag : ProcessInst
 /// Use one of the following concrete types:
 /// <list type="bullet">
 /// <item><description><see cref="ProcessInstanceCreationTerminateInstruction"/></description></item>
+/// <item><description><see cref="ProcessInstanceCreationStubCallActivitiesInstruction"/></description></item>
 /// </list>
 /// </remarks>
 /// <seealso cref="ProcessInstanceCreationTerminateInstruction"/>
+/// <seealso cref="ProcessInstanceCreationStubCallActivitiesInstruction"/>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(ProcessInstanceCreationTerminateInstruction), "TERMINATE_PROCESS_INSTANCE")]
+[JsonDerivedType(typeof(ProcessInstanceCreationStubCallActivitiesInstruction), "STUB_CALL_ACTIVITIES")]
 public abstract class ProcessInstanceCreationRuntimeInstruction { }
 
 /// <summary>
@@ -26861,6 +26864,31 @@ public sealed class ProcessInstanceCreationStartInstruction
     /// </summary>
     [JsonPropertyName("elementId")]
     public ElementId ElementId { get; set; }
+
+}
+
+/// <summary>
+/// Stubs every call activity in the process instance tree that calls one of the listed
+/// processes. Instead of starting the called process, the engine creates a job of kind
+/// `CALL_ACTIVITY_STUB` for the call activity, which waits until a job worker completes it.
+/// The job type is `io.camunda.zeebe:callActivityStub:&lt;called process id&gt;`, for example
+/// `io.camunda.zeebe:callActivityStub:child-a`.
+/// 
+/// This instruction is an alpha feature and may be subject to change
+/// in future releases.
+/// 
+/// Requests that combine this instruction with `awaitCompletion` set to `true` are rejected.
+/// 
+/// </summary>
+public sealed class ProcessInstanceCreationStubCallActivitiesInstruction : ProcessInstanceCreationRuntimeInstruction
+{
+    /// <summary>
+    /// The ids of the called processes (BPMN process ids). Every call activity that calls one
+    /// of them is stubbed.
+    /// 
+    /// </summary>
+    [JsonPropertyName("processDefinitionIds")]
+    public List<ProcessDefinitionId> ProcessDefinitionIds { get; set; } = null!;
 
 }
 
@@ -32507,6 +32535,12 @@ public sealed class UserTaskSearchQuery
     /// 
     /// The request is rejected with a 400 `INVALID_ARGUMENT` if it names more than 10
     /// variables or if `page.limit` is greater than 100. An empty array is not limited.
+    /// 
+    /// Keep the values of the named variables small. The cost of a request grows with the size
+    /// of its page: user tasks × variables × characters per value. Naming short, known
+    /// variables (ids, statuses, amounts) keeps the search fast and does not affect other
+    /// requests served by the cluster; long values make each request heavier, and many of them
+    /// at the same time slow down every other search.
     /// 
     /// </summary>
     [JsonPropertyName("includeVariables")]
