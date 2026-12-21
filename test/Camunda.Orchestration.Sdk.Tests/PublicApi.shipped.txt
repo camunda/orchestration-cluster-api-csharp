@@ -3858,6 +3858,7 @@ TYPE Camunda.Orchestration.Sdk.ElementInstanceWaitStateQuerySortRequestField : e
   MEMBER ProcessInstanceKey = 1 json="processInstanceKey"
   MEMBER RootProcessInstanceKey = 2 json="rootProcessInstanceKey"
   MEMBER ElementId = 3 json="elementId"
+  MEMBER StartDate = 4 json="startDate"
 
 TYPE Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult : sealed class
   CTOR ()
@@ -3868,6 +3869,7 @@ TYPE Camunda.Orchestration.Sdk.ElementInstanceWaitStateResult : sealed class
   PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
   PROP Camunda.Orchestration.Sdk.WaitStateDetails Details { get; set; } [JsonPropertyName("details")]
   PROP Camunda.Orchestration.Sdk.WaitStateElementTypeEnum ElementType { get; set; } [JsonPropertyName("elementType")]
+  PROP System.DateTimeOffset? StartDate { get; set; } [JsonPropertyName("startDate")]
   PROP System.String BpmnProcessId { get; set; } [JsonPropertyName("bpmnProcessId")]
 
 TYPE Camunda.Orchestration.Sdk.EndCursor : struct interfaces=[Camunda.Orchestration.Sdk.ICamundaKey,System.IEquatable<Camunda.Orchestration.Sdk.EndCursor>]

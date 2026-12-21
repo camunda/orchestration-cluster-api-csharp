@@ -753,6 +753,8 @@ public enum ElementInstanceWaitStateQuerySortRequestField
     RootProcessInstanceKey = 2,
     [JsonPropertyName("elementId")]
     ElementId = 3,
+    [JsonPropertyName("startDate")]
+    StartDate = 4,
 }
 
 /// <summary>
@@ -16990,6 +16992,14 @@ public sealed class ElementInstanceWaitStateResult
     /// </summary>
     [JsonPropertyName("details")]
     public WaitStateDetails Details { get; set; } = null!;
+
+    /// <summary>
+    /// The date when the element instance entered this wait state. Can be null for wait
+    /// states that were created before this property was introduced.
+    /// 
+    /// </summary>
+    [JsonPropertyName("startDate")]
+    public DateTimeOffset? StartDate { get; set; }
 
 }
 
