@@ -21151,7 +21151,7 @@ public sealed class JobResultActivateElement
     /// The element ID to activate.
     /// </summary>
     [JsonPropertyName("elementId")]
-    public ElementId? ElementId { get; set; }
+    public ElementId ElementId { get; set; }
 
     /// <summary>
     /// Variables for the element.
