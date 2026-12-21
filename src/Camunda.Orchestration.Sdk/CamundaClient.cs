@@ -431,6 +431,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     /// (activate.auth-backoff). A 401/403 from the OAuth token endpoint never yields a response:
     /// it surfaces as a <see cref="CamundaAuthException"/> thrown by the auth handler, so that
     /// rejection is recorded here, once per request (a thrown request has no response to record).
+    /// A caller-supplied handler can also throw a status-bearing <see cref="HttpRequestException"/>
+    /// (401/403) instead of returning a response; that is recorded the same way.
     /// </summary>
     private async Task<HttpResponseMessage> SendTrackedAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -439,7 +441,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         {
             response = await _httpClient.SendAsync(request, ct);
         }
-        catch (CamundaAuthException ex) when (AuthRejectionStatus(ex) is { } status)
+        catch (Exception ex) when (ex is CamundaAuthException or HttpRequestException
+            && AuthRejectionStatus(ex) is { } status)
         {
             AuthBackoff.NoteRequestOutcome(status);
             throw;
@@ -448,10 +451,10 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         return response;
     }
 
-    /// <summary>The 401/403 carried by an auth exception's cause chain, if any.</summary>
+    /// <summary>The 401/403 carried by an exception or its cause chain, if any.</summary>
     internal static int? AuthRejectionStatus(Exception ex)
     {
-        for (var e = ex.InnerException; e is not null; e = e.InnerException)
+        for (Exception? e = ex; e is not null; e = e.InnerException)
         {
             if (e is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } h)
                 return (int)h.StatusCode!.Value;

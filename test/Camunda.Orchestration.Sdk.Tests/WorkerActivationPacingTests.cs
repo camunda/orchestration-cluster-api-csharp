@@ -191,6 +191,8 @@ public class WorkerActivationPacingTests
             {
                 ["CAMUNDA_REST_ADDRESS"] = "http://localhost:8080/v2",
                 ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
+                // An enabled gate counts permits even while unbounded.
+                ["CAMUNDA_SDK_BACKPRESSURE_PROFILE"] = "BALANCED",
             },
             HttpMessageHandler = handler,
         });
@@ -202,12 +204,37 @@ public class WorkerActivationPacingTests
                 outstandingAtClaim = client.BackpressureOutstanding;
                 return false;
             }));
-        // Claimed while holding a permit (the gate may run unbounded; then nothing is counted).
-        Assert.True(outstandingAtClaim >= 0);
+        // Claimed while holding exactly this request's permit.
+        Assert.Equal(1, outstandingAtClaim);
         Assert.Equal(0, handler.Count);
         Assert.Equal(0, client.BackpressureOutstanding);
 
         await client.ActivateJobsSingleAttemptAsync(request, admit: () => true);
         Assert.Equal(1, handler.Count);
+    }
+
+    /// <summary>
+    /// A caller-supplied handler that throws a 401/403 <see cref="HttpRequestException"/>
+    /// (instead of returning a response) is still recorded in the shared auth machine.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task ThrownAuthStatusHttpRequestExceptionIsRecorded(HttpStatusCode code)
+    {
+        var handler = new ScriptHandler(_ => throw new HttpRequestException("rejected", null, code));
+        using var client = CamundaClient.Create(new CamundaOptions
+        {
+            Config = new Dictionary<string, string>
+            {
+                ["CAMUNDA_REST_ADDRESS"] = "http://localhost:8080/v2",
+                ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
+                [ConfigKeys.HttpRetryMaxAttempts] = "1",
+            },
+            HttpMessageHandler = handler,
+        });
+        await Assert.ThrowsAnyAsync<Exception>(() => client.ActivateJobsSingleAttemptAsync(
+            new JobActivationRequest { Type = "t", Timeout = 1000, MaxJobsToActivate = 1 }));
+        Assert.True(client.AuthBackoff.IsRejected);
     }
 }
