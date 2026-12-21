@@ -252,6 +252,47 @@ public class WorkerActivationPacingTests
     }
 
     /// <summary>
+    /// Two workers pass the pre-lock check at an expired window and queue on the token refresh
+    /// lock. The first fetch fails and renews the hold; the queued worker must re-check
+    /// admission under the lock and not reach the token endpoint during the renewed hold.
+    /// </summary>
+    [Fact]
+    public async Task QueuedTokenFetchRechecksAdmissionAfterAFailedProbe()
+    {
+        var n = 0;
+        using var firstFetchSeen = new ManualResetEventSlim();
+        using var releaseFirstFetch = new ManualResetEventSlim();
+        using var tokenEndpoint = new SecretLeakageTests.LoopbackTokenEndpoint(_ =>
+        {
+            var call = Interlocked.Increment(ref n);
+            if (call == 1)
+                return (HttpStatusCode.Unauthorized, "{}");
+            if (call == 2)
+            {
+                firstFetchSeen.Set();
+                releaseFirstFetch.Wait(TimeSpan.FromSeconds(10));
+            }
+            return (HttpStatusCode.ServiceUnavailable, "{}");
+        });
+        var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch);
+        using var client = OAuthClient(tokenEndpoint.Url, clock);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => Probe(client));
+        clock.Advance(TimeSpan.FromMilliseconds(2000));
+
+        var first = Probe(client);
+        Assert.True(firstFetchSeen.Wait(TimeSpan.FromSeconds(5)));
+        var second = Probe(client); // passes the pre-lock check, queues on the refresh lock
+        releaseFirstFetch.Set();
+
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => first);
+        Assert.IsNotType<CamundaClient.SendNotAdmittedException>(ex);
+        await Assert.ThrowsAsync<CamundaClient.SendNotAdmittedException>(() => second);
+        Assert.Equal(2, Volatile.Read(ref n));
+        Assert.True(client.AuthBackoff.IsRejected);
+    }
+
+    /// <summary>
     /// The auth probe is claimed after the backpressure permit is acquired, so a denied claim
     /// sends nothing and gives the permit back.
     /// </summary>

@@ -57,15 +57,20 @@ internal sealed class AuthHandler : DelegatingHandler
             {
                 // A gated send (the worker's auth probe) must not fetch tokens while the shared
                 // auth hold is active; and a failed fetch still spends the probe, so the window
-                // advances (activate.auth-backoff).
+                // advances (activate.auth-backoff). Both are re-checked under the refresh lock: a
+                // caller queued behind a failing fetch must see the hold that failure renewed.
                 TransportAdmission.EnsureMayAcquireCredentials();
                 string token;
                 try
                 {
-                    token = await _oauth.GetTokenAsync(GetTokenClient(), ct);
+                    token = await _oauth.GetTokenAsync(GetTokenClient(),
+                        beforeFetch: TransportAdmission.EnsureMayAcquireCredentials,
+                        onFetchFailure: TransportAdmission.ClaimOnCredentialFailure, ct);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex) when (ex is not OperationCanceledException and not CamundaClient.SendNotAdmittedException)
                 {
+                    // Failures outside the fetch itself (e.g. building the token client); the
+                    // claim is one-shot, so this is a no-op when the lock-held hook already ran.
                     TransportAdmission.ClaimOnCredentialFailure();
                     throw;
                 }
