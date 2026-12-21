@@ -764,7 +764,8 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                             TenantIds = _resolvedTenantIds,
                             TenantFilter = _config.TenantFilter,
                             WithLease = _config.WithLease ? true : null,
-                        }, ct: ct, admit: () => _client.AuthBackoff.TryProbe(out authWaitMs)).ConfigureAwait(false);
+                        }, ct: ct, admit: () => _client.AuthBackoff.TryProbe(out authWaitMs),
+                            admitAvailable: () => _client.AuthBackoff.ProbeAvailable(out authWaitMs)).ConfigureAwait(false);
                     }
                     catch (CamundaClient.SendNotAdmittedException)
                     {

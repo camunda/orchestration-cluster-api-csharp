@@ -137,7 +137,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         bool? retryUnknownOutcome,
         CancellationToken ct,
         HttpRetryConfig? retryConfig = null,
-        Func<bool>? admit = null)
+        Func<bool>? admit = null,
+        Func<bool>? admitAvailable = null)
     {
         // Job commands free capacity: they never wait for a permit and never feed the gate
         // (contract kernel: only initiating RPCs go through the backpressure gate).
@@ -154,7 +155,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             // early either. A caller-supplied HttpClient has no auth wait: check it here.
             if (admit is not null && !_ownsHttpClient && !admit())
                 throw new SendNotAdmittedException();
-            using var admission = admit is not null && _ownsHttpClient ? TransportAdmission.Install(admit) : null;
+            using var admission = admit is not null && _ownsHttpClient ? TransportAdmission.Install(admit, admitAvailable) : null;
             var result = await HttpRetryExecutor.ExecuteWithRetryAsync(
                 operation,
                 retryConfig ?? _config.HttpRetry,
@@ -200,7 +201,12 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     /// <see cref="SendNotAdmittedException"/> is thrown.
     /// </param>
     /// <param name="ct">Cancellation.</param>
-    internal async Task<JobActivationResult> ActivateJobsSingleAttemptAsync(JobActivationRequest body, Func<bool>? admit = null, CancellationToken ct = default)
+    /// <param name="admitAvailable">
+    /// Answers, without claiming, whether <paramref name="admit"/> would pass now; checked before
+    /// OAuth token acquisition so a held send never reaches the token endpoint. A failed token
+    /// acquisition claims <paramref name="admit"/>.
+    /// </param>
+    internal async Task<JobActivationResult> ActivateJobsSingleAttemptAsync(JobActivationRequest body, Func<bool>? admit = null, Func<bool>? admitAvailable = null, CancellationToken ct = default)
     {
         const string path = "/jobs/activation";
         if (body is ITenantIdsSettable ts)
@@ -216,7 +222,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         };
         return await InvokeWithRetryAsync(
             () => SendAsync<JobActivationResult>(HttpMethod.Post, path, body, useRootServer: false, ct),
-            "activateJobs", exempt: false, retryUnknownOutcome: null, ct, singleAttempt, admit);
+            "activateJobs", exempt: false, retryUnknownOutcome: null, ct, singleAttempt, admit, admitAvailable);
     }
 
     /// <summary>A send refused by its admission check; nothing was sent.</summary>

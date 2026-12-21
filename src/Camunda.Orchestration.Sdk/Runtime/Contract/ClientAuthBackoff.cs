@@ -87,6 +87,28 @@ internal sealed class ClientAuthBackoff
         }
     }
 
+    /// <summary>
+    /// Whether a probe would be allowed now, without claiming it. Used to gate work that precedes
+    /// the probe claim (OAuth token acquisition) so nothing reaches the token endpoint during an
+    /// active hold; when false, <paramref name="waitMs"/> is the time left in the window.
+    /// </summary>
+    public bool ProbeAvailable(out int waitMs)
+    {
+        lock (_lock)
+        {
+            waitMs = 0;
+            if (!_state.IsRejected)
+                return true;
+            if (!_state.ProbeTaken)
+                return true;
+            var elapsed = Kernel.ElapsedMs(NowMs, _state.WindowStartMs);
+            if (elapsed >= _state.WindowMs)
+                return true;
+            waitMs = (int)(_state.WindowMs - elapsed);
+            return false;
+        }
+    }
+
     /// <summary>The time left (ms) in the current auth backoff window; 0 when not rejected.</summary>
     public int RemainingWaitMs()
     {

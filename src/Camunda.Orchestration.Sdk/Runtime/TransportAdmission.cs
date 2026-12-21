@@ -8,20 +8,24 @@ namespace Camunda.Orchestration.Sdk;
 /// </summary>
 internal static class TransportAdmission
 {
-    private sealed class Gate(Func<bool> admit)
+    private sealed class Gate(Func<bool> admit, Func<bool>? available)
     {
         public Func<bool>? Admit = admit;
+        public readonly Func<bool>? Available = available;
     }
 
     private static readonly AsyncLocal<Gate?> Current = new();
 
     /// <summary>
     /// Installs <paramref name="admit"/> for the current async flow; the returned handle removes it.
+    /// <paramref name="available"/>, when given, answers whether <paramref name="admit"/> would
+    /// succeed now without claiming it; it gates credential acquisition (see
+    /// <see cref="EnsureMayAcquireCredentials"/>).
     /// </summary>
-    public static IDisposable Install(Func<bool> admit)
+    public static IDisposable Install(Func<bool> admit, Func<bool>? available = null)
     {
         var previous = Current.Value;
-        Current.Value = new Gate(admit);
+        Current.Value = new Gate(admit, available);
         return new Restore(previous);
     }
 
@@ -35,6 +39,30 @@ internal static class TransportAdmission
         var admit = gate is null ? null : Interlocked.Exchange(ref gate.Admit, null);
         if (admit is not null && !admit())
             throw new CamundaClient.SendNotAdmittedException();
+    }
+
+    /// <summary>
+    /// Refuses the send before credential acquisition (e.g. an OAuth token fetch) when the
+    /// installed check would refuse it now, so a held caller does not reach the token endpoint.
+    /// Does not claim admission.
+    /// </summary>
+    public static void EnsureMayAcquireCredentials()
+    {
+        var gate = Current.Value;
+        if (gate is { Admit: not null, Available: { } available } && !available())
+            throw new CamundaClient.SendNotAdmittedException();
+    }
+
+    /// <summary>
+    /// Credential acquisition failed: the attempt still counts as the gated send (it reached the
+    /// token endpoint), so claim admission once, ignoring the answer. A failed probe thereby
+    /// advances the window instead of letting the next attempt follow immediately.
+    /// </summary>
+    public static void ClaimOnCredentialFailure()
+    {
+        var gate = Current.Value;
+        var admit = gate is null ? null : Interlocked.Exchange(ref gate.Admit, null);
+        admit?.Invoke();
     }
 
     private sealed class Restore(Gate? previous) : IDisposable

@@ -55,7 +55,20 @@ internal sealed class AuthHandler : DelegatingHandler
         {
             if (_oauth != null)
             {
-                var token = await _oauth.GetTokenAsync(GetTokenClient(), ct);
+                // A gated send (the worker's auth probe) must not fetch tokens while the shared
+                // auth hold is active; and a failed fetch still spends the probe, so the window
+                // advances (activate.auth-backoff).
+                TransportAdmission.EnsureMayAcquireCredentials();
+                string token;
+                try
+                {
+                    token = await _oauth.GetTokenAsync(GetTokenClient(), ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    TransportAdmission.ClaimOnCredentialFailure();
+                    throw;
+                }
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             }
             else if (_staticHeader != null)

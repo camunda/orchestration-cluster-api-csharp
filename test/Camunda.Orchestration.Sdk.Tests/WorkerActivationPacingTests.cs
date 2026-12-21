@@ -177,6 +177,80 @@ public class WorkerActivationPacingTests
         Assert.Equal(2000, client.AuthBackoff.RemainingWaitMs());
     }
 
+    private static CamundaClient OAuthClient(string tokenUrl, InstrumentedFakeTimeProvider clock) => new(new CamundaOptions
+    {
+        Config = new Dictionary<string, string>
+        {
+            [ConfigKeys.RestAddress] = "https://mock.local",
+            [ConfigKeys.AuthStrategy] = "OAUTH",
+            [ConfigKeys.ClientId] = "id",
+            [ConfigKeys.ClientSecret] = "secret",
+            [ConfigKeys.OAuthUrl] = tokenUrl,
+            [ConfigKeys.TokenAudience] = "aud",
+            [ConfigKeys.OAuthRetryMax] = "1",
+            [ConfigKeys.OAuthRetryBaseDelayMs] = "1",
+            [ConfigKeys.OAuthTimeoutMs] = "5000",
+            [ConfigKeys.HttpRetryMaxAttempts] = "1",
+        },
+        HttpMessageHandler = new MockHttpMessageHandler(),
+        TimeProvider = clock,
+    });
+
+    /// <summary>A gated activation as the worker sends it: probe claimed late, peeked early.</summary>
+    private static Task<JobActivationResult> Probe(CamundaClient client) => client.ActivateJobsSingleAttemptAsync(
+        new JobActivationRequest { Type = "t", Timeout = 1000, MaxJobsToActivate = 1 },
+        admit: () => client.AuthBackoff.TryProbe(out _),
+        admitAvailable: () => client.AuthBackoff.ProbeAvailable(out _));
+
+    /// <summary>
+    /// While the shared auth hold is active, no worker's gated send reaches the token endpoint.
+    /// </summary>
+    [Fact]
+    public async Task TokenAcquisitionIsGatedByTheSharedAuthHold()
+    {
+        using var tokenEndpoint = new SecretLeakageTests.LoopbackTokenEndpoint(_ => (HttpStatusCode.Unauthorized, "{}"));
+        var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch);
+        using var client = OAuthClient(tokenEndpoint.Url, clock);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => Probe(client));
+        Assert.True(client.AuthBackoff.IsRejected);
+        var fetches = tokenEndpoint.RequestBodies.Count;
+
+        // Several workers try during the hold: none is admitted, none fetches a token.
+        var held = Enumerable.Range(0, 4).Select(_ => Probe(client)).ToArray();
+        foreach (var t in held)
+            await Assert.ThrowsAsync<CamundaClient.SendNotAdmittedException>(() => t);
+        Assert.Equal(fetches, tokenEndpoint.RequestBodies.Count);
+    }
+
+    /// <summary>
+    /// A probe whose token acquisition fails for any reason (here 401 then 503) still spends the
+    /// window, so the next probe waits a full window rather than following immediately.
+    /// </summary>
+    [Fact]
+    public async Task FailedTokenProbeAdvancesTheAuthWindow()
+    {
+        var n = 0;
+        using var tokenEndpoint = new SecretLeakageTests.LoopbackTokenEndpoint(_ =>
+            Interlocked.Increment(ref n) == 1 ? (HttpStatusCode.Unauthorized, "{}") : (HttpStatusCode.ServiceUnavailable, "{}"));
+        var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch);
+        using var client = OAuthClient(tokenEndpoint.Url, clock);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => Probe(client));
+        Assert.Equal(2000, client.AuthBackoff.RemainingWaitMs());
+
+        clock.Advance(TimeSpan.FromMilliseconds(2000));
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => Probe(client));
+        Assert.IsNotType<CamundaClient.SendNotAdmittedException>(ex);
+        Assert.True(client.AuthBackoff.IsRejected);
+        Assert.Equal(2000, client.AuthBackoff.RemainingWaitMs());
+
+        clock.Advance(TimeSpan.FromMilliseconds(1000));
+        var fetches = tokenEndpoint.RequestBodies.Count;
+        await Assert.ThrowsAsync<CamundaClient.SendNotAdmittedException>(() => Probe(client));
+        Assert.Equal(fetches, tokenEndpoint.RequestBodies.Count);
+    }
+
     /// <summary>
     /// The auth probe is claimed after the backpressure permit is acquired, so a denied claim
     /// sends nothing and gives the permit back.
