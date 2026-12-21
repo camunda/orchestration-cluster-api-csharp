@@ -47146,6 +47146,24 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.ProcessInstanceCreationStartInstruction.ElementId
   fullName: Camunda.Orchestration.Sdk.ProcessInstanceCreationStartInstruction.ElementId
   nameWithType: ProcessInstanceCreationStartInstruction.ElementId
+- uid: Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction
+  name: ProcessInstanceCreationStubCallActivitiesInstruction
+  href: api/Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction.html
+  commentId: T:Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction
+  fullName: Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction
+  nameWithType: ProcessInstanceCreationStubCallActivitiesInstruction
+- uid: Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction.ProcessDefinitionIds
+  name: ProcessDefinitionIds
+  href: api/Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction.ProcessDefinitionIds.html#Camunda_Orchestration_Sdk_ProcessInstanceCreationStubCallActivitiesInstruction_ProcessDefinitionIds
+  commentId: P:Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction.ProcessDefinitionIds
+  fullName: Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction.ProcessDefinitionIds
+  nameWithType: ProcessInstanceCreationStubCallActivitiesInstruction.ProcessDefinitionIds
+- uid: Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction.ProcessDefinitionIds*
+  name: ProcessDefinitionIds
+  href: api/Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction.ProcessDefinitionIds.html
+  commentId: Overload:Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction.ProcessDefinitionIds
+  fullName: Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction.ProcessDefinitionIds
+  nameWithType: ProcessInstanceCreationStubCallActivitiesInstruction.ProcessDefinitionIds
 - uid: Camunda.Orchestration.Sdk.ProcessInstanceCreationTerminateInstruction
   name: ProcessInstanceCreationTerminateInstruction
   href: api/Camunda.Orchestration.Sdk.ProcessInstanceCreationTerminateInstruction.html

@@ -2845,6 +2845,18 @@ either by id, by id and version tag, or by key.</p>
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Camunda.Orchestration.Sdk.ProcessInstanceCreationStubCallActivitiesInstruction.html">ProcessInstanceCreationStubCallActivitiesInstruction</a></dt>
+      <dd><p>Stubs every call activity in the process instance tree that calls one of the listed
+processes. Instead of starting the called process, the engine creates a job of kind
+<code>CALL_ACTIVITY_STUB</code> for the call activity, which waits until a job worker completes it.
+The job type is <code>io.camunda.zeebe:callActivityStub:&lt;called process id&gt;</code>, for example
+<code>io.camunda.zeebe:callActivityStub:child-a</code>.</p>
+<p>This instruction is an alpha feature and may be subject to change
+in future releases.</p>
+<p>Requests that combine this instruction with <code>awaitCompletion</code> set to <code>true</code> are rejected.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Camunda.Orchestration.Sdk.ProcessInstanceCreationTerminateInstruction.html">ProcessInstanceCreationTerminateInstruction</a></dt>
       <dd><p>Terminates the process instance after a specific BPMN element is completed or terminated.</p>
 </dd>

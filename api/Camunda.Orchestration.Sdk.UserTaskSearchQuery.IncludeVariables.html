@@ -98,7 +98,7 @@
 
 <h1 id="Camunda_Orchestration_Sdk_UserTaskSearchQuery_IncludeVariables_" data-uid="Camunda.Orchestration.Sdk.UserTaskSearchQuery.IncludeVariables*" class="text-break">
   <span dir="auto">Property IncludeVariables</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L32512"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L32546"><i class="bi bi-code-slash"></i></a>
 </h1>
 
 <div class="facts text-secondary">
@@ -128,7 +128,7 @@
 
 <h3 id="Camunda_Orchestration_Sdk_UserTaskSearchQuery_IncludeVariables" data-uid="Camunda.Orchestration.Sdk.UserTaskSearchQuery.IncludeVariables">
   <span dir="auto">IncludeVariables</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L32512"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L32546"><i class="bi bi-code-slash"></i></a>
 </h3>
 
 <div class="markdown level1 summary"><p>The names of the variables to return with each user task. It never filters
@@ -138,6 +138,11 @@ An empty array returns an empty <code>variables</code> array for every user task
 in the array still counts toward the limit, and its variable is returned once.</p>
 <p>The request is rejected with a 400 <code>INVALID_ARGUMENT</code> if it names more than 10
 variables or if <code>page.limit</code> is greater than 100. An empty array is not limited.</p>
+<p>Keep the values of the named variables small. The cost of a request grows with the size
+of its page: user tasks × variables × characters per value. Naming short, known
+variables (ids, statuses, amounts) keeps the search fast and does not affect other
+requests served by the cluster; long values make each request heavier, and many of them
+at the same time slow down every other search.</p>
 </div>
 <div class="markdown level1 conceptual"></div>
 
@@ -166,7 +171,7 @@ public List&lt;string&gt;? IncludeVariables { get; set; }</code></pre>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L32512" class="edit-link">Edit this page</a>
+          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/Models.Generated.cs/#L32546" class="edit-link">Edit this page</a>
         </div>
 
 
