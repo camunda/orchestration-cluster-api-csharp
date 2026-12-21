@@ -149,8 +149,12 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         {
             // A gate on the send itself, checked only once the permit is held, so a caller
             // queued for a permit cannot claim it early and then send late (e.g. an auth probe).
-            if (admit is not null && !admit())
+            // With our own pipeline the auth handler runs it after token acquisition, right
+            // before transport, so a caller delayed by a shared token refresh cannot claim it
+            // early either. A caller-supplied HttpClient has no auth wait: check it here.
+            if (admit is not null && !_ownsHttpClient && !admit())
                 throw new SendNotAdmittedException();
+            using var admission = admit is not null && _ownsHttpClient ? TransportAdmission.Install(admit) : null;
             var result = await HttpRetryExecutor.ExecuteWithRetryAsync(
                 operation,
                 retryConfig ?? _config.HttpRetry,
@@ -190,7 +194,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     /// </summary>
     /// <param name="body">The activation request.</param>
     /// <param name="admit">
-    /// Checked after the backpressure permit is acquired and immediately before sending; when it
+    /// Checked after the backpressure permit is acquired and after authentication (including any
+    /// token refresh), immediately before sending; when it
     /// returns false nothing is sent, the permit is released, and
     /// <see cref="SendNotAdmittedException"/> is thrown.
     /// </param>

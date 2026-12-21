@@ -66,6 +66,10 @@ internal sealed class AuthHandler : DelegatingHandler
             // Authentication may have waited (token fetch): an unfenced job command whose lease
             // lapsed meanwhile must not reach the wire (#606).
             JobCommandLedger.EnsureHeldAtTransport(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
+
+            // A send gated on admission (the worker's auth probe) claims it only now, after any
+            // token wait, so callers held up by one shared refresh cannot all send together.
+            TransportAdmission.EnsureAdmittedAtTransport();
         }
         catch (Exception ex)
         {

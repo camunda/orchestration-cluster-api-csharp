@@ -751,7 +751,7 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                     {
                         // activate.auth-backoff: while the client's credentials are rejected, its
                         // workers send at most one activation probe per window in total. The probe
-                        // is claimed only once the backpressure permit is held, right before the
+                        // is claimed only once the backpressure permit is held and the token acquired, right before the
                         // send, so probes claimed while queued cannot be sent back-to-back later.
                         response = await _client.ActivateJobsSingleAttemptAsync(new JobActivationRequest
                         {

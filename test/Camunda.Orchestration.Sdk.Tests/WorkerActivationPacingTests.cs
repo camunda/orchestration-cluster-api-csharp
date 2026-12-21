@@ -214,6 +214,59 @@ public class WorkerActivationPacingTests
     }
 
     /// <summary>
+    /// The admission check (the worker's auth probe) runs only after token acquisition: two
+    /// activations held up by one slow shared token refresh must not claim it while waiting,
+    /// or probes claimed in successive windows would be sent together when the refresh ends.
+    /// </summary>
+    [Fact]
+    public async Task ActivationAdmissionIsCheckedAfterTokenAcquisition()
+    {
+        using var release = new ManualResetEventSlim(false);
+        var tokenIssued = 0;
+        using var tokenEndpoint = new SecretLeakageTests.LoopbackTokenEndpoint(_ =>
+        {
+            // Safety net only, not a correctness signal: the test releases it explicitly.
+            release.Wait(TimeSpan.FromSeconds(30));
+            Interlocked.Exchange(ref tokenIssued, 1);
+            return (HttpStatusCode.OK, """{"access_token":"tok","expires_in":3600}""");
+        });
+        var handler = new ScriptHandler(_ => Status(HttpStatusCode.OK, """{"jobs":[]}"""));
+        using var client = new CamundaClient(new CamundaOptions
+        {
+            Config = new Dictionary<string, string>
+            {
+                [ConfigKeys.RestAddress] = "https://mock.local",
+                [ConfigKeys.AuthStrategy] = "OAUTH",
+                [ConfigKeys.ClientId] = "id",
+                [ConfigKeys.ClientSecret] = "secret",
+                [ConfigKeys.OAuthUrl] = tokenEndpoint.Url,
+                [ConfigKeys.TokenAudience] = "aud",
+                [ConfigKeys.OAuthTimeoutMs] = "30000",
+            },
+            HttpMessageHandler = handler,
+        });
+        var request = new JobActivationRequest { Type = "t", Timeout = 1000, MaxJobsToActivate = 1 };
+        var claims = 0;
+        var claimsBeforeToken = 0;
+        bool Admit()
+        {
+            Interlocked.Increment(ref claims);
+            if (Volatile.Read(ref tokenIssued) == 0)
+                Interlocked.Increment(ref claimsBeforeToken);
+            return true;
+        }
+        var a = client.ActivateJobsSingleAttemptAsync(request, admit: Admit);
+        var b = client.ActivateJobsSingleAttemptAsync(request, admit: Admit);
+        Assert.True(await WaitFor(() => tokenEndpoint.RequestBodies.Count >= 1));
+        Assert.Equal(0, Volatile.Read(ref claims));
+        release.Set();
+        await Task.WhenAll(a, b);
+        Assert.Equal(2, claims);
+        Assert.Equal(0, claimsBeforeToken);
+        Assert.Equal(2, handler.Count);
+    }
+
+    /// <summary>
     /// A caller-supplied handler that throws a 401/403 <see cref="HttpRequestException"/>
     /// (instead of returning a response) is still recorded in the shared auth machine.
     /// </summary>
