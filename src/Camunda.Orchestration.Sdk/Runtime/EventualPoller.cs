@@ -99,7 +99,35 @@ internal static class EventualPoller
 
             try
             {
-                var result = await invoke(attemptCts?.Token ?? ct);
+                T result;
+                if (attemptCts is null)
+                {
+                    result = await invoke(ct);
+                }
+                else
+                {
+                    // Bound the wait itself: an invocation that ignores its token must not keep the
+                    // call alive past the deadline. Observe the abandoned task so a late fault is
+                    // not reported as an unobserved exception.
+                    var attempt = invoke(attemptCts.Token);
+                    try
+                    {
+                        result = await attempt.WaitAsync(attemptCts.Token);
+                    }
+                    catch (OperationCanceledException) when (!attempt.IsCompleted)
+                    {
+                        _ = attempt.ContinueWith(static t => _ = t.Exception, CancellationToken.None,
+                            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                            TaskScheduler.Default);
+                        throw;
+                    }
+                    // A result that arrives once the deadline has passed is too late to accept.
+                    if (deadlineCts!.IsCancellationRequested || timeProvider.GetUtcNow() >= deadline)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        throw Timeout(operationId, timeProvider, started);
+                    }
+                }
 
                 if (options.IsConsistent != null)
                 {
@@ -121,10 +149,13 @@ internal static class EventualPoller
                 if (logger.IsEnabled(LogLevel.Debug))
                     logger.LogDebug("Eventual consistency: 404 for GET {Op}, will retry", operationId);
             }
-            catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException
+            catch (Exception ex) when (ex is not EventualConsistencyTimeoutException
+                && IsCancellationShaped(ex)
                 && deadlineCts is { IsCancellationRequested: true } && !ct.IsCancellationRequested)
             {
-                // The attempt was cut off by the WaitUpToMs deadline, not by the caller.
+                // The attempt was cut off by the WaitUpToMs deadline, not by the caller. Layers such
+                // as OAuth token acquisition wrap the cancellation (CamundaAuthException), so the
+                // whole inner-exception chain is inspected.
                 throw Timeout(operationId, timeProvider, started);
             }
             finally
@@ -151,6 +182,18 @@ internal static class EventualPoller
             if (wait > TimeSpan.Zero)
                 await Task.Delay(wait, timeProvider, ct);
         }
+    }
+
+    private static bool IsCancellationShaped(Exception ex)
+    {
+        for (Exception? e = ex; e != null; e = e.InnerException)
+        {
+            if (e is OperationCanceledException or HttpRequestException)
+                return true;
+            if (e is AggregateException agg && agg.InnerExceptions.Any(IsCancellationShaped))
+                return true;
+        }
+        return false;
     }
 
     private static EventualConsistencyTimeoutException Timeout(

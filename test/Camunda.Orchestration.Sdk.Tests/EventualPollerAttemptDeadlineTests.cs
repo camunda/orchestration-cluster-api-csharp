@@ -43,6 +43,52 @@ public class EventualPollerAttemptDeadlineTests
     }
 
     [Fact]
+    public async Task AttemptIgnoringToken_IsStillBoundedByDeadline()
+    {
+        var clock = new FakeTimeProvider();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var never = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var poll = EventualPoller.PollAsync<string>(
+            "op", true,
+            _ => { started.TrySetResult(); return never.Task; },
+            new ConsistencyOptions<string> { WaitUpToMs = 10_000 },
+            NullLogger.Instance, clock);
+
+        await started.Task;
+        clock.Advance(TimeSpan.FromMilliseconds(10_000));
+        await Assert.ThrowsAsync<EventualConsistencyTimeoutException>(() => poll);
+        never.SetResult("late"); // a late success must not resurrect the call
+    }
+
+    [Fact]
+    public async Task WrappedCancellation_AtDeadline_IsReportedAsTimeout()
+    {
+        var clock = new FakeTimeProvider();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var poll = EventualPoller.PollAsync<string>(
+            "op", true,
+            async t =>
+            {
+                started.TrySetResult();
+                try { await Task.Delay(Timeout.InfiniteTimeSpan, t); }
+                catch (OperationCanceledException oce)
+                {
+                    // Mirrors OAuthManager wrapping a cancelled token fetch.
+                    throw new CamundaAuthException(CamundaAuthErrorCode.TokenFetchFailed, "token fetch failed", oce);
+                }
+                return "";
+            },
+            new ConsistencyOptions<string> { WaitUpToMs = 10_000 },
+            NullLogger.Instance, clock);
+
+        await started.Task;
+        clock.Advance(TimeSpan.FromMilliseconds(10_000));
+        await Assert.ThrowsAsync<EventualConsistencyTimeoutException>(() => poll);
+    }
+
+    [Fact]
     public async Task CallerCancellation_DuringAttempt_IsNotReportedAsTimeout()
     {
         var clock = new FakeTimeProvider();
