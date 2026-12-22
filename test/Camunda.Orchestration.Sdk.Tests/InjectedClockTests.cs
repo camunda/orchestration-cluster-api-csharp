@@ -139,6 +139,38 @@ public class CamundaTimeProviderTests
         Assert.Equal(TimeSpan.Zero, clock.GetUtcNow() - inner.GetUtcNow());
     }
 
+    /// <summary>
+    /// Convergence on the call-frequency axis: reads closer together than the slew divisor
+    /// must still repay the offset, by carrying the sub-divisor remainder between reads
+    /// (camunda/orchestration-cluster-api-csharp#418).
+    /// </summary>
+    [Fact]
+    public void ConvergesWhenReadsAdvanceBySubDivisorSteps()
+    {
+        const long offsetTicks = 1_000;
+        var inner = new SettableTimeProvider(DateTimeOffset.UnixEpoch.AddTicks(offsetTicks));
+        var clock = new CamundaTimeProvider(inner);
+
+        _ = clock.GetUtcNow();
+        inner.Set(DateTimeOffset.UnixEpoch);
+        Assert.Equal(TimeSpan.FromTicks(offsetTicks), clock.GetUtcNow() - inner.GetUtcNow());
+
+        var t = DateTimeOffset.UnixEpoch;
+        var previous = clock.GetUtcNow();
+        // One tick per read. Full repayment needs offset * 16 ticks of progress; run double.
+        for (var i = 0; i < offsetTicks * 16 * 2; i++)
+        {
+            t = t.AddTicks(1);
+            inner.Set(t);
+
+            var reported = clock.GetUtcNow();
+            Assert.True(reported >= previous, "reported time went backwards while slewing");
+            previous = reported;
+        }
+
+        Assert.Equal(TimeSpan.Zero, clock.GetUtcNow() - inner.GetUtcNow());
+    }
+
     [Fact]
     public async Task NeverDecreasesUnderConcurrentReaders()
     {
