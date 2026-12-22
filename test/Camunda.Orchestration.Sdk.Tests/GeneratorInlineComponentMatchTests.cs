@@ -118,4 +118,47 @@ public class GeneratorInlineComponentMatchTests
         var components = $"\"A\": {Sort("\"p\", \"q\"", Nest("integer", 20)[1..^1])}";
         Assert.NotEqual("A", GenerateSortType(components, Sort("\"p\", \"q\"", Nest("string", 20)[1..^1])));
     }
+
+    [Fact]
+    public void Inline_object_does_not_bind_when_string_constraints_differ()
+    {
+        foreach (var (ca, cb) in new[]
+        {
+            ("\"pattern\": \"^[0-9]+$\"", "\"pattern\": \"^[A-Z]+$\""),
+            ("\"minLength\": 1", "\"minLength\": 2"),
+            ("\"maxLength\": 5", "\"maxLength\": 6"),
+        })
+        {
+            var components = $"\"A\": {Sort("\"p\", \"q\"", "\"type\": \"string\", " + ca)}";
+            Assert.NotEqual("A", GenerateSortType(components, Sort("\"p\", \"q\"", "\"type\": \"string\", " + cb)));
+        }
+    }
+
+    [Fact]
+    public void Inline_object_does_not_bind_when_referenced_types_differ()
+    {
+        var components = "\"Digits\": { \"type\": \"string\", \"pattern\": \"^[0-9]+$\" }, "
+            + "\"Letters\": { \"type\": \"string\", \"pattern\": \"^[A-Z]+$\" }, "
+            + $"\"A\": {Sort("\"p\", \"q\"", "\"$ref\": \"#/components/schemas/Digits\"")}";
+        Assert.NotEqual("A", GenerateSortType(components, Sort("\"p\", \"q\"", "\"$ref\": \"#/components/schemas/Letters\"")));
+    }
+
+    [Fact]
+    public void Inline_object_does_not_bind_when_clearable_marker_differs()
+    {
+        var components = $"\"A\": {Sort("\"p\", \"q\"", "\"type\": \"string\", \"format\": \"date-time\"")}";
+        Assert.NotEqual("A", GenerateSortType(components, Sort("\"p\", \"q\"", "\"type\": \"string\", \"format\": \"date-time\", \"x-clearable\": true")));
+    }
+
+    [Fact]
+    public void Inline_object_does_not_bind_when_discriminator_mapping_differs()
+    {
+        const string branches = "\"X\": { \"type\": \"object\", \"properties\": { \"kind\": { \"type\": \"string\" } } }, "
+            + "\"Y\": { \"type\": \"object\", \"properties\": { \"kind\": { \"type\": \"string\" }, \"y\": { \"type\": \"string\" } } }";
+        static string Union(string mx, string my) =>
+            "\"oneOf\": [ { \"$ref\": \"#/components/schemas/X\" }, { \"$ref\": \"#/components/schemas/Y\" } ], "
+            + $"\"discriminator\": {{ \"propertyName\": \"kind\", \"mapping\": {{ \"{mx}\": \"#/components/schemas/X\", \"{my}\": \"#/components/schemas/Y\" }} }}";
+        var components = branches + $", \"A\": {Sort("\"p\", \"q\"", Union("x", "y"))}";
+        Assert.NotEqual("A", GenerateSortType(components, Sort("\"p\", \"q\"", Union("ex", "why"))));
+    }
 }

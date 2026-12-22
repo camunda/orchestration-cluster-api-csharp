@@ -2168,9 +2168,25 @@ internal static partial class CSharpClientGenerator
         if (a is OpenApiSchemaReference ra && b is OpenApiSchemaReference rb
             && ra.Reference?.Id != null && ra.Reference.Id == rb.Reference?.Id)
             return true;
+        // A reference maps to its own named generated type (domain struct, union, ...), so
+        // two schemas that reference different components - or a reference vs. an inline
+        // schema - never generate the same type, whatever their shapes. Fail closed.
+        if (GetRefId(a) != GetRefId(b))
+            return false;
 
         if (SchemaTypeName(a) != SchemaTypeName(b) || a.Type != b.Type
             || IsNullable(a) != IsNullable(b) || a.Format != b.Format)
+            return false;
+
+        // Constraints and extensions that change the generated API or validation.
+        if (a.Pattern != b.Pattern || a.MinLength != b.MinLength || a.MaxLength != b.MaxLength
+            || a.Minimum != b.Minimum || a.Maximum != b.Maximum
+            || a.ExclusiveMinimum != b.ExclusiveMinimum || a.ExclusiveMaximum != b.ExclusiveMaximum
+            || a.MinItems != b.MinItems || a.MaxItems != b.MaxItems
+            || HasClearableMarker(a) != HasClearableMarker(b))
+            return false;
+
+        if (!DiscriminatorEqual(a.Discriminator, b.Discriminator))
             return false;
 
         var enumA = (a.Enum ?? []).Select(e => e?.ToJsonString()).ToHashSet();
@@ -2204,6 +2220,24 @@ internal static partial class CSharpClientGenerator
             || !CompositionEqual(a.AnyOf, b.AnyOf, depth))
             return false;
 
+        return true;
+    }
+
+    private static bool DiscriminatorEqual(OpenApiDiscriminator? a, OpenApiDiscriminator? b)
+    {
+        if (a == null || b == null)
+            return a == null && b == null;
+        if (a.PropertyName != b.PropertyName)
+            return false;
+        var ma = a.Mapping ?? new Dictionary<string, OpenApiSchemaReference>();
+        var mb = b.Mapping ?? new Dictionary<string, OpenApiSchemaReference>();
+        if (ma.Count != mb.Count)
+            return false;
+        foreach (var (key, ta) in ma)
+        {
+            if (!mb.TryGetValue(key, out var tb) || ta?.Reference?.Id != tb?.Reference?.Id)
+                return false;
+        }
         return true;
     }
 
