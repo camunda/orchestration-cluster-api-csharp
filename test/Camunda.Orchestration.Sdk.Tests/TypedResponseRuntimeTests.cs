@@ -29,6 +29,19 @@ public class TypedResponseRuntimeTests : IDisposable
         Assert.Equal(xml, result);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task EmptyXmlResponse_IsReturnedVerbatim(string body)
+    {
+        _handler.Enqueue(HttpStatusCode.OK, body, "text/xml");
+        using var client = CreateClient();
+
+        string result = await client.GetProcessDefinitionXmlAsync(ProcessDefinitionKey.AssumeExists("1"));
+
+        Assert.Equal(body, result);
+    }
+
     [Fact]
     public async Task RootArrayResponse_DeserializesToTypedList()
     {

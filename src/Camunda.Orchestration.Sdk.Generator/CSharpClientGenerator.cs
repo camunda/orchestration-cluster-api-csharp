@@ -359,7 +359,7 @@ internal static partial class CSharpClientGenerator
                     return SanitizeOperationId(op.OperationId!) + "Response";
 
                 // Root-level array of a referenced component (issue #356).
-                if (schema?.Type is { } arrType && arrType.HasFlag(JsonSchemaType.Array) && schema.Items is { } items)
+                if (SchemaTypeName(schema) == "array" && schema!.Items is { } items)
                 {
                     var itemRef = GetRefId(items);
                     if (itemRef != null)
@@ -376,6 +376,12 @@ internal static partial class CSharpClientGenerator
                 // `additionalProperties` objects → Dictionary<string, object>).
                 if (schema != null)
                 {
+                    // Nested inline object schemas without a component would collapse
+                    // to `object` inside the container (e.g. List<object>); reject them.
+                    if (HasUntypedInlineObject(schema, isRoot: true))
+                        throw new InvalidOperationException(
+                            $"[generator] Response schema for operation '{op.OperationId}' (status {code}) "
+                            + "contains an inline object schema with properties that has no component type.");
                     var mapped = MapType(schema, doc);
                     if (mapped != "object")
                         return mapped;
@@ -383,7 +389,7 @@ internal static partial class CSharpClientGenerator
                     // A free-form JSON object body (`type: object`, optionally with
                     // `additionalProperties: true`) is a string-keyed map.
                     if (contentType.Contains("json", StringComparison.OrdinalIgnoreCase)
-                        && schema.Type is { } objType && objType.HasFlag(JsonSchemaType.Object)
+                        && SchemaTypeName(schema) == "object"
                         && schema.AdditionalPropertiesAllowed)
                         return "Dictionary<string, object>";
                 }
@@ -397,6 +403,19 @@ internal static partial class CSharpClientGenerator
                 + "Teach GetResponseSchemaRef to map it to a concrete type.");
         }
         return null;
+    }
+
+    /// <summary>
+    /// True when a container schema nests an inline (non-<c>$ref</c>) object schema
+    /// with declared properties, which would otherwise map to an untyped <c>object</c>.
+    /// </summary>
+    internal static bool HasUntypedInlineObject(IOpenApiSchema? schema, bool isRoot = false)
+    {
+        if (schema == null || GetRefId(schema) != null)
+            return false;
+        if (!isRoot && schema.Properties?.Count > 0)
+            return true;
+        return HasUntypedInlineObject(schema.Items) || HasUntypedInlineObject(schema.AdditionalProperties);
     }
 
     private static IOpenApiSchema? GetInlineBodySchema(OpenApiOperation op)

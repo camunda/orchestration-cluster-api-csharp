@@ -85,6 +85,44 @@ public class GeneratorResponseTypeTests
         Assert.Throws<InvalidOperationException>(() => CSharpClientGenerator.GetResponseSchemaRef(new OpenApiDocument(), op));
     }
 
+    private static OpenApiOperation OpWith(string contentType, OpenApiSchema schema) => new()
+    {
+        OperationId = "shape",
+        Responses = new OpenApiResponses
+        {
+            ["200"] = new OpenApiResponse
+            {
+                Content = new Dictionary<string, IOpenApiMediaType>
+                {
+                    [contentType] = new OpenApiMediaType { Schema = schema },
+                },
+            },
+        },
+    };
+
+    private static OpenApiSchema InlineObject() => new()
+    {
+        Type = JsonSchemaType.Object,
+        Properties = new Dictionary<string, IOpenApiSchema> { ["a"] = new OpenApiSchema { Type = JsonSchemaType.String } },
+    };
+
+    [Fact]
+    public void ArrayOfInlineObjects_Throws() =>
+        Assert.Throws<InvalidOperationException>(() => CSharpClientGenerator.GetResponseSchemaRef(new OpenApiDocument(),
+            OpWith("application/json", new OpenApiSchema { Type = JsonSchemaType.Array, Items = InlineObject() })));
+
+    [Fact]
+    public void MapOfInlineObjects_Throws() =>
+        Assert.Throws<InvalidOperationException>(() => CSharpClientGenerator.GetResponseSchemaRef(new OpenApiDocument(),
+            OpWith("application/json", new OpenApiSchema { Type = JsonSchemaType.Object, AdditionalProperties = InlineObject() })));
+
+    [Theory]
+    [InlineData(JsonSchemaType.Array | JsonSchemaType.String)]
+    [InlineData(JsonSchemaType.Object | JsonSchemaType.String)]
+    public void MixedTypeUnion_IsNotNarrowedToContainer(JsonSchemaType type) =>
+        Assert.Throws<InvalidOperationException>(() => CSharpClientGenerator.GetResponseSchemaRef(new OpenApiDocument(),
+            OpWith("application/json", new OpenApiSchema { Type = type, Items = new OpenApiSchema { Type = JsonSchemaType.String } })));
+
     private static OpenApiOperation FindOp(OpenApiDocument doc, string id) =>
         doc.Paths.SelectMany(p => p.Value.Operations ?? new Dictionary<HttpMethod, OpenApiOperation>())
             .Select(o => o.Value).First(o => o.OperationId == id);
