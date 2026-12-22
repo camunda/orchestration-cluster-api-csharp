@@ -36,8 +36,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     internal TransportPool Pool => _pool;
 
     /// <summary>
-    /// Receives each REST call's <c>queuedMs</c> (admission until handed to the wire) and
-    /// <c>serverMs</c> (wire until response) (contract decision <c>transport.pool-overflow</c>).
+    /// Receives each REST call's <c>queuedMs</c> (admission until the innermost SDK handler) and
+    /// <c>serverMs</c> (innermost SDK handler until response, including connection setup) (contract decision <c>transport.pool-overflow</c>).
     /// </summary>
     internal Action<long, long>? CallTimed { get; set; }
 

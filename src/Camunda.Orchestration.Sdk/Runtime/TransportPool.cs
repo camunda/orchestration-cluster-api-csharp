@@ -10,7 +10,9 @@ namespace Camunda.Orchestration.Sdk;
 /// <see cref="Connections"/>, so admitted requests never exceed wire capacity and none waits
 /// in the library's own queue. The machine decides admission, overflow and whether an
 /// admitted call opens a new connection; this class only serialises access to it, parks
-/// BLOCK waiters and wakes them on release.
+/// BLOCK waiters and wakes them on release. The machine's connection count is its own model:
+/// it does not observe connections the HTTP library closes or reopens (keep-alive expiry,
+/// server close), see https://github.com/camunda/orchestration-cluster-api-csharp/issues/784.
 /// </summary>
 internal sealed class TransportPool
 {
@@ -86,11 +88,11 @@ internal sealed class TransportPool
                     // reject a call that a free slot could admit (MaxWaitMs = 0 included).
                     waited = first ? 0 : Math.Max(0, NowMs() - start);
                     first = false;
-                    switch (_state.Acquire(waited, out var newConnection))
+                    switch (_state.Acquire(waited, out _))
                     {
                         case InitiationAdmission.Admitted:
                             woken = false;
-                            return new Lease(this, NowMs(), newConnection);
+                            return new Lease(this, NowMs());
                         case InitiationAdmission.Rejected:
                             throw Exhausted(waited);
                     }
@@ -168,18 +170,14 @@ internal sealed class TransportPool
     {
         private TransportPool? _pool;
 
-        internal Lease(TransportPool pool, long admittedAt, bool newConnection)
+        internal Lease(TransportPool pool, long admittedAt)
         {
             _pool = pool;
             AdmittedAt = admittedAt;
-            NewConnection = newConnection;
         }
 
         /// <summary>The admission time, Unix ms.</summary>
         public long AdmittedAt { get; }
-
-        /// <summary>Whether the machine opened a new connection for this call.</summary>
-        public bool NewConnection { get; }
 
         public void Dispose() => Interlocked.Exchange(ref _pool, null)?.Release();
     }
@@ -187,8 +185,11 @@ internal sealed class TransportPool
 
 /// <summary>
 /// The innermost delegating handler of the client's own pipeline: it stamps the moment a
-/// request is handed to the connection (after auth), which splits a call's latency into
-/// <c>queuedMs</c> (admission to the wire) and <c>serverMs</c> (wire to response).
+/// request is handed to the HTTP library (after auth), which splits a call's latency into
+/// <c>queuedMs</c> (admission until this handler) and <c>serverMs</c> (this handler until
+/// response). <c>serverMs</c> therefore includes connection acquisition and setup (DNS,
+/// TCP/TLS) inside the HTTP library; it is not a wire-send timestamp, see
+/// https://github.com/camunda/orchestration-cluster-api-csharp/issues/784.
 /// </summary>
 internal sealed class WireTimingHandler(HttpMessageHandler inner, TimeProvider time) : DelegatingHandler(inner)
 {
