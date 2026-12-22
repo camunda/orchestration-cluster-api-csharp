@@ -319,6 +319,13 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         var attempt = new JobCommandAttempt();
         var attempts = 0;
         Exception? previousError = null;
+        // True while every earlier attempt was rejected locally by the transport pool, so the
+        // command has never been sent: its retries are bound by the lease deadline itself.
+        var neverSent = true;
+
+        long LeaseDeadlineMs() => JobCommandRetryPolicy.CurrentDeadline(attempt.JobKey, LiveActivations)
+            ?? JobCommandRetryPolicy.EffectiveScope(scope, attempt.JobKey, LiveActivations)?.DeadlineMs
+            ?? 0;
 
         async Task<T> Attempt()
         {
@@ -328,7 +335,11 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             // deadline - margin; SendVoidAsync and the transport check it right before the send.
             // The cutoff is recomputed at every send-time check (not cached here), so a deadline
             // shortened while this retry waits (e.g. for authentication) still binds it.
-            attempt.SendCutoffProvider = attempts > 1
+            // A retry of a command that was never sent (pool rejections only) must reach the
+            // network before the lease deadline, whatever the command and fencing.
+            attempt.SendCutoffProvider = attempts > 1 && neverSent
+                ? () => LeaseDeadlineMs()
+                : attempts > 1
                 ? () => JobCommandRetryPolicy.SendCutoff(operationId, attempt.Fenced,
                     JobCommandRetryPolicy.EffectiveScope(scope, attempt.JobKey, LiveActivations),
                     JobCommandRetryPolicy.CurrentDeadline(attempt.JobKey, LiveActivations))
@@ -340,6 +351,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             catch (Exception ex) when (ex is not JobCommandCutoffException)
             {
                 previousError = ex;
+                neverSent &= HttpRetryExecutor.PoolRejected(ex);
                 throw;
             }
         }
@@ -368,9 +380,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                         attempt.JobKey, command);
                 }
             },
-            leaseDeadlineMs: () => JobCommandRetryPolicy.CurrentDeadline(attempt.JobKey, LiveActivations)
-                ?? JobCommandRetryPolicy.EffectiveScope(scope, attempt.JobKey, LiveActivations)?.DeadlineMs
-                ?? 0);
+            leaseDeadlineMs: LeaseDeadlineMs);
 
         try
         {

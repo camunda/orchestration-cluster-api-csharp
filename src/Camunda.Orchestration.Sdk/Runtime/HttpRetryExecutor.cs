@@ -172,7 +172,9 @@ internal static class HttpRetryExecutor
                     throw;
                 }
 
-                var delayMs = DelayMs(config, decision.DelayMs);
+                // A pool rejection is retried only until the lease deadline, not by attempt count:
+                // keep the kernel's positive backoff there, or a zero base delay would spin.
+                var delayMs = poolRejected ? decision.DelayMs : DelayMs(config, decision.DelayMs);
                 var jitter = (int)(delayMs * 0.2 * (randomSource.NextDouble() - 0.5));
                 // The kernel admitted this retry only because it starts before the lease
                 // deadline: never push it later with jitter.
@@ -199,6 +201,15 @@ internal static class HttpRetryExecutor
                 {
                     if (logger.IsEnabled(LogLevel.Debug))
                         logger.LogDebug("Retry stopped: the cutoff passed during the backoff");
+                    throw;
+                }
+
+                // Likewise, a pool-rejected command must still start before its lease deadline;
+                // otherwise give up with the pool rejection (the command was never sent).
+                if (poolRejected && timeProvider.GetUtcNow().ToUnixTimeMilliseconds() >= job!.LeaseDeadlineMs())
+                {
+                    if (logger.IsEnabled(LogLevel.Debug))
+                        logger.LogDebug("Retry stopped: the lease deadline passed during the backoff");
                     throw;
                 }
 

@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Camunda.Orchestration.Sdk.Tests;
 
@@ -90,7 +89,7 @@ public class TransportPoolRejectedJobCommandTests
         public void Dispose() { }
     }
 
-    private static CamundaClient Client(HttpMessageHandler handler, FakeTimeProvider clock, RetrySignal log) =>
+    private static CamundaClient Client(HttpMessageHandler handler, TimeProvider clock, RetrySignal log, int baseDelayMs = BaseDelayMs) =>
         new(new CamundaOptions
         {
             Config = new Dictionary<string, string>
@@ -98,7 +97,7 @@ public class TransportPoolRejectedJobCommandTests
                 ["CAMUNDA_REST_ADDRESS"] = "https://mock.local",
                 ["CAMUNDA_SDK_BACKPRESSURE_PROFILE"] = "LEGACY",
                 ["CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS"] = "1",
-                ["CAMUNDA_SDK_HTTP_RETRY_BASE_DELAY_MS"] = BaseDelayMs.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["CAMUNDA_SDK_HTTP_RETRY_BASE_DELAY_MS"] = baseDelayMs.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS"] = "2000",
                 ["CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT"] = "1",
                 ["CAMUNDA_SDK_HTTP_OVERFLOW"] = "FAIL_FAST",
@@ -124,29 +123,33 @@ public class TransportPoolRejectedJobCommandTests
         _ => throw new ArgumentOutOfRangeException(nameof(command)),
     };
 
-    private static IDisposable Lease(FakeTimeProvider clock, long remainingMs) =>
+    private static IDisposable Lease(TimeProvider clock, long remainingMs, int marginMs = 0) =>
         JobCommandScope.Enter(clock.GetUtcNow().ToUnixTimeMilliseconds() + remainingMs,
-            new JobCommandRetrySettings(UnfencedJobCommandRetry.Off, 0));
+            new JobCommandRetrySettings(UnfencedJobCommandRetry.Off, marginMs));
 
     [Theory]
     [MemberData(nameof(Commands))]
     public async Task Job_command_rejected_by_full_pool_is_retried_and_sent_once_a_slot_frees(string command)
     {
-        var clock = new FakeTimeProvider();
+        var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch.AddDays(1));
         var log = new RetrySignal();
         var handler = new HoldFirstHandler();
         using var client = Client(handler, clock, log);
         var longPoll = client.GetTopologyAsync();
         await handler.FirstSeen;
 
+        var timers = clock.TimersCreated;
         Task call;
         using (Lease(clock, 60_000))
             call = Invoke(client, command);
 
         // Rejected (never sent), retry scheduled; still rejected after the first backoff.
+        // Advance only once the backoff timer exists (the log line precedes its registration).
         await log.Reached(1).WaitAsync(TimeSpan.FromSeconds(10));
+        await clock.WaitForTimersAsync(timers + 1);
         clock.Advance(TimeSpan.FromMilliseconds(BaseDelayMs));
         await log.Reached(2).WaitAsync(TimeSpan.FromSeconds(10));
+        await clock.WaitForTimersAsync(timers + 2);
         Assert.Equal(1, handler.Seen);
         Assert.False(call.IsCompleted);
 
@@ -162,7 +165,7 @@ public class TransportPoolRejectedJobCommandTests
     [MemberData(nameof(Commands))]
     public async Task Job_command_rejected_until_its_lease_deadline_fails_unsent(string command)
     {
-        var clock = new FakeTimeProvider();
+        var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch.AddDays(1));
         var log = new RetrySignal();
         var handler = new HoldFirstHandler();
         using var client = Client(handler, clock, log);
@@ -170,10 +173,12 @@ public class TransportPoolRejectedJobCommandTests
         await handler.FirstSeen;
 
         // 250 ms of lease: retries after 100 and 200 ms (cumulative 100, 300 would be past it).
+        var timers = clock.TimersCreated;
         Task call;
         using (Lease(clock, 250))
             call = Invoke(client, command);
         await log.Reached(1).WaitAsync(TimeSpan.FromSeconds(10));
+        await clock.WaitForTimersAsync(timers + 1);
         clock.Advance(TimeSpan.FromMilliseconds(BaseDelayMs));
 
         await Assert.ThrowsAsync<TransportPoolExhaustedException>(() => call.WaitAsync(TimeSpan.FromSeconds(10)));
@@ -188,7 +193,7 @@ public class TransportPoolRejectedJobCommandTests
     [MemberData(nameof(Commands))]
     public async Task Job_command_without_a_known_lease_deadline_is_not_retried(string command)
     {
-        var clock = new FakeTimeProvider();
+        var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch.AddDays(1));
         var log = new RetrySignal();
         var handler = new HoldFirstHandler();
         using var client = Client(handler, clock, log);
@@ -202,10 +207,68 @@ public class TransportPoolRejectedJobCommandTests
         await longPoll;
     }
 
+    [Theory]
+    [MemberData(nameof(Commands))]
+    public async Task Pool_rejected_retry_is_bound_by_the_lease_deadline_not_the_unfenced_cutoff(string command)
+    {
+        // 1500 ms of lease with a 2000 ms margin: the unfenced fail/throwError cutoff has already
+        // passed, but the command was never sent, so its retry may go out until the deadline.
+        var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch.AddDays(1));
+        var log = new RetrySignal();
+        var handler = new HoldFirstHandler();
+        using var client = Client(handler, clock, log);
+        var longPoll = client.GetTopologyAsync();
+        await handler.FirstSeen;
+
+        var timers = clock.TimersCreated;
+        Task call;
+        using (Lease(clock, 1500, marginMs: 2000))
+            call = Invoke(client, command);
+        await log.Reached(1).WaitAsync(TimeSpan.FromSeconds(10));
+        await clock.WaitForTimersAsync(timers + 1);
+
+        handler.Release();
+        await longPoll;
+        clock.Advance(TimeSpan.FromMilliseconds(BaseDelayMs));
+        await call.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(2, handler.Seen);
+    }
+
+    [Theory]
+    [MemberData(nameof(Commands))]
+    public async Task Pool_rejected_retry_backs_off_even_with_a_zero_base_delay(string command)
+    {
+        // A zero base delay must not turn the deadline-bound pool retry into a busy loop.
+        var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch.AddDays(1));
+        var log = new RetrySignal();
+        var handler = new HoldFirstHandler();
+        using var client = Client(handler, clock, log, baseDelayMs: 0);
+        var longPoll = client.GetTopologyAsync();
+        await handler.FirstSeen;
+
+        var timers = clock.TimersCreated;
+        Task call;
+        using (Lease(clock, 60_000))
+            call = Invoke(client, command);
+        await log.Reached(1).WaitAsync(TimeSpan.FromSeconds(10));
+        await clock.WaitForTimersAsync(timers + 1);
+
+        // The clock is frozen: the retry waits on a positive backoff instead of spinning.
+        Assert.True(clock.DueTimes[^1] > TimeSpan.Zero);
+        Assert.Equal(1, log.Retries);
+        Assert.False(call.IsCompleted);
+
+        handler.Release();
+        await longPoll;
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await call.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(2, handler.Seen);
+    }
+
     [Fact]
     public async Task Ordinary_request_rejected_by_full_pool_fails_fast()
     {
-        var clock = new FakeTimeProvider();
+        var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch.AddDays(1));
         var log = new RetrySignal();
         var handler = new HoldFirstHandler();
         using var client = Client(handler, clock, log);
