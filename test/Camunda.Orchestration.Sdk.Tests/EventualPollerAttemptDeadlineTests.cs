@@ -1,0 +1,108 @@
+using System.Text.RegularExpressions;
+using Camunda.Orchestration.Sdk.Generator;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Camunda.Orchestration.Sdk.Tests;
+
+/// <summary>
+/// WaitUpToMs bounds the whole call, including an in-flight attempt (#415).
+/// </summary>
+public class EventualPollerAttemptDeadlineTests
+{
+    [Fact]
+    public async Task SlowAttempt_IsCancelledAtDeadline_OnInjectedClock()
+    {
+        var clock = new FakeTimeProvider();
+        var attemptStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken seen = default;
+
+        var poll = EventualPoller.PollAsync<string>(
+            "slowOp",
+            isGet: true,
+            invoke: async attemptCt =>
+            {
+                seen = attemptCt;
+                attemptStarted.TrySetResult();
+                // A request that never completes on its own; it only honours its token.
+                await Task.Delay(Timeout.InfiniteTimeSpan, attemptCt);
+                return "never";
+            },
+            new ConsistencyOptions<string> { WaitUpToMs = 10_000, PollIntervalMs = 500 },
+            NullLogger.Instance,
+            clock);
+
+        await attemptStarted.Task;
+        clock.Advance(TimeSpan.FromMilliseconds(9_999));
+        Assert.False(poll.IsCompleted);
+        Assert.False(seen.IsCancellationRequested);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        var ex = await Assert.ThrowsAsync<EventualConsistencyTimeoutException>(() => poll);
+        Assert.Equal(10_000, ex.WaitedMs);
+    }
+
+    [Fact]
+    public async Task CallerCancellation_DuringAttempt_IsNotReportedAsTimeout()
+    {
+        var clock = new FakeTimeProvider();
+        using var cts = new CancellationTokenSource();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var poll = EventualPoller.PollAsync<string>(
+            "op", true,
+            async t => { started.TrySetResult(); await Task.Delay(Timeout.InfiniteTimeSpan, t); return ""; },
+            new ConsistencyOptions<string> { WaitUpToMs = 10_000 },
+            NullLogger.Instance, clock, cts.Token);
+
+        await started.Task;
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => poll);
+    }
+
+    /// <summary>
+    /// Class-scoped guard: every generated eventual-consistency call site must hand the
+    /// poller's per-attempt token to the request, never the caller's <c>ct</c> captured
+    /// by closure (which the poller cannot narrow).
+    /// </summary>
+    [Fact]
+    public void Generator_EveryPollAsyncCallSite_PassesAttemptTokenToRequest()
+    {
+        var root = FindRepoRoot();
+        var outDir = Path.Combine(Path.GetTempPath(), "poll-deadline-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(outDir);
+        try
+        {
+            CSharpClientGenerator.Generate(
+                Path.Combine(root, "external-spec", "bundled", "rest-api.bundle.json"),
+                Path.Combine(root, "external-spec", "bundled", "spec-metadata.json"),
+                outDir);
+            var client = File.ReadAllText(Path.Combine(outDir, "CamundaClient.Generated.cs"));
+
+            var sites = Regex.Matches(client, @"EventualPoller\.PollAsync\((?<args>.*?)consistency!", RegexOptions.Singleline);
+            Assert.NotEmpty(sites);
+            foreach (Match m in sites)
+            {
+                var args = m.Groups["args"].Value;
+                Assert.Contains("attemptCt =>", args);
+                Assert.DoesNotMatch(@"\bct\b", args);
+            }
+        }
+        finally
+        {
+            Directory.Delete(outDir, recursive: true);
+        }
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = Directory.GetCurrentDirectory();
+        while (dir != null)
+        {
+            if (File.Exists(Path.Combine(dir, "Camunda.Orchestration.Sdk.sln")))
+                return dir;
+            dir = Directory.GetParent(dir)?.FullName;
+        }
+        throw new InvalidOperationException("Cannot find repo root");
+    }
+}
