@@ -538,11 +538,21 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             return default!;
 
         var content = await response.Content.ReadAsStringAsync(ct);
+
+        // Non-JSON scalar payloads (text/xml, text/plain) are typed as string by the
+        // generator and returned verbatim (including empty/whitespace bodies) rather
+        // than parsed as JSON.
+        if (typeof(TResponse) == typeof(string) && !IsJsonMediaType(response.Content.Headers.ContentType?.MediaType))
+            return (TResponse)(object)content;
+
         if (string.IsNullOrWhiteSpace(content))
             return default!;
 
         return JsonSerializer.Deserialize<TResponse>(content, _jsonOptions)!;
     }
+
+    private static bool IsJsonMediaType(string? mediaType) =>
+        mediaType != null && mediaType.Contains("json", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Whether a request is a non-idempotent job command (<c>POST /jobs/{key}/completion|failure|error</c>).

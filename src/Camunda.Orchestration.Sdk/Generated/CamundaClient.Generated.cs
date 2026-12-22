@@ -3988,17 +3988,17 @@ public partial class CamundaClient
     /// }
     /// </code>
     /// </example>
-    public async Task<object> GetDecisionDefinitionXmlAsync(DecisionDefinitionKey decisionDefinitionKey, ConsistencyOptions<object>? consistency = null, CancellationToken ct = default)
+    public async Task<string> GetDecisionDefinitionXmlAsync(DecisionDefinitionKey decisionDefinitionKey, ConsistencyOptions<string>? consistency = null, CancellationToken ct = default)
     {
         var path = $"/decision-definitions/{Uri.EscapeDataString(FormatParam(decisionDefinitionKey))}/xml";
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getDecisionDefinitionXML", true,
-                () => InvokeWithRetryAsync(() => SendAsync<object>(HttpMethod.Get, path, null, useRootServer: false, ct), "getDecisionDefinitionXML", false, ct),
+                () => InvokeWithRetryAsync(() => SendAsync<string>(HttpMethod.Get, path, null, useRootServer: false, ct), "getDecisionDefinitionXML", false, ct),
                 consistency!, _logger, _timeProvider, ct);
         }
 
-        return await InvokeWithRetryAsync(() => SendAsync<object>(HttpMethod.Get, path, null, useRootServer: false, ct), "getDecisionDefinitionXML", false, ct);
+        return await InvokeWithRetryAsync(() => SendAsync<string>(HttpMethod.Get, path, null, useRootServer: false, ct), "getDecisionDefinitionXML", false, ct);
     }
 
     /// <summary>
@@ -4126,17 +4126,17 @@ public partial class CamundaClient
     /// }
     /// </code>
     /// </example>
-    public async Task<object> GetDecisionRequirementsXmlAsync(DecisionRequirementsKey decisionRequirementsKey, ConsistencyOptions<object>? consistency = null, CancellationToken ct = default)
+    public async Task<string> GetDecisionRequirementsXmlAsync(DecisionRequirementsKey decisionRequirementsKey, ConsistencyOptions<string>? consistency = null, CancellationToken ct = default)
     {
         var path = $"/decision-requirements/{Uri.EscapeDataString(FormatParam(decisionRequirementsKey))}/xml";
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getDecisionRequirementsXML", true,
-                () => InvokeWithRetryAsync(() => SendAsync<object>(HttpMethod.Get, path, null, useRootServer: false, ct), "getDecisionRequirementsXML", false, ct),
+                () => InvokeWithRetryAsync(() => SendAsync<string>(HttpMethod.Get, path, null, useRootServer: false, ct), "getDecisionRequirementsXML", false, ct),
                 consistency!, _logger, _timeProvider, ct);
         }
 
-        return await InvokeWithRetryAsync(() => SendAsync<object>(HttpMethod.Get, path, null, useRootServer: false, ct), "getDecisionRequirementsXML", false, ct);
+        return await InvokeWithRetryAsync(() => SendAsync<string>(HttpMethod.Get, path, null, useRootServer: false, ct), "getDecisionRequirementsXML", false, ct);
     }
 
     /// <summary>
@@ -5229,17 +5229,17 @@ public partial class CamundaClient
     /// }
     /// </code>
     /// </example>
-    public async Task<object> GetProcessDefinitionXmlAsync(ProcessDefinitionKey processDefinitionKey, ConsistencyOptions<object>? consistency = null, CancellationToken ct = default)
+    public async Task<string> GetProcessDefinitionXmlAsync(ProcessDefinitionKey processDefinitionKey, ConsistencyOptions<string>? consistency = null, CancellationToken ct = default)
     {
         var path = $"/process-definitions/{Uri.EscapeDataString(FormatParam(processDefinitionKey))}/xml";
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessDefinitionXML", true,
-                () => InvokeWithRetryAsync(() => SendAsync<object>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessDefinitionXML", false, ct),
+                () => InvokeWithRetryAsync(() => SendAsync<string>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessDefinitionXML", false, ct),
                 consistency!, _logger, _timeProvider, ct);
         }
 
-        return await InvokeWithRetryAsync(() => SendAsync<object>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessDefinitionXML", false, ct);
+        return await InvokeWithRetryAsync(() => SendAsync<string>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessDefinitionXML", false, ct);
     }
 
     /// <summary>
@@ -5317,17 +5317,17 @@ public partial class CamundaClient
     /// }
     /// </code>
     /// </example>
-    public async Task<object> GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey processInstanceKey, ConsistencyOptions<object>? consistency = null, CancellationToken ct = default)
+    public async Task<List<ProcessInstanceCallHierarchyEntry>> GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey processInstanceKey, ConsistencyOptions<List<ProcessInstanceCallHierarchyEntry>>? consistency = null, CancellationToken ct = default)
     {
         var path = $"/process-instances/{Uri.EscapeDataString(FormatParam(processInstanceKey))}/call-hierarchy";
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessInstanceCallHierarchy", true,
-                () => InvokeWithRetryAsync(() => SendAsync<object>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessInstanceCallHierarchy", false, ct),
+                () => InvokeWithRetryAsync(() => SendAsync<List<ProcessInstanceCallHierarchyEntry>>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessInstanceCallHierarchy", false, ct),
                 consistency!, _logger, _timeProvider, ct);
         }
 
-        return await InvokeWithRetryAsync(() => SendAsync<object>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessInstanceCallHierarchy", false, ct);
+        return await InvokeWithRetryAsync(() => SendAsync<List<ProcessInstanceCallHierarchyEntry>>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessInstanceCallHierarchy", false, ct);
     }
 
     /// <summary>
@@ -5680,17 +5680,17 @@ public partial class CamundaClient
     /// }
     /// </code>
     /// </example>
-    public async Task<object> GetResourceContentAsync(ResourceKey resourceKey, ConsistencyOptions<object>? consistency = null, CancellationToken ct = default)
+    public async Task<Dictionary<string, object>> GetResourceContentAsync(ResourceKey resourceKey, ConsistencyOptions<Dictionary<string, object>>? consistency = null, CancellationToken ct = default)
     {
         var path = $"/resources/{Uri.EscapeDataString(FormatParam(resourceKey))}/content";
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getResourceContent", true,
-                () => InvokeWithRetryAsync(() => SendAsync<object>(HttpMethod.Get, path, null, useRootServer: false, ct), "getResourceContent", false, ct),
+                () => InvokeWithRetryAsync(() => SendAsync<Dictionary<string, object>>(HttpMethod.Get, path, null, useRootServer: false, ct), "getResourceContent", false, ct),
                 consistency!, _logger, _timeProvider, ct);
         }
 
-        return await InvokeWithRetryAsync(() => SendAsync<object>(HttpMethod.Get, path, null, useRootServer: false, ct), "getResourceContent", false, ct);
+        return await InvokeWithRetryAsync(() => SendAsync<Dictionary<string, object>>(HttpMethod.Get, path, null, useRootServer: false, ct), "getResourceContent", false, ct);
     }
 
     /// <summary>
@@ -6588,13 +6588,13 @@ public partial class CamundaClient
     /// }
     /// </code>
     /// </example>
-    public async Task<object> ListHistoryBackupsAsync(BackupIdPrefix? prefix = null, bool? verbose = null, CancellationToken ct = default)
+    public async Task<List<HistoryBackupInfo>> ListHistoryBackupsAsync(BackupIdPrefix? prefix = null, bool? verbose = null, CancellationToken ct = default)
     {
         var queryParts = new List<string>();
         if (prefix != null) queryParts.Add("prefix=" + Uri.EscapeDataString(FormatParam(prefix)));
         if (verbose != null) queryParts.Add("verbose=" + Uri.EscapeDataString(FormatParam(verbose)));
         var path = queryParts.Count > 0 ? $"/backups/history?{string.Join("&", queryParts)}" : $"/backups/history";
-        return await InvokeWithRetryAsync(() => SendAsync<object>(HttpMethod.Get, path, null, useRootServer: false, ct), "listHistoryBackups", false, ct);
+        return await InvokeWithRetryAsync(() => SendAsync<List<HistoryBackupInfo>>(HttpMethod.Get, path, null, useRootServer: false, ct), "listHistoryBackups", false, ct);
     }
 
     /// <summary>
@@ -6636,14 +6636,14 @@ public partial class CamundaClient
     /// }
     /// </code>
     /// </example>
-    public async Task<object> ListHistoryBackupsAsClusterAdminAsync(string? physicalTenantId = null, BackupIdPrefix? prefix = null, bool? verbose = null, CancellationToken ct = default)
+    public async Task<List<ClusterHistoryBackupInfo>> ListHistoryBackupsAsClusterAdminAsync(string? physicalTenantId = null, BackupIdPrefix? prefix = null, bool? verbose = null, CancellationToken ct = default)
     {
         var queryParts = new List<string>();
         if (physicalTenantId != null) queryParts.Add("physicalTenantId=" + Uri.EscapeDataString(FormatParam(physicalTenantId)));
         if (prefix != null) queryParts.Add("prefix=" + Uri.EscapeDataString(FormatParam(prefix)));
         if (verbose != null) queryParts.Add("verbose=" + Uri.EscapeDataString(FormatParam(verbose)));
         var path = queryParts.Count > 0 ? $"/cluster/v2/backups/history?{string.Join("&", queryParts)}" : $"/cluster/v2/backups/history";
-        return await InvokeWithRetryAsync(() => SendAsync<object>(HttpMethod.Get, path, null, useRootServer: true, ct), "listHistoryBackupsAsClusterAdmin", false, ct);
+        return await InvokeWithRetryAsync(() => SendAsync<List<ClusterHistoryBackupInfo>>(HttpMethod.Get, path, null, useRootServer: true, ct), "listHistoryBackupsAsClusterAdmin", false, ct);
     }
 
     /// <summary>
@@ -6683,12 +6683,12 @@ public partial class CamundaClient
     /// }
     /// </code>
     /// </example>
-    public async Task<object> ListRuntimeBackupsAsync(BackupIdPrefix? prefix = null, CancellationToken ct = default)
+    public async Task<List<BackupInfo>> ListRuntimeBackupsAsync(BackupIdPrefix? prefix = null, CancellationToken ct = default)
     {
         var queryParts = new List<string>();
         if (prefix != null) queryParts.Add("prefix=" + Uri.EscapeDataString(FormatParam(prefix)));
         var path = queryParts.Count > 0 ? $"/backups/runtime?{string.Join("&", queryParts)}" : $"/backups/runtime";
-        return await InvokeWithRetryAsync(() => SendAsync<object>(HttpMethod.Get, path, null, useRootServer: false, ct), "listRuntimeBackups", false, ct);
+        return await InvokeWithRetryAsync(() => SendAsync<List<BackupInfo>>(HttpMethod.Get, path, null, useRootServer: false, ct), "listRuntimeBackups", false, ct);
     }
 
     /// <summary>
@@ -6730,13 +6730,13 @@ public partial class CamundaClient
     /// }
     /// </code>
     /// </example>
-    public async Task<object> ListRuntimeBackupsAsClusterAdminAsync(string? physicalTenantId = null, BackupIdPrefix? prefix = null, CancellationToken ct = default)
+    public async Task<List<ClusterRuntimeBackupInfo>> ListRuntimeBackupsAsClusterAdminAsync(string? physicalTenantId = null, BackupIdPrefix? prefix = null, CancellationToken ct = default)
     {
         var queryParts = new List<string>();
         if (physicalTenantId != null) queryParts.Add("physicalTenantId=" + Uri.EscapeDataString(FormatParam(physicalTenantId)));
         if (prefix != null) queryParts.Add("prefix=" + Uri.EscapeDataString(FormatParam(prefix)));
         var path = queryParts.Count > 0 ? $"/cluster/v2/backups/runtime?{string.Join("&", queryParts)}" : $"/cluster/v2/backups/runtime";
-        return await InvokeWithRetryAsync(() => SendAsync<object>(HttpMethod.Get, path, null, useRootServer: true, ct), "listRuntimeBackupsAsClusterAdmin", false, ct);
+        return await InvokeWithRetryAsync(() => SendAsync<List<ClusterRuntimeBackupInfo>>(HttpMethod.Get, path, null, useRootServer: true, ct), "listRuntimeBackupsAsClusterAdmin", false, ct);
     }
 
     /// <summary>

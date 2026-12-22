@@ -181,7 +181,7 @@ internal static partial class CSharpClientGenerator
                 var bodyTypeName = hasSchemalessBody
                     ? "object"
                     : bodySchemaRef ?? (hasBody ? opId + "Request" : null);
-                var responseTypeName = responseSchemaRef ?? "object";
+                var responseTypeName = responseSchemaRef ?? "object"; // null only for void (no-content) responses
 
                 // Collect inline request body schema (no $ref → needs a generated class)
                 if (hasBody && bodySchemaRef == null && !isMultipart && bodyTypeName != null)
@@ -320,7 +320,7 @@ internal static partial class CSharpClientGenerator
         return null;
     }
 
-    private static string? GetResponseSchemaRef(OpenApiDocument doc, OpenApiOperation op)
+    internal static string? GetResponseSchemaRef(OpenApiDocument doc, OpenApiOperation op)
     {
         if (op.Responses == null)
             return null;
@@ -340,6 +340,13 @@ internal static partial class CSharpClientGenerator
                 // Resolve $ref before checking format so that referenced
                 // schemas with format: binary are detected correctly.
                 var schema = mediaType.Schema;
+                // Nested inline object schemas without a component would collapse to
+                // `object` inside the container (e.g. List<object>); reject them on
+                // every path, including through array components and allOf wrappers.
+                if (HasUntypedInlineObject(schema, doc, isRoot: true))
+                    throw new InvalidOperationException(
+                        $"[generator] Response schema for operation '{op.OperationId}' (status {code}) "
+                        + "contains an inline object schema with properties that has no component type.");
                 var refId = GetRefId(schema);
                 if (refId != null
                     && doc.Components?.Schemas != null
@@ -347,7 +354,9 @@ internal static partial class CSharpClientGenerator
                 {
                     if (resolved.Format == "binary")
                         return "byte[]";
-                    return SanitizeTypeName(refId);
+                    // Array components are not emitted as types (GenerateModels skips
+                    // them); MapType expands them into nested List<...>.
+                    return MapType(schema, doc);
                 }
 
                 if (schema?.Format == "binary")
@@ -357,9 +366,83 @@ internal static partial class CSharpClientGenerator
                 // Bare {type: object} with no properties maps to 'object' via MapPrimitiveType.
                 if (schema?.Properties?.Count > 0)
                     return SanitizeOperationId(op.OperationId!) + "Response";
+
+                // Root-level array of a referenced component (issue #356).
+                if (SchemaTypeName(schema) == "array" && schema!.Items is { } items)
+                {
+                    // MapType expands array-valued component refs into nested lists,
+                    // since array components are never emitted as types.
+                    if (GetRefId(items) != null)
+                        return $"List<{MapType(items, doc)}>";
+                }
+
+                // Non-JSON scalar payloads (text/xml, text/plain) are returned verbatim.
+                if (!contentType.Contains("json", StringComparison.OrdinalIgnoreCase)
+                    && (contentType.Contains("xml", StringComparison.OrdinalIgnoreCase)
+                        || contentType.StartsWith("text/", StringComparison.OrdinalIgnoreCase)))
+                    return "string";
+
+                // Any other shape with a concrete C# mapping (e.g. free-form
+                // `additionalProperties` objects → Dictionary<string, object>).
+                if (schema != null)
+                {
+                    var mapped = MapType(schema, doc);
+                    if (mapped != "object")
+                        return mapped;
+
+                    // A free-form JSON object body (`type: object`, optionally with
+                    // `additionalProperties: true`) is a string-keyed map.
+                    if (contentType.Contains("json", StringComparison.OrdinalIgnoreCase)
+                        && SchemaTypeName(schema) == "object"
+                        && schema.AdditionalPropertiesAllowed)
+                        return "Dictionary<string, object>";
+                }
             }
+
+            // A 2xx response declares a body we could not type. Fail the build
+            // rather than silently degrading the public method to Task<object>.
+            throw new InvalidOperationException(
+                $"[generator] Unrecognised 2xx response schema shape for operation '{op.OperationId}' "
+                + $"(status {code}, content types: {string.Join(", ", response.Content.Keys)}). "
+                + "Teach GetResponseSchemaRef to map it to a concrete type.");
         }
         return null;
+    }
+
+    /// <summary>
+    /// True when a container schema nests an inline (non-<c>$ref</c>) object schema
+    /// with declared properties, which would otherwise map to an untyped <c>object</c>.
+    /// </summary>
+    internal static bool HasUntypedInlineObject(IOpenApiSchema? schema, OpenApiDocument? doc = null, bool isRoot = false)
+        => HasUntypedInlineObject(schema, doc, isRoot, new HashSet<string>(StringComparer.Ordinal));
+
+    private static bool HasUntypedInlineObject(IOpenApiSchema? schema, OpenApiDocument? doc, bool isRoot, HashSet<string> visited)
+    {
+        if (schema == null)
+            return false;
+        var refId = GetRefId(schema);
+        if (refId != null)
+        {
+            // Object components are emitted as types; array components are expanded
+            // inline by MapType, so their items must be validated too.
+            if (doc?.Components?.Schemas != null
+                && visited.Add(refId)
+                && doc.Components.Schemas.TryGetValue(refId, out var resolved)
+                && SchemaTypeName(resolved) == "array")
+                return HasUntypedInlineObject(resolved.Items, doc, false, visited);
+            return false;
+        }
+        // allOf: [$ref] wrapper (MapType maps it to the referenced fragment).
+        if (schema.AllOf is { Count: > 0 } && SchemaTypeName(schema) == null)
+        {
+            var fragment = schema.AllOf.FirstOrDefault(a => GetRefId(a) != null);
+            if (fragment != null)
+                return HasUntypedInlineObject(fragment, doc, isRoot, visited);
+        }
+        if (!isRoot && schema.Properties?.Count > 0)
+            return true;
+        return HasUntypedInlineObject(schema.Items, doc, false, visited)
+            || HasUntypedInlineObject(schema.AdditionalProperties, doc, false, visited);
     }
 
     private static IOpenApiSchema? GetInlineBodySchema(OpenApiOperation op)
@@ -2079,7 +2162,7 @@ internal static partial class CSharpClientGenerator
         {
             var refFragment = schema.AllOf.FirstOrDefault(a => GetRefId(a) != null);
             if (refFragment != null)
-                return SanitizeTypeName(GetRefId(refFragment)!);
+                return MapType(refFragment, doc);
         }
 
         // A primitive `type` overlay next to allOf: [$ref → composite (typeless oneOf/anyOf)]
