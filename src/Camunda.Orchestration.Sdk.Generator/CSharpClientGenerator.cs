@@ -347,7 +347,9 @@ internal static partial class CSharpClientGenerator
                 {
                     if (resolved.Format == "binary")
                         return "byte[]";
-                    return SanitizeTypeName(refId);
+                    // Array components are not emitted as types (GenerateModels skips
+                    // them); MapType expands them into nested List<...>.
+                    return MapType(schema, doc);
                 }
 
                 if (schema?.Format == "binary")
@@ -361,9 +363,10 @@ internal static partial class CSharpClientGenerator
                 // Root-level array of a referenced component (issue #356).
                 if (SchemaTypeName(schema) == "array" && schema!.Items is { } items)
                 {
-                    var itemRef = GetRefId(items);
-                    if (itemRef != null)
-                        return $"List<{SanitizeTypeName(itemRef)}>";
+                    // MapType expands array-valued component refs into nested lists,
+                    // since array components are never emitted as types.
+                    if (GetRefId(items) != null)
+                        return $"List<{MapType(items, doc)}>";
                 }
 
                 // Non-JSON scalar payloads (text/xml, text/plain) are returned verbatim.

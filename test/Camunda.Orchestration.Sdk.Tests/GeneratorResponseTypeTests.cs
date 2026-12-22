@@ -123,6 +123,49 @@ public class GeneratorResponseTypeTests
         Assert.Throws<InvalidOperationException>(() => CSharpClientGenerator.GetResponseSchemaRef(new OpenApiDocument(),
             OpWith("application/json", new OpenApiSchema { Type = type, Items = new OpenApiSchema { Type = JsonSchemaType.String } })));
 
+    private static OpenApiDocument DocWithArrayComponent()
+    {
+        var doc = new OpenApiDocument { Components = new OpenApiComponents() };
+        doc.Components.Schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["Item"] = InlineObject(),
+            ["ItemList"] = new OpenApiSchema { Type = JsonSchemaType.Array, Items = new OpenApiSchemaReference("Item", doc) },
+        };
+        return doc;
+    }
+
+    // Array components are never emitted as types (GenerateModels skips them), so no
+    // response type may name one, whether referenced at the root or as array items.
+    [Fact]
+    public void RootRefToArrayComponent_ExpandsToList()
+    {
+        var doc = DocWithArrayComponent();
+        Assert.Equal("List<Item>", CSharpClientGenerator.GetResponseSchemaRef(doc, OpWithRef(doc, "ItemList")));
+    }
+
+    [Fact]
+    public void ArrayOfArrayComponent_ExpandsToNestedList()
+    {
+        var doc = DocWithArrayComponent();
+        Assert.Equal("List<List<Item>>", CSharpClientGenerator.GetResponseSchemaRef(doc,
+            OpWith("application/json", new OpenApiSchema { Type = JsonSchemaType.Array, Items = new OpenApiSchemaReference("ItemList", doc) })));
+    }
+
+    private static OpenApiOperation OpWithRef(OpenApiDocument doc, string id) => new()
+    {
+        OperationId = "shape",
+        Responses = new OpenApiResponses
+        {
+            ["200"] = new OpenApiResponse
+            {
+                Content = new Dictionary<string, IOpenApiMediaType>
+                {
+                    ["application/json"] = new OpenApiMediaType { Schema = new OpenApiSchemaReference(id, doc) },
+                },
+            },
+        },
+    };
+
     private static OpenApiOperation FindOp(OpenApiDocument doc, string id) =>
         doc.Paths.SelectMany(p => p.Value.Operations ?? new Dictionary<HttpMethod, OpenApiOperation>())
             .Select(o => o.Value).First(o => o.OperationId == id);
