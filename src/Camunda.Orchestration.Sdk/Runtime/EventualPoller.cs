@@ -108,13 +108,14 @@ internal static class EventualPoller
                 {
                     // Bound the wait itself: an invocation that ignores its token must not keep the
                     // call alive past the deadline. Observe the abandoned task so a late fault is
-                    // not reported as an unobserved exception.
+                    // not reported as an unobserved exception. Attach the observer on every canceled
+                    // wait: the attempt may fault after WaitAsync detaches but before this handler runs.
                     var attempt = invoke(attemptCts.Token);
                     try
                     {
                         result = await attempt.WaitAsync(attemptCts.Token);
                     }
-                    catch (OperationCanceledException) when (!attempt.IsCompleted)
+                    catch (OperationCanceledException)
                     {
                         _ = attempt.ContinueWith(static t => _ = t.Exception, CancellationToken.None,
                             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
