@@ -53,6 +53,19 @@ public class VersionAddedPropertyTests
         Assert.Null(variable.Kind);
     }
 
+    [Theory]
+    [InlineData("""{"allOf":[{"type":"object","properties":{"flag":{"type":"boolean"}},"x-properties-added-in-version":[{"propertyName":"flag","addedInVersion":"8.9"}]}]}""")]
+    [InlineData("""{"allOf":[{"allOf":[{"type":"object","x-properties-added-in-version":[{"propertyName":"flag","addedInVersion":"8.9"}]}]}]}""")]
+    [InlineData("""{"allOf":[{"$ref":"#/components/schemas/Base"}]}""")]
+    [InlineData("""{"x-properties-added-in-version":[{"propertyName":"flag","addedInVersion":"8.9"}]}""")]
+    public void VersionMetadata_IsCollectedFromEveryAllOfMemberForm(string resultSchema)
+    {
+        var spec =
+            """{"paths":{"/x":{"get":{"x-added-in-version":"8.8","responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Result"}}}}}}}},"components":{"schemas":{"Base":{"type":"object","x-properties-added-in-version":[{"propertyName":"flag","addedInVersion":"8.9"}]},"Result":"""
+            + resultSchema + "}}}";
+        Assert.Contains(("Result", "flag"), CSharpClientGenerator.ComputeVersionOptionalProperties(spec));
+    }
+
     [Fact]
     public void PropertiesAsOldAsTheirOperation_AreNotVersionOptional()
     {

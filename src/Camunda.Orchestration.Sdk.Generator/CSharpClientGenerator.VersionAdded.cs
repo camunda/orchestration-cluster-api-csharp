@@ -96,17 +96,39 @@ internal static partial class CSharpClientGenerator
             Reach(prop, version, schemas, oldest, depth + 1);
     }
 
-    /// <summary>Added versions of a schema's properties, including those of its <c>allOf</c> members.</summary>
+    /// <summary>Added versions of a schema's properties, including those of its <c>allOf</c> members
+    /// (both <c>$ref</c> and inline members, at any depth).</summary>
     private static Dictionary<string, string> VersionAddedOf(string name, JsonObject schemas, HashSet<string> visited)
     {
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
         if (!visited.Add(name) || schemas[name] is not JsonObject s)
             return map;
+        CollectVersionAdded(s, schemas, visited, map, 0);
+        return map;
+    }
+
+    private static void CollectVersionAdded(JsonObject s, JsonObject schemas, HashSet<string> visited, Dictionary<string, string> map, int depth)
+    {
+        if (depth > 64)
+            return;
+        const string prefix = "#/components/schemas/";
         foreach (var sub in s["allOf"] as JsonArray ?? [])
         {
-            if (StringOf(sub?["$ref"]) is { } r && r.StartsWith("#/components/schemas/", StringComparison.Ordinal))
-                foreach (var (k, v) in VersionAddedOf(r["#/components/schemas/".Length..], schemas, visited))
+            if (sub is not JsonObject member)
+                continue;
+            if (StringOf(member["$ref"]) is { } r)
+            {
+                if (r.StartsWith(prefix, StringComparison.Ordinal))
+                    foreach (var (k, v) in VersionAddedOf(r[prefix.Length..], schemas, visited))
+                        map.TryAdd(k, v);
+            }
+            else
+            {
+                var inner = new Dictionary<string, string>(StringComparer.Ordinal);
+                CollectVersionAdded(member, schemas, visited, inner, depth + 1);
+                foreach (var (k, v) in inner)
                     map.TryAdd(k, v);
+            }
         }
         foreach (var entry in s["x-properties-added-in-version"] as JsonArray ?? [])
         {
@@ -115,7 +137,6 @@ internal static partial class CSharpClientGenerator
             if (prop != null && version != null)
                 map[prop] = version;
         }
-        return map;
     }
 
     private static string? StringOf(JsonNode? node) =>
