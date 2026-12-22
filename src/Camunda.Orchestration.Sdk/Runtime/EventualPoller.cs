@@ -92,8 +92,13 @@ internal static class EventualPoller
                 var remaining = deadline - timeProvider.GetUtcNow();
                 if (remaining <= TimeSpan.Zero)
                     throw Timeout(operationId, timeProvider, started);
-                // The deadline runs on the injected clock, so it is virtual under a pinned clock.
-                deadlineCts = new CancellationTokenSource(remaining, timeProvider);
+                // The deadline is observed on the injected clock, so it is virtual under a fake
+                // clock. An EngineTimeProvider is the exception: arming a timer on it advances the
+                // engine through the whole budget at once, so it would cancel the attempt before it
+                // ran. There the timer runs on wall-clock time (passive), and the engine-clock
+                // check after the attempt still rejects a result that lands past the deadline.
+                var deadlineClock = timeProvider is EngineTimeProvider ? CamundaTimeProvider.Live : timeProvider;
+                deadlineCts = new CancellationTokenSource(remaining, deadlineClock);
                 attemptCts = CancellationTokenSource.CreateLinkedTokenSource(ct, deadlineCts.Token);
             }
 

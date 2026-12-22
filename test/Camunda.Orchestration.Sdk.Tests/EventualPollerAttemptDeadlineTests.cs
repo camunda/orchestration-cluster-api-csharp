@@ -10,6 +10,31 @@ namespace Camunda.Orchestration.Sdk.Tests;
 /// </summary>
 public class EventualPollerAttemptDeadlineTests
 {
+    // An EngineTimeProvider advances engine time when a timer is armed on it, so the attempt
+    // deadline must be observed passively, not via a timer that consumes the whole budget.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EngineTimeProvider_ImmediateResponse_SucceedsWithoutConsumingBudget(bool boundAttempts)
+    {
+        var engine = new FakeEngine();
+        using var provider = new EngineTimeProvider(engine, DateTimeOffset.UnixEpoch);
+        var options = new ConsistencyOptions<string> { WaitUpToMs = 10_000, PollIntervalMs = 500 };
+
+        var result = boundAttempts
+            ? await EventualPoller.PollAsync<string>("op", true, ct =>
+                {
+                    Assert.False(ct.IsCancellationRequested);
+                    return Task.FromResult("ready");
+                }, options, NullLogger.Instance, provider)
+            : await EventualPoller.PollAsync<string>("op", true, () => Task.FromResult("ready"),
+                options, NullLogger.Instance, provider);
+
+        Assert.Equal("ready", result);
+        Assert.Equal(DateTimeOffset.UnixEpoch, provider.GetUtcNow());
+        Assert.Empty(engine.Pins);
+    }
+
     [Fact]
     public async Task SlowAttempt_IsCancelledAtDeadline_OnInjectedClock()
     {
@@ -72,7 +97,8 @@ public class EventualPollerAttemptDeadlineTests
             async t =>
             {
                 started.TrySetResult();
-                try { await Task.Delay(Timeout.InfiniteTimeSpan, t); }
+                try
+                { await Task.Delay(Timeout.InfiniteTimeSpan, t); }
                 catch (OperationCanceledException oce)
                 {
                     // Mirrors OAuthManager wrapping a cancelled token fetch.
