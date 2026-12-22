@@ -318,6 +318,17 @@ public static class ConfigurationHydrator
         var oauthRetryBaseDelayMs = ParseSchemaInt(ConfigKeys.OAuthRetryBaseDelayMs);
         var eventualPollDefaultMs = ParseSchemaInt(ConfigKeys.EventualPollDefaultMs);
         var jobCommandLeaseMarginMs = ParseSchemaInt(ConfigKeys.JobCommandRetryLeaseMarginMs);
+        var httpMaxInFlight = ParseSchemaInt(ConfigKeys.HttpMaxInFlight);
+        if (httpMaxInFlight < 1)
+        {
+            errors.Add(new ConfigErrorDetail
+            {
+                Code = ConfigErrorCode.InvalidInteger,
+                Key = ConfigKeys.HttpMaxInFlight,
+                Message = $"Invalid value '{httpMaxInFlight}'. The transport pool cap must be at least 1.",
+            });
+        }
+        var httpMaxWaitMs = ParseSchemaInt(ConfigKeys.HttpMaxWaitMs);
 
         if (jobCommandLeaseMarginMs < 0)
         {
@@ -347,6 +358,27 @@ public static class ConfigurationHydrator
                     Code = ConfigErrorCode.InvalidEnum,
                     Key = ConfigKeys.JobCommandRetryUnfenced,
                     Message = $"Invalid value '{unfencedRaw}'. Expected one of: off, within-lease.",
+                });
+                break;
+        }
+
+        // Transport pool overflow (transport.pool-overflow).
+        var overflowRaw = rawMap.GetValueOrDefault(ConfigKeys.HttpOverflow,
+            ConfigSchema.StringDefault(ConfigKeys.HttpOverflow))!.Trim().ToUpperInvariant().Replace('-', '_');
+        var httpOverflow = TransportOverflow.Block;
+        switch (overflowRaw)
+        {
+            case "BLOCK":
+                break;
+            case "FAIL_FAST":
+                httpOverflow = TransportOverflow.FailFast;
+                break;
+            default:
+                errors.Add(new ConfigErrorDetail
+                {
+                    Code = ConfigErrorCode.InvalidEnum,
+                    Key = ConfigKeys.HttpOverflow,
+                    Message = $"Invalid value '{overflowRaw}'. Expected one of: BLOCK, FAIL_FAST.",
                 });
                 break;
         }
@@ -431,6 +463,12 @@ public static class ConfigurationHydrator
                 MaxDelayMs = retryMaxDelayMs,
                 RetryUnknownOutcome = retryUnknownOutcome,
                 RetryInitiationBackpressure = retryInitiationBackpressure,
+            },
+            Transport = new TransportConfig
+            {
+                MaxInFlight = httpMaxInFlight,
+                Overflow = httpOverflow,
+                MaxWaitMs = httpMaxWaitMs,
             },
             Backpressure = new BackpressureConfig
             {

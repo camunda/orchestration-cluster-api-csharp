@@ -199,6 +199,9 @@ CAMUNDA_OAUTH_URL=https://login.cloud.camunda.io/oauth/token
 | `HttpRetry:MaxDelayMs` | `CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS` |
 | `HttpRetry:RetryUnknownOutcome` | `CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME` |
 | `HttpRetry:RetryInitiationBackpressure` | `CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE` |
+| `Transport:MaxInFlight` | `CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT` |
+| `Transport:Overflow` | `CAMUNDA_SDK_HTTP_OVERFLOW` |
+| `Transport:MaxWaitMs` | `CAMUNDA_SDK_HTTP_MAX_WAIT_MS` |
 | `Backpressure:Profile` | `CAMUNDA_SDK_BACKPRESSURE_PROFILE` |
 | `Backpressure:InitialMax` | `CAMUNDA_SDK_BACKPRESSURE_INITIAL_MAX` |
 | `Backpressure:SoftFactor` | `CAMUNDA_SDK_BACKPRESSURE_SOFT_FACTOR` |
@@ -312,6 +315,9 @@ The SDK uses environment variables for configuration, matching the [JS SDK](http
 | `CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS` | HTTP retry max backoff cap (ms) | `2000` |
 | `CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME` | Resend `createProcessInstance` after an unknown outcome (500/502/504, timeout or reset after send); off raises `OutcomeUnknownException` | `false` |
 | `CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE` | Retry initiating calls (`createProcessInstance`, `createDeployment`, `publishMessage`, `broadcastSignal`) answered 429/503; off sends them once and raises `BackpressureException` | `false` |
+| `CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT` | Transport pool cap: REST requests in flight at once; the HTTP connection pool is sized from it | `256` |
+| `CAMUNDA_SDK_HTTP_OVERFLOW` | A request over the cap: `BLOCK` waits for a slot, `FAIL_FAST` raises `TransportPoolExhaustedException` at once | `BLOCK` |
+| `CAMUNDA_SDK_HTTP_MAX_WAIT_MS` | With `BLOCK`, the longest wait for a slot before `TransportPoolExhaustedException` (ms) | `30000` |
 | `CAMUNDA_JOB_COMMAND_RETRY_UNFENCED` | Retry unfenced failJob/throwError after an unknown outcome: `off` or `within-lease` | `off` |
 | `CAMUNDA_JOB_COMMAND_RETRY_LEASE_MARGIN_MS` | Margin before the job deadline at which `within-lease` retries stop (ms) | `2000` |
 | `CAMUNDA_SDK_EVENTUAL_POLL_DEFAULT_MS` | Default eventual consistency poll interval (ms) | `500` |
@@ -520,6 +526,18 @@ All other operations keep the retry policy above.
 | `CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS` | `2000` | Maximum backoff cap (ms) |
 | `CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME` | `false` | Resend non-idempotent `createProcessInstance` after an unknown outcome (500/502/504, timeout or reset after send). Off: one attempt, then `OutcomeUnknownException`. Per call: `CreateProcessInstanceWithUnknownOutcomeRetryAsync(body, retryUnknownOutcome: true)` |
 | `CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE` | `false` | Retry initiating calls (`createProcessInstance`, `createDeployment`, `publishMessage`, `broadcastSignal`) on 429/503 within the budget above. Off: one attempt, then `BackpressureException`. |
+
+### Transport pool
+
+Every REST call is admitted through the client's transport pool before it is sent (Camunda SDK contract decisions `transport.pool-overflow`, `transport.capacity` and `transport.reuse`, [orchestration-cluster-api-ada#108](https://github.com/camunda/orchestration-cluster-api-ada/issues/108)). At most `CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT` requests (default `256`) are on the wire at once, and the client's HTTP connection pool is sized to carry exactly that many, so an admitted request never waits in the HTTP library's own queue. Connections are opened only when every open one is busy and are kept alive for reuse.
+
+A call over the cap waits in the SDK (`CAMUNDA_SDK_HTTP_OVERFLOW=BLOCK`, the default) for up to `CAMUNDA_SDK_HTTP_MAX_WAIT_MS` (default `30000`), or raises at once (`FAIL_FAST`). Either way a refused call throws `TransportPoolExhaustedException` (with `Cap` and `WaitedMs`); it was never sent. With a caller-supplied `HttpMessageHandler` or `HttpClient`, admission still applies but the connection pool is yours to configure.
+
+| Variable | Default | Description |
+|---|---|---|
+| `CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT` | `256` | REST requests in flight at once (1–10000) |
+| `CAMUNDA_SDK_HTTP_OVERFLOW` | `BLOCK` | `BLOCK` or `FAIL_FAST` |
+| `CAMUNDA_SDK_HTTP_MAX_WAIT_MS` | `30000` | Longest `BLOCK` wait for a slot (ms) |
 
 ### Global Backpressure (Adaptive Concurrency)
 

@@ -30,6 +30,16 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     private readonly ILoggerFactory _loggerFactory;
     private readonly BackpressureManager _bp;
     private readonly TimeProvider _timeProvider;
+    private readonly TransportPool _pool;
+
+    /// <summary>The client's transport pool (test seam).</summary>
+    internal TransportPool Pool => _pool;
+
+    /// <summary>
+    /// Receives each REST call's <c>queuedMs</c> (admission until handed to the wire) and
+    /// <c>serverMs</c> (wire until response) (contract decision <c>transport.pool-overflow</c>).
+    /// </summary>
+    internal Action<long, long>? CallTimed { get; set; }
 
     /// <summary>Identifies this client instance (one client talks to one cluster) in job-command failure tags.</summary>
     internal string InstanceId { get; } = Guid.NewGuid().ToString("N");
@@ -77,6 +87,10 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         _timeProvider = CamundaTimeProvider.Resolve(options.TimeProvider);
         _randomSource = options.RandomSource ?? CamundaRandomSource.Live;
 
+        // Every REST call is admitted through the kernel's transport pool machine, and our own
+        // HTTP connection pool is sized from it (transport.capacity / transport.reuse).
+        _pool = new TransportPool(_config.Transport, _timeProvider);
+
         AuthHandler? authHandler = null;
         if (options.HttpClient != null)
         {
@@ -86,7 +100,21 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         else
         {
             var tlsHandler = TlsHelper.BuildHandler(_config.Tls, _logger);
-            var innerHandler = options.HttpMessageHandler ?? tlsHandler;
+            HttpMessageHandler innerHandler;
+            if (options.HttpMessageHandler is { } custom)
+            {
+                // A caller-supplied handler is the caller's to configure; admission still caps it.
+                innerHandler = custom;
+            }
+            else
+            {
+                var handler = tlsHandler ?? new HttpClientHandler();
+                // Never an HTTP library default: the library may open exactly the connections
+                // the machine sizes for the cap, so an admitted call never queues inside it.
+                handler.MaxConnectionsPerServer = _pool.Connections;
+                innerHandler = handler;
+            }
+            innerHandler = new WireTimingHandler(innerHandler, _timeProvider);
             authHandler = new AuthHandler(_config, innerHandler, _logger, _timeProvider, _randomSource);
             _httpClient = new HttpClient(authHandler)
             {
@@ -453,7 +481,9 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         HttpResponseMessage response;
         try
         {
+            using var lease = await _pool.AcquireAsync(ct);
             response = await _httpClient.SendAsync(request, ct);
+            ReportTiming(request, lease);
         }
         catch (Exception ex) when (ex is CamundaAuthException or HttpRequestException
             && AuthRejectionStatus(ex) is { } status)
@@ -465,6 +495,20 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
         AuthBackoff.NoteRequestOutcome((int)response.StatusCode);
         return response;
+    }
+
+    private void ReportTiming(HttpRequestMessage request, TransportPool.Lease lease)
+    {
+        var responded = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+        // A caller-supplied HttpClient has no wire stamp: count the whole call as server time.
+        var sent = request.Options.TryGetValue(WireTimingHandler.SentAtKey, out var s) ? s : lease.AdmittedAt;
+        var (queuedMs, serverMs) = TransportPoolState.SplitTiming(lease.AdmittedAt, sent, responded);
+        // Wall-clock readings can step backwards; a negative span is reported as 0.
+        queuedMs = Math.Max(0, queuedMs);
+        serverMs = Math.Max(0, serverMs);
+        CallTimed?.Invoke(queuedMs, serverMs);
+        if (_logger.IsEnabled(LogLevel.Trace))
+            _logger.LogTrace("HTTP {Method} {Uri} queuedMs={QueuedMs} serverMs={ServerMs}", request.Method, request.RequestUri, queuedMs, serverMs);
     }
 
     private static bool IsRejectionRecorded(Exception ex)

@@ -33,6 +33,9 @@ internal static class ConfigKeys
     public const string HttpRetryMaxDelayMs = "CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS";
     public const string RetryUnknownOutcome = "CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME";
     public const string InitiationRetryBackpressure = "CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE";
+    public const string HttpMaxInFlight = "CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT";
+    public const string HttpOverflow = "CAMUNDA_SDK_HTTP_OVERFLOW";
+    public const string HttpMaxWaitMs = "CAMUNDA_SDK_HTTP_MAX_WAIT_MS";
     public const string BackpressureProfile = "CAMUNDA_SDK_BACKPRESSURE_PROFILE";
     public const string BackpressureInitialMax = "CAMUNDA_SDK_BACKPRESSURE_INITIAL_MAX";
     public const string BackpressureSoftFactor = "CAMUNDA_SDK_BACKPRESSURE_SOFT_FACTOR";
@@ -136,6 +139,9 @@ internal static class ConfigSchema
         new() { EnvVar = ConfigKeys.HttpRetryMaxDelayMs, Type = ConfigValueType.Int, Default = "2000", ConfigPaths = ["HttpRetry:MaxDelayMs"], Doc = "Maximum delay cap (ms) for HTTP retry backoff." },
         new() { EnvVar = ConfigKeys.RetryUnknownOutcome, Type = ConfigValueType.Bool, Default = "false", ConfigPaths = ["HttpRetry:RetryUnknownOutcome"], Doc = "When true, resend non-idempotent calls (createProcessInstance) after an unknown outcome (500/502/504, timeout or reset after send) within the retry budget. Off by default: such a failure raises OutcomeUnknownException." },
         new() { EnvVar = ConfigKeys.InitiationRetryBackpressure, Type = ConfigValueType.Bool, Default = "false", ConfigPaths = ["HttpRetry:RetryInitiationBackpressure"], Doc = "When true, retry initiating calls (createProcessInstance, createDeployment, publishMessage, broadcastSignal) answered 429/503 with the HTTP retry backoff and budget. Off by default: such a call is sent once and raises BackpressureException." },
+        new() { EnvVar = ConfigKeys.HttpMaxInFlight, Type = ConfigValueType.Int, Default = "256", ConfigPaths = ["Transport:MaxInFlight"], Doc = "Transport pool cap: REST requests admitted in flight at once (1..10000). The HTTP connection pool is sized from it, so no admitted request waits inside the HTTP library." },
+        new() { EnvVar = ConfigKeys.HttpOverflow, Type = ConfigValueType.Enum, Choices = ["BLOCK", "FAIL_FAST"], Default = "BLOCK", ConfigPaths = ["Transport:Overflow"], Doc = "A REST request over the transport pool cap: BLOCK waits for a free slot up to CAMUNDA_SDK_HTTP_MAX_WAIT_MS, FAIL_FAST raises TransportPoolExhaustedException at once." },
+        new() { EnvVar = ConfigKeys.HttpMaxWaitMs, Type = ConfigValueType.Int, Default = "30000", ConfigPaths = ["Transport:MaxWaitMs"], Doc = "With BLOCK overflow, how long (ms) a request over the cap waits for a slot before it raises TransportPoolExhaustedException." },
         new() { EnvVar = ConfigKeys.BackpressureProfile, Type = ConfigValueType.Enum, Choices = ["BALANCED", "CONSERVATIVE", "AGGRESSIVE", "LEGACY"], Default = "BALANCED", ConfigPaths = ["Backpressure:Profile"], Doc = "Preset profile for backpressure tuning." },
         new() { EnvVar = ConfigKeys.BackpressureInitialMax, Type = ConfigValueType.Int, Default = "16", ConfigPaths = ["Backpressure:InitialMax"], Doc = "Initial bootstrap concurrency cap." },
         new() { EnvVar = ConfigKeys.BackpressureSoftFactor, Type = ConfigValueType.Int, Default = "70", ConfigPaths = ["Backpressure:SoftFactor"], Doc = "Percentage multiplier on soft backpressure (e.g. 70 => 0.7x)." },

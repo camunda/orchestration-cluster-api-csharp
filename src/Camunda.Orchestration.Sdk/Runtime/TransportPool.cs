@@ -1,0 +1,189 @@
+using Camunda.Orchestration.Sdk.Contract;
+
+namespace Camunda.Orchestration.Sdk;
+
+/// <summary>
+/// The client's transport pool: the runtime adapter of the kernel machine
+/// <see cref="TransportPoolState"/> (contract decisions <c>transport.pool-overflow</c>,
+/// <c>transport.capacity</c>, <c>transport.reuse</c>). Every REST request is admitted here
+/// before it is handed to the HTTP library, and the HTTP connection pool is sized from
+/// <see cref="Connections"/>, so admitted requests never exceed wire capacity and none waits
+/// in the library's own queue. The machine decides admission, overflow and whether an
+/// admitted call opens a new connection; this class only serialises access to it, parks
+/// BLOCK waiters and wakes them on release.
+/// </summary>
+internal sealed class TransportPool
+{
+    /// <summary>HTTP/1.1: one request per connection at a time.</summary>
+    public const int StreamsPerConnection = 1;
+
+    private readonly object _lock = new();
+    private readonly TimeProvider _time;
+    private readonly LinkedList<TaskCompletionSource> _waiters = new();
+    private TransportPoolState _state;
+
+    public TransportPool(TransportConfig config, TimeProvider time)
+    {
+        _time = time;
+        _state = TransportPoolState.Make(
+            config.MaxInFlight,
+            StreamsPerConnection,
+            config.Overflow == TransportOverflow.FailFast ? InitiationOverflow.FailFast : InitiationOverflow.Block,
+            config.MaxWaitMs);
+    }
+
+    /// <summary>Connections the HTTP handler may open (<c>PoolSizeFor(cap, streams)</c>).</summary>
+    public int Connections => _state.Connections;
+
+    /// <summary>The admission cap.</summary>
+    public int Cap => _state.Cap;
+
+    /// <summary>Calls admitted and not yet released.</summary>
+    public int InFlight
+    {
+        get
+        {
+            lock (_lock)
+                return _state.InFlight;
+        }
+    }
+
+    /// <summary>Connections the machine has opened.</summary>
+    public int OpenConnections
+    {
+        get
+        {
+            lock (_lock)
+                return _state.Open;
+        }
+    }
+
+    /// <summary>
+    /// Admits one call, waiting in the kernel under BLOCK. Throws
+    /// <see cref="TransportPoolExhaustedException"/> when the machine rejects it.
+    /// </summary>
+    public async ValueTask<Lease> AcquireAsync(CancellationToken ct)
+    {
+        var start = NowMs();
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            TaskCompletionSource waiter;
+            LinkedListNode<TaskCompletionSource> node;
+            long waited;
+            int maxWait;
+            lock (_lock)
+            {
+                waited = Math.Max(0, NowMs() - start);
+                switch (_state.Acquire(waited, out var newConnection))
+                {
+                    case InitiationAdmission.Admitted:
+                        return new Lease(this, NowMs(), newConnection);
+                    case InitiationAdmission.Rejected:
+                        throw Exhausted(waited);
+                }
+                maxWait = _state.MaxWaitMs;
+                waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                node = _waiters.AddLast(waiter);
+            }
+
+            try
+            {
+                var remaining = Math.Max(1, maxWait - waited);
+                await waiter.Task.WaitAsync(TimeSpan.FromMilliseconds(remaining), _time, ct).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                // The machine decides: the next Acquire with waited >= maxWaitMs rejects.
+            }
+            catch (OperationCanceledException)
+            {
+                lock (_lock)
+                {
+                    if (node.List is not null)
+                        _waiters.Remove(node);
+                    else
+                        WakeNext(); // We were woken for a slot we will not take: pass it on.
+                }
+                throw;
+            }
+            finally
+            {
+                lock (_lock)
+                {
+                    if (node.List is not null)
+                        _waiters.Remove(node);
+                }
+            }
+        }
+    }
+
+    private long NowMs() => _time.GetUtcNow().ToUnixTimeMilliseconds();
+
+    private TransportPoolExhaustedException Exhausted(long waited)
+    {
+        var message = _state.Overflow == InitiationOverflow.Block
+            ? $"Transport pool exhausted: {_state.Cap} request(s) in flight and no slot freed within {_state.MaxWaitMs} ms (CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT / CAMUNDA_SDK_HTTP_MAX_WAIT_MS)."
+            : $"Transport pool exhausted: {_state.Cap} request(s) in flight and overflow is FAIL_FAST (CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT / CAMUNDA_SDK_HTTP_OVERFLOW).";
+        var ex = new TransportPoolExhaustedException(message, _state.Cap, waited);
+        // Never sent: the retry executor must not treat it as an unknown outcome.
+        ex.Data[HttpRetryExecutor.NotSentDataKey] = true;
+        return ex;
+    }
+
+    private void Release()
+    {
+        lock (_lock)
+        {
+            _state.Release();
+            WakeNext();
+        }
+    }
+
+    // Caller holds _lock.
+    private void WakeNext()
+    {
+        var first = _waiters.First;
+        if (first is null)
+            return;
+        _waiters.Remove(first);
+        first.Value.TrySetResult();
+    }
+
+    /// <summary>One admitted call; dispose it when the response has been read.</summary>
+    internal sealed class Lease : IDisposable
+    {
+        private TransportPool? _pool;
+
+        internal Lease(TransportPool pool, long admittedAt, bool newConnection)
+        {
+            _pool = pool;
+            AdmittedAt = admittedAt;
+            NewConnection = newConnection;
+        }
+
+        /// <summary>The admission time, Unix ms.</summary>
+        public long AdmittedAt { get; }
+
+        /// <summary>Whether the machine opened a new connection for this call.</summary>
+        public bool NewConnection { get; }
+
+        public void Dispose() => Interlocked.Exchange(ref _pool, null)?.Release();
+    }
+}
+
+/// <summary>
+/// The innermost delegating handler of the client's own pipeline: it stamps the moment a
+/// request is handed to the connection (after auth), which splits a call's latency into
+/// <c>queuedMs</c> (admission to the wire) and <c>serverMs</c> (wire to response).
+/// </summary>
+internal sealed class WireTimingHandler(HttpMessageHandler inner, TimeProvider time) : DelegatingHandler(inner)
+{
+    internal static readonly HttpRequestOptionsKey<long> SentAtKey = new("Camunda.Sdk.SentAt");
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        request.Options.Set(SentAtKey, time.GetUtcNow().ToUnixTimeMilliseconds());
+        return base.SendAsync(request, cancellationToken);
+    }
+}

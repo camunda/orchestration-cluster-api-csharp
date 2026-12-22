@@ -74,6 +74,29 @@ public sealed class BackpressureException : CamundaSdkException
 }
 
 /// <summary>
+/// Thrown when a REST request is refused by the client's transport pool (contract decision
+/// <c>transport.pool-overflow</c>): the cap on requests in flight
+/// (<c>CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT</c>) is reached and the overflow is
+/// <see cref="TransportOverflow.FailFast"/>, or <see cref="TransportOverflow.Block"/> waited
+/// <see cref="TransportConfig.MaxWaitMs"/> without a slot. The request was never sent.
+/// </summary>
+public sealed class TransportPoolExhaustedException : CamundaSdkException
+{
+    /// <summary>The transport pool cap in force.</summary>
+    public int Cap { get; init; }
+
+    /// <summary>How long the request waited for a slot, in ms.</summary>
+    public long WaitedMs { get; init; }
+
+    public TransportPoolExhaustedException(string message, int cap, long waitedMs)
+        : base(message)
+    {
+        Cap = cap;
+        WaitedMs = waitedMs;
+    }
+}
+
+/// <summary>
 /// Thrown when an eventually consistent endpoint times out waiting for data.
 /// </summary>
 public sealed class EventualConsistencyTimeoutException : CamundaSdkException
