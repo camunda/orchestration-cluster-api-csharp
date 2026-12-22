@@ -47,12 +47,12 @@
   "api/Camunda.Orchestration.Sdk.ActivatedJob.Kind.html": {
     "href": "api/Camunda.Orchestration.Sdk.ActivatedJob.Kind.html",
     "title": "Property Kind | Camunda C# SDK",
-    "summary": "Property Kind Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Kind The job kind. public JobKindEnum Kind { get; } Property Value JobKindEnum"
+    "summary": "Property Kind Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Kind The job kind, or null when the server did not send it (an older server). public JobKindEnum? Kind { get; } Property Value JobKindEnum?"
   },
   "api/Camunda.Orchestration.Sdk.ActivatedJob.ListenerEventType.html": {
     "href": "api/Camunda.Orchestration.Sdk.ActivatedJob.ListenerEventType.html",
     "title": "Property ListenerEventType | Camunda C# SDK",
-    "summary": "Property ListenerEventType Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ListenerEventType The listener event type. public JobListenerEventTypeEnum ListenerEventType { get; } Property Value JobListenerEventTypeEnum"
+    "summary": "Property ListenerEventType Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ListenerEventType The listener event type, or null when the server did not send it (an older server). public JobListenerEventTypeEnum? ListenerEventType { get; } Property Value JobListenerEventTypeEnum?"
   },
   "api/Camunda.Orchestration.Sdk.ActivatedJob.ProcessDefinitionId.html": {
     "href": "api/Camunda.Orchestration.Sdk.ActivatedJob.ProcessDefinitionId.html",
@@ -112,7 +112,7 @@
   "api/Camunda.Orchestration.Sdk.ActivatedJob.html": {
     "href": "api/Camunda.Orchestration.Sdk.ActivatedJob.html",
     "title": "Class ActivatedJob | Camunda C# SDK",
-    "summary": "Class ActivatedJob Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll An activated job received from the Camunda broker, with typed variable access. This is what job handler functions receive. public sealed class ActivatedJob Inheritance object ActivatedJob Inherited Members object.Equals(object) object.Equals(object, object) object.GetHashCode() object.GetType() object.ReferenceEquals(object, object) object.ToString() Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Properties Clock The clock the worker's own cadence runs on. Handlers should read time and wait through this rather than DateTimeOffset.UtcNow or Task.Delay(ms, ct), so that in-handler timing is virtual whenever the client's clock is. var startedAt = job.Clock.GetUtcNow(); await Task.Delay(TimeSpan.FromMilliseconds(200), job.Clock, ct); This is for short in-handler coordination — poll again shortly, back off before a retry, debounce. It is not for business waits: \"wait three days, then escalate\" belongs in the BPMN model as a timer event, which is durable, owned by the engine, and survives worker restarts. CustomHeaders Raw custom headers (typically a JsonElement at runtime). Untrusted input. Custom headers are defined in the process model, not written by process starters, service tasks or forms, so they are controlled by whoever can deploy or change the model — a narrower group than the one that controls Variables, but still not your handler's own code. See Variables for the rest of the trust model. Deadline UNIX epoch timestamp (ms) when the job lock expires. ElementId The associated task element ID. ElementInstanceKey The element instance key. JobKey Unique identifier for this job. JobLeaseToken The lease token for this job, or null if it was not activated with a lease. Present exactly when the worker set WithLease; the worker threads it back onto the fenced commands automatically. Kind The job kind. ListenerEventType The listener event type. ProcessDefinitionId The BPMN process ID of the job's process definition. ProcessDefinitionKey The process definition key. ProcessDefinitionVersion The version of the job's process definition. ProcessInstanceKey The process instance this job belongs to. Retries Retries remaining for this job. Tags Tags associated with this job. TenantId The tenant that owns this job. Type The job type (matches the BPMN task definition type). UserTask User task properties (if this is a user task job). Variables Raw variables (typically a JsonElement at runtime). Untrusted input. The content is whatever was written into the process instance — by whoever started it, by an earlier service task, or by a form submission — so treat it as you would an HTTP request body, not as configuration. What the SDK guarantees: deserialization happens only when you ask for a type, and only into the type you name (GetVariables<T>(JsonSerializerOptions?)). There is no unrestricted type-name resolution — the payload cannot name a type for the SDK to load — though System.Text.Json will dispatch to polymorphic subtypes that your own target type declares. Depth is bounded by the System.Text.Json default MaxDepth of 64, applied to the activation response as a whole (the envelope around the job takes the first levels of that budget), so a deeply nested payload fails with a JsonException during activation rather than recursing without bound. The SDK does not log variable payloads — with indirect routes: an exception that escapes the handler, other than the SDK's own JobFailureException and BpmnErrorException, is logged with its message and stack and its message is sent to the broker as the job's failure message. That includes a JsonException thrown by GetVariables<T>(JsonSerializerOptions?), which you call from the handler and whose message and path can name payload properties. The two control exceptions are not logged, but their messages are still sent to the broker (as the failure message or the BPMN error message), and a handler cancelled by worker shutdown is not reported to the broker (only a debug line naming the job key is logged). A failure while the activation response itself is parsed happens before a handler exists: the poll loop logs it, but there is no job to fail, so nothing is sent to the broker. A single job that cannot be converted afterwards is logged at warning level with its exception and skipped, also without a report to the broker. The exception to the poll-loop log is a parse failure on a requested lease token: it is replaced by a LeaseNotHonoredException (naming a placeholder job key and the withLease flag, not payload content; the original parse exception is not kept) that faults the poll task, so it reaches the caller through Completion instead. Nothing redacts exception contents. What the SDK does not do: there is no size cap on a payload, no schema validation, and no sanitisation. Conversion to a target type is System.Text.Json behaviour: by default, for an ordinary DTO, properties that do not match are ignored and missing ones keep their initializer or default, while required or [JsonRequired] members make an absent property throw and custom options can reject unmatched properties. Validate what you depend on, and escape anything you pass onward to a shell, a query, a path or a page. Worker The name of the worker that activated this job. Methods GetCustomHeaders<T>(JsonSerializerOptions?) Deserialize the job's customHeaders payload into a strongly-typed DTO. The payload is untrusted input — see CustomHeaders. GetVariables<T>(JsonSerializerOptions?) Deserialize the job's variables payload into a strongly-typed DTO. The payload is untrusted input — see Variables. Deserializing into T is a shape conversion, not validation: with the default options, unmatched properties are ignored and absent ones keep their initializer or default, unless T marks them required or you pass options that reject unmatched members. A payload that does not fit throws a JsonException whose message can name payload properties; see Variables for where exception messages end up. options can only tighten the depth bound on this element: it was parsed off the activation response under the System.Text.Json default MaxDepth of 64 already, so a larger value here cannot admit a payload that activation rejected."
+    "summary": "Class ActivatedJob Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll An activated job received from the Camunda broker, with typed variable access. This is what job handler functions receive. public sealed class ActivatedJob Inheritance object ActivatedJob Inherited Members object.Equals(object) object.Equals(object, object) object.GetHashCode() object.GetType() object.ReferenceEquals(object, object) object.ToString() Extension Methods TypedVariables.DeserializeAs<T>(object?, JsonSerializerOptions?) Properties Clock The clock the worker's own cadence runs on. Handlers should read time and wait through this rather than DateTimeOffset.UtcNow or Task.Delay(ms, ct), so that in-handler timing is virtual whenever the client's clock is. var startedAt = job.Clock.GetUtcNow(); await Task.Delay(TimeSpan.FromMilliseconds(200), job.Clock, ct); This is for short in-handler coordination — poll again shortly, back off before a retry, debounce. It is not for business waits: \"wait three days, then escalate\" belongs in the BPMN model as a timer event, which is durable, owned by the engine, and survives worker restarts. CustomHeaders Raw custom headers (typically a JsonElement at runtime). Untrusted input. Custom headers are defined in the process model, not written by process starters, service tasks or forms, so they are controlled by whoever can deploy or change the model — a narrower group than the one that controls Variables, but still not your handler's own code. See Variables for the rest of the trust model. Deadline UNIX epoch timestamp (ms) when the job lock expires. ElementId The associated task element ID. ElementInstanceKey The element instance key. JobKey Unique identifier for this job. JobLeaseToken The lease token for this job, or null if it was not activated with a lease. Present exactly when the worker set WithLease; the worker threads it back onto the fenced commands automatically. Kind The job kind, or null when the server did not send it (an older server). ListenerEventType The listener event type, or null when the server did not send it (an older server). ProcessDefinitionId The BPMN process ID of the job's process definition. ProcessDefinitionKey The process definition key. ProcessDefinitionVersion The version of the job's process definition. ProcessInstanceKey The process instance this job belongs to. Retries Retries remaining for this job. Tags Tags associated with this job. TenantId The tenant that owns this job. Type The job type (matches the BPMN task definition type). UserTask User task properties (if this is a user task job). Variables Raw variables (typically a JsonElement at runtime). Untrusted input. The content is whatever was written into the process instance — by whoever started it, by an earlier service task, or by a form submission — so treat it as you would an HTTP request body, not as configuration. What the SDK guarantees: deserialization happens only when you ask for a type, and only into the type you name (GetVariables<T>(JsonSerializerOptions?)). There is no unrestricted type-name resolution — the payload cannot name a type for the SDK to load — though System.Text.Json will dispatch to polymorphic subtypes that your own target type declares. Depth is bounded by the System.Text.Json default MaxDepth of 64, applied to the activation response as a whole (the envelope around the job takes the first levels of that budget), so a deeply nested payload fails with a JsonException during activation rather than recursing without bound. The SDK does not log variable payloads — with indirect routes: an exception that escapes the handler, other than the SDK's own JobFailureException and BpmnErrorException, is logged with its message and stack and its message is sent to the broker as the job's failure message. That includes a JsonException thrown by GetVariables<T>(JsonSerializerOptions?), which you call from the handler and whose message and path can name payload properties. The two control exceptions are not logged, but their messages are still sent to the broker (as the failure message or the BPMN error message), and a handler cancelled by worker shutdown is not reported to the broker (only a debug line naming the job key is logged). A failure while the activation response itself is parsed happens before a handler exists: the poll loop logs it, but there is no job to fail, so nothing is sent to the broker. A single job that cannot be converted afterwards is logged at warning level with its exception and skipped, also without a report to the broker. The exception to the poll-loop log is a parse failure on a requested lease token: it is replaced by a LeaseNotHonoredException (naming a placeholder job key and the withLease flag, not payload content; the original parse exception is not kept) that faults the poll task, so it reaches the caller through Completion instead. Nothing redacts exception contents. What the SDK does not do: there is no size cap on a payload, no schema validation, and no sanitisation. Conversion to a target type is System.Text.Json behaviour: by default, for an ordinary DTO, properties that do not match are ignored and missing ones keep their initializer or default, while required or [JsonRequired] members make an absent property throw and custom options can reject unmatched properties. Validate what you depend on, and escape anything you pass onward to a shell, a query, a path or a page. Worker The name of the worker that activated this job. Methods GetCustomHeaders<T>(JsonSerializerOptions?) Deserialize the job's customHeaders payload into a strongly-typed DTO. The payload is untrusted input — see CustomHeaders. GetVariables<T>(JsonSerializerOptions?) Deserialize the job's variables payload into a strongly-typed DTO. The payload is untrusted input — see Variables. Deserializing into T is a shape conversion, not validation: with the default options, unmatched properties are ignored and absent ones keep their initializer or default, unless T marks them required or you pass options that reject unmatched members. A payload that does not fit throws a JsonException whose message can name payload properties; see Variables for where exception messages end up. options can only tighten the depth bound on this element: it was parsed off the activation response under the System.Text.Json default MaxDepth of 64 already, so a larger value here cannot admit a payload that activation rejected."
   },
   "api/Camunda.Orchestration.Sdk.ActivatedJobResult.BusinessId.html": {
     "href": "api/Camunda.Orchestration.Sdk.ActivatedJobResult.BusinessId.html",
@@ -152,22 +152,22 @@
   "api/Camunda.Orchestration.Sdk.ActivatedJobResult.Kind.html": {
     "href": "api/Camunda.Orchestration.Sdk.ActivatedJobResult.Kind.html",
     "title": "Property Kind | Camunda C# SDK",
-    "summary": "Property Kind Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Kind The job kind. [JsonPropertyName(\"kind\")] public JobKindEnum Kind { get; set; } Property Value JobKindEnum"
+    "summary": "Property Kind Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Kind The job kind. [JsonPropertyName(\"kind\")] public JobKindEnum? Kind { get; set; } Property Value JobKindEnum?"
   },
   "api/Camunda.Orchestration.Sdk.ActivatedJobResult.ListenerEventType.html": {
     "href": "api/Camunda.Orchestration.Sdk.ActivatedJobResult.ListenerEventType.html",
     "title": "Property ListenerEventType | Camunda C# SDK",
-    "summary": "Property ListenerEventType Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ListenerEventType The listener event type of the job. [JsonPropertyName(\"listenerEventType\")] public JobListenerEventTypeEnum ListenerEventType { get; set; } Property Value JobListenerEventTypeEnum"
+    "summary": "Property ListenerEventType Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ListenerEventType The listener event type of the job. [JsonPropertyName(\"listenerEventType\")] public JobListenerEventTypeEnum? ListenerEventType { get; set; } Property Value JobListenerEventTypeEnum?"
   },
   "api/Camunda.Orchestration.Sdk.ActivatedJobResult.PhysicalTenantId.html": {
     "href": "api/Camunda.Orchestration.Sdk.ActivatedJobResult.PhysicalTenantId.html",
     "title": "Property PhysicalTenantId | Camunda C# SDK",
-    "summary": "Property PhysicalTenantId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll PhysicalTenantId The ID of the physical tenant that the job-activation request was routed to; the default physical tenant when the request did not specify one. [JsonPropertyName(\"physicalTenantId\")] public string PhysicalTenantId { get; set; } Property Value string"
+    "summary": "Property PhysicalTenantId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll PhysicalTenantId The ID of the physical tenant that the job-activation request was routed to; the default physical tenant when the request did not specify one. [JsonPropertyName(\"physicalTenantId\")] public string? PhysicalTenantId { get; set; } Property Value string"
   },
   "api/Camunda.Orchestration.Sdk.ActivatedJobResult.Priority.html": {
     "href": "api/Camunda.Orchestration.Sdk.ActivatedJobResult.Priority.html",
     "title": "Property Priority | Camunda C# SDK",
-    "summary": "Property Priority Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Priority The priority of the job. Higher values indicate higher priority. Jobs created before 8.10 have no stored priority; the API returns 0 for such jobs. [JsonPropertyName(\"priority\")] public int Priority { get; set; } Property Value int"
+    "summary": "Property Priority Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Priority The priority of the job. Higher values indicate higher priority. Jobs created before 8.10 have no stored priority; the API returns 0 for such jobs. [JsonPropertyName(\"priority\")] public int? Priority { get; set; } Property Value int?"
   },
   "api/Camunda.Orchestration.Sdk.ActivatedJobResult.ProcessDefinitionId.html": {
     "href": "api/Camunda.Orchestration.Sdk.ActivatedJobResult.ProcessDefinitionId.html",
@@ -202,7 +202,7 @@
   "api/Camunda.Orchestration.Sdk.ActivatedJobResult.Tags.html": {
     "href": "api/Camunda.Orchestration.Sdk.ActivatedJobResult.Tags.html",
     "title": "Property Tags | Camunda C# SDK",
-    "summary": "Property Tags Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Tags List of tags. Tags need to start with a letter; then alphanumerics, _, -, :, or .; length ≤ 100. [JsonPropertyName(\"tags\")] public List<Tag> Tags { get; set; } Property Value List<Tag>"
+    "summary": "Property Tags Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Tags List of tags. Tags need to start with a letter; then alphanumerics, _, -, :, or .; length ≤ 100. [JsonPropertyName(\"tags\")] public List<Tag>? Tags { get; set; } Property Value List<Tag>"
   },
   "api/Camunda.Orchestration.Sdk.ActivatedJobResult.TenantId.html": {
     "href": "api/Camunda.Orchestration.Sdk.ActivatedJobResult.TenantId.html",
@@ -4587,7 +4587,7 @@
   "api/Camunda.Orchestration.Sdk.AuthenticationConfigurationResponse.IsCamundaGroupsEnabled.html": {
     "href": "api/Camunda.Orchestration.Sdk.AuthenticationConfigurationResponse.IsCamundaGroupsEnabled.html",
     "title": "Property IsCamundaGroupsEnabled | Camunda C# SDK",
-    "summary": "Property IsCamundaGroupsEnabled Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IsCamundaGroupsEnabled Whether Camunda manages group membership locally, as opposed to delegating it to the identity provider via a groups claim. [JsonPropertyName(\"isCamundaGroupsEnabled\")] public bool IsCamundaGroupsEnabled { get; set; } Property Value bool"
+    "summary": "Property IsCamundaGroupsEnabled Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IsCamundaGroupsEnabled Whether Camunda manages group membership locally, as opposed to delegating it to the identity provider via a groups claim. [JsonPropertyName(\"isCamundaGroupsEnabled\")] public bool? IsCamundaGroupsEnabled { get; set; } Property Value bool?"
   },
   "api/Camunda.Orchestration.Sdk.AuthenticationConfigurationResponse.IsLoginDelegated.html": {
     "href": "api/Camunda.Orchestration.Sdk.AuthenticationConfigurationResponse.IsLoginDelegated.html",
@@ -5187,12 +5187,12 @@
   "api/Camunda.Orchestration.Sdk.BatchOperationCreatedResult.BatchOperationKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.BatchOperationCreatedResult.BatchOperationKey.html",
     "title": "Property BatchOperationKey | Camunda C# SDK",
-    "summary": "Property BatchOperationKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll BatchOperationKey Key of the batch operation. [JsonPropertyName(\"batchOperationKey\")] public BatchOperationKey BatchOperationKey { get; set; } Property Value BatchOperationKey"
+    "summary": "Property BatchOperationKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll BatchOperationKey Key of the batch operation. [JsonPropertyName(\"batchOperationKey\")] public BatchOperationKey? BatchOperationKey { get; set; } Property Value BatchOperationKey?"
   },
   "api/Camunda.Orchestration.Sdk.BatchOperationCreatedResult.BatchOperationType.html": {
     "href": "api/Camunda.Orchestration.Sdk.BatchOperationCreatedResult.BatchOperationType.html",
     "title": "Property BatchOperationType | Camunda C# SDK",
-    "summary": "Property BatchOperationType Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll BatchOperationType The type of the batch operation. [JsonPropertyName(\"batchOperationType\")] public BatchOperationTypeEnum BatchOperationType { get; set; } Property Value BatchOperationTypeEnum"
+    "summary": "Property BatchOperationType Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll BatchOperationType The type of the batch operation. [JsonPropertyName(\"batchOperationType\")] public BatchOperationTypeEnum? BatchOperationType { get; set; } Property Value BatchOperationTypeEnum?"
   },
   "api/Camunda.Orchestration.Sdk.BatchOperationCreatedResult.html": {
     "href": "api/Camunda.Orchestration.Sdk.BatchOperationCreatedResult.html",
@@ -5782,7 +5782,7 @@
   "api/Camunda.Orchestration.Sdk.BrokerInfo.BrokerId.html": {
     "href": "api/Camunda.Orchestration.Sdk.BrokerInfo.BrokerId.html",
     "title": "Property BrokerId | Camunda C# SDK",
-    "summary": "Property BrokerId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll BrokerId The unique (within a cluster) broker identifier. When the cluster is not zoned, then it's a string that represents the nodeId (an integer). When the cluster is zoned, instead, it's of the form \"$zoneName_$nodeId\", providing uniqueness even across zones. [JsonPropertyName(\"brokerId\")] public string BrokerId { get; set; } Property Value string"
+    "summary": "Property BrokerId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll BrokerId The unique (within a cluster) broker identifier. When the cluster is not zoned, then it's a string that represents the nodeId (an integer). When the cluster is zoned, instead, it's of the form \"$zoneName_$nodeId\", providing uniqueness even across zones. [JsonPropertyName(\"brokerId\")] public string? BrokerId { get; set; } Property Value string"
   },
   "api/Camunda.Orchestration.Sdk.BrokerInfo.Host.html": {
     "href": "api/Camunda.Orchestration.Sdk.BrokerInfo.Host.html",
@@ -7537,7 +7537,7 @@
   "api/Camunda.Orchestration.Sdk.CamundaUserResult.IsAnonymous.html": {
     "href": "api/Camunda.Orchestration.Sdk.CamundaUserResult.IsAnonymous.html",
     "title": "Property IsAnonymous | Camunda C# SDK",
-    "summary": "Property IsAnonymous Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IsAnonymous Whether the caller has no identity. Only an unprotected API answers an anonymous caller; a protected API returns 401 instead. When true, username, displayName and email are null and the lists are empty. [JsonPropertyName(\"isAnonymous\")] public bool IsAnonymous { get; set; } Property Value bool"
+    "summary": "Property IsAnonymous Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IsAnonymous Whether the caller has no identity. Only an unprotected API answers an anonymous caller; a protected API returns 401 instead. When true, username, displayName and email are null and the lists are empty. [JsonPropertyName(\"isAnonymous\")] public bool? IsAnonymous { get; set; } Property Value bool?"
   },
   "api/Camunda.Orchestration.Sdk.CamundaUserResult.Roles.html": {
     "href": "api/Camunda.Orchestration.Sdk.CamundaUserResult.Roles.html",
@@ -8992,12 +8992,12 @@
   "api/Camunda.Orchestration.Sdk.ClusterVariableResult.Kind.html": {
     "href": "api/Camunda.Orchestration.Sdk.ClusterVariableResult.Kind.html",
     "title": "Property Kind | Camunda C# SDK",
-    "summary": "Property Kind Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Kind The kind of a cluster variable. JSON is the default. SECRET_REFERENCE allows the value to contain camunda.secrets.X references that are resolved at job activation time. [JsonPropertyName(\"kind\")] public ClusterVariableKindEnum Kind { get; set; } Property Value ClusterVariableKindEnum"
+    "summary": "Property Kind Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Kind The kind of a cluster variable. JSON is the default. SECRET_REFERENCE allows the value to contain camunda.secrets.X references that are resolved at job activation time. [JsonPropertyName(\"kind\")] public ClusterVariableKindEnum? Kind { get; set; } Property Value ClusterVariableKindEnum?"
   },
   "api/Camunda.Orchestration.Sdk.ClusterVariableResult.Metadata.html": {
     "href": "api/Camunda.Orchestration.Sdk.ClusterVariableResult.Metadata.html",
     "title": "Property Metadata | Camunda C# SDK",
-    "summary": "Property Metadata Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Metadata A generic key-value metadata bag attached to the cluster variable. Values are strings or numbers. [JsonPropertyName(\"metadata\")] public Dictionary<string, object> Metadata { get; set; } Property Value Dictionary<string, object>"
+    "summary": "Property Metadata Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Metadata A generic key-value metadata bag attached to the cluster variable. Values are strings or numbers. [JsonPropertyName(\"metadata\")] public Dictionary<string, object>? Metadata { get; set; } Property Value Dictionary<string, object>"
   },
   "api/Camunda.Orchestration.Sdk.ClusterVariableResult.Name.html": {
     "href": "api/Camunda.Orchestration.Sdk.ClusterVariableResult.Name.html",
@@ -9027,12 +9027,12 @@
   "api/Camunda.Orchestration.Sdk.ClusterVariableResultBase.Kind.html": {
     "href": "api/Camunda.Orchestration.Sdk.ClusterVariableResultBase.Kind.html",
     "title": "Property Kind | Camunda C# SDK",
-    "summary": "Property Kind Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Kind The kind of a cluster variable. JSON is the default. SECRET_REFERENCE allows the value to contain camunda.secrets.X references that are resolved at job activation time. [JsonPropertyName(\"kind\")] public ClusterVariableKindEnum Kind { get; set; } Property Value ClusterVariableKindEnum"
+    "summary": "Property Kind Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Kind The kind of a cluster variable. JSON is the default. SECRET_REFERENCE allows the value to contain camunda.secrets.X references that are resolved at job activation time. [JsonPropertyName(\"kind\")] public ClusterVariableKindEnum? Kind { get; set; } Property Value ClusterVariableKindEnum?"
   },
   "api/Camunda.Orchestration.Sdk.ClusterVariableResultBase.Metadata.html": {
     "href": "api/Camunda.Orchestration.Sdk.ClusterVariableResultBase.Metadata.html",
     "title": "Property Metadata | Camunda C# SDK",
-    "summary": "Property Metadata Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Metadata A generic key-value metadata bag attached to the cluster variable. Values are strings or numbers. [JsonPropertyName(\"metadata\")] public Dictionary<string, object> Metadata { get; set; } Property Value Dictionary<string, object>"
+    "summary": "Property Metadata Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Metadata A generic key-value metadata bag attached to the cluster variable. Values are strings or numbers. [JsonPropertyName(\"metadata\")] public Dictionary<string, object>? Metadata { get; set; } Property Value Dictionary<string, object>"
   },
   "api/Camunda.Orchestration.Sdk.ClusterVariableResultBase.Name.html": {
     "href": "api/Camunda.Orchestration.Sdk.ClusterVariableResultBase.Name.html",
@@ -9227,12 +9227,12 @@
   "api/Camunda.Orchestration.Sdk.ClusterVariableSearchResult.Kind.html": {
     "href": "api/Camunda.Orchestration.Sdk.ClusterVariableSearchResult.Kind.html",
     "title": "Property Kind | Camunda C# SDK",
-    "summary": "Property Kind Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Kind The kind of a cluster variable. JSON is the default. SECRET_REFERENCE allows the value to contain camunda.secrets.X references that are resolved at job activation time. [JsonPropertyName(\"kind\")] public ClusterVariableKindEnum Kind { get; set; } Property Value ClusterVariableKindEnum"
+    "summary": "Property Kind Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Kind The kind of a cluster variable. JSON is the default. SECRET_REFERENCE allows the value to contain camunda.secrets.X references that are resolved at job activation time. [JsonPropertyName(\"kind\")] public ClusterVariableKindEnum? Kind { get; set; } Property Value ClusterVariableKindEnum?"
   },
   "api/Camunda.Orchestration.Sdk.ClusterVariableSearchResult.Metadata.html": {
     "href": "api/Camunda.Orchestration.Sdk.ClusterVariableSearchResult.Metadata.html",
     "title": "Property Metadata | Camunda C# SDK",
-    "summary": "Property Metadata Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Metadata A generic key-value metadata bag attached to the cluster variable. Values are strings or numbers. [JsonPropertyName(\"metadata\")] public Dictionary<string, object> Metadata { get; set; } Property Value Dictionary<string, object>"
+    "summary": "Property Metadata Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Metadata A generic key-value metadata bag attached to the cluster variable. Values are strings or numbers. [JsonPropertyName(\"metadata\")] public Dictionary<string, object>? Metadata { get; set; } Property Value Dictionary<string, object>"
   },
   "api/Camunda.Orchestration.Sdk.ClusterVariableSearchResult.Name.html": {
     "href": "api/Camunda.Orchestration.Sdk.ClusterVariableSearchResult.Name.html",
@@ -9682,12 +9682,12 @@
   "api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.ProcessName.html": {
     "href": "api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.ProcessName.html",
     "title": "Property ProcessName | Camunda C# SDK",
-    "summary": "Property ProcessName Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ProcessName The name of the process which this instance was created for, as defined in the BPMN. Returns an empty string if no name was defined in the BPMN. [JsonPropertyName(\"processName\")] public string ProcessName { get; set; } Property Value string"
+    "summary": "Property ProcessName Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ProcessName The name of the process which this instance was created for, as defined in the BPMN. Returns an empty string if no name was defined in the BPMN. [JsonPropertyName(\"processName\")] public string? ProcessName { get; set; } Property Value string"
   },
   "api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.Tags.html": {
     "href": "api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.Tags.html",
     "title": "Property Tags | Camunda C# SDK",
-    "summary": "Property Tags Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Tags List of tags. Tags need to start with a letter; then alphanumerics, _, -, :, or .; length ≤ 100. [JsonPropertyName(\"tags\")] public List<Tag> Tags { get; set; } Property Value List<Tag>"
+    "summary": "Property Tags Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Tags List of tags. Tags need to start with a letter; then alphanumerics, _, -, :, or .; length ≤ 100. [JsonPropertyName(\"tags\")] public List<Tag>? Tags { get; set; } Property Value List<Tag>"
   },
   "api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.TenantId.html": {
     "href": "api/Camunda.Orchestration.Sdk.CreateProcessInstanceResult.TenantId.html",
@@ -9982,17 +9982,17 @@
   "api/Camunda.Orchestration.Sdk.DecisionDefinitionResult.DecisionRequirementsName.html": {
     "href": "api/Camunda.Orchestration.Sdk.DecisionDefinitionResult.DecisionRequirementsName.html",
     "title": "Property DecisionRequirementsName | Camunda C# SDK",
-    "summary": "Property DecisionRequirementsName Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll DecisionRequirementsName The DMN name of the decision requirements that the decision definition is part of. [JsonPropertyName(\"decisionRequirementsName\")] public string DecisionRequirementsName { get; set; } Property Value string"
+    "summary": "Property DecisionRequirementsName Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll DecisionRequirementsName The DMN name of the decision requirements that the decision definition is part of. [JsonPropertyName(\"decisionRequirementsName\")] public string? DecisionRequirementsName { get; set; } Property Value string"
   },
   "api/Camunda.Orchestration.Sdk.DecisionDefinitionResult.DecisionRequirementsVersion.html": {
     "href": "api/Camunda.Orchestration.Sdk.DecisionDefinitionResult.DecisionRequirementsVersion.html",
     "title": "Property DecisionRequirementsVersion | Camunda C# SDK",
-    "summary": "Property DecisionRequirementsVersion Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll DecisionRequirementsVersion The assigned version of the decision requirements that the decision definition is part of. [JsonPropertyName(\"decisionRequirementsVersion\")] public int DecisionRequirementsVersion { get; set; } Property Value int"
+    "summary": "Property DecisionRequirementsVersion Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll DecisionRequirementsVersion The assigned version of the decision requirements that the decision definition is part of. [JsonPropertyName(\"decisionRequirementsVersion\")] public int? DecisionRequirementsVersion { get; set; } Property Value int?"
   },
   "api/Camunda.Orchestration.Sdk.DecisionDefinitionResult.Name.html": {
     "href": "api/Camunda.Orchestration.Sdk.DecisionDefinitionResult.Name.html",
     "title": "Property Name | Camunda C# SDK",
-    "summary": "Property Name Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Name The DMN name of the decision definition. [JsonPropertyName(\"name\")] public string Name { get; set; } Property Value string"
+    "summary": "Property Name Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Name The DMN name of the decision definition. [JsonPropertyName(\"name\")] public string? Name { get; set; } Property Value string"
   },
   "api/Camunda.Orchestration.Sdk.DecisionDefinitionResult.TenantId.html": {
     "href": "api/Camunda.Orchestration.Sdk.DecisionDefinitionResult.TenantId.html",
@@ -10492,7 +10492,7 @@
   "api/Camunda.Orchestration.Sdk.DecisionInstanceGetQueryResult.RootDecisionDefinitionKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.DecisionInstanceGetQueryResult.RootDecisionDefinitionKey.html",
     "title": "Property RootDecisionDefinitionKey | Camunda C# SDK",
-    "summary": "Property RootDecisionDefinitionKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll RootDecisionDefinitionKey The key of the root decision definition. [JsonPropertyName(\"rootDecisionDefinitionKey\")] public DecisionDefinitionKey RootDecisionDefinitionKey { get; set; } Property Value DecisionDefinitionKey"
+    "summary": "Property RootDecisionDefinitionKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll RootDecisionDefinitionKey The key of the root decision definition. [JsonPropertyName(\"rootDecisionDefinitionKey\")] public DecisionDefinitionKey? RootDecisionDefinitionKey { get; set; } Property Value DecisionDefinitionKey?"
   },
   "api/Camunda.Orchestration.Sdk.DecisionInstanceGetQueryResult.RootProcessInstanceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.DecisionInstanceGetQueryResult.RootProcessInstanceKey.html",
@@ -10577,12 +10577,12 @@
   "api/Camunda.Orchestration.Sdk.DecisionInstanceResult.DecisionEvaluationInstanceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.DecisionInstanceResult.DecisionEvaluationInstanceKey.html",
     "title": "Property DecisionEvaluationInstanceKey | Camunda C# SDK",
-    "summary": "Property DecisionEvaluationInstanceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll DecisionEvaluationInstanceKey System-generated identifier for a decision evaluation instance. It is composed of the parent decision evaluation key and the 1-based index of the evaluated decision within that evaluation, joined by a hyphen (format: <decisionEvaluationKey>-<index>). [JsonPropertyName(\"decisionEvaluationInstanceKey\")] public DecisionEvaluationInstanceKey DecisionEvaluationInstanceKey { get; set; } Property Value DecisionEvaluationInstanceKey"
+    "summary": "Property DecisionEvaluationInstanceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll DecisionEvaluationInstanceKey System-generated identifier for a decision evaluation instance. It is composed of the parent decision evaluation key and the 1-based index of the evaluated decision within that evaluation, joined by a hyphen (format: <decisionEvaluationKey>-<index>). [JsonPropertyName(\"decisionEvaluationInstanceKey\")] public DecisionEvaluationInstanceKey? DecisionEvaluationInstanceKey { get; set; } Property Value DecisionEvaluationInstanceKey?"
   },
   "api/Camunda.Orchestration.Sdk.DecisionInstanceResult.DecisionEvaluationKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.DecisionInstanceResult.DecisionEvaluationKey.html",
     "title": "Property DecisionEvaluationKey | Camunda C# SDK",
-    "summary": "Property DecisionEvaluationKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll DecisionEvaluationKey The key of the decision evaluation where this instance was created. [JsonPropertyName(\"decisionEvaluationKey\")] public DecisionEvaluationKey DecisionEvaluationKey { get; set; } Property Value DecisionEvaluationKey"
+    "summary": "Property DecisionEvaluationKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll DecisionEvaluationKey The key of the decision evaluation where this instance was created. [JsonPropertyName(\"decisionEvaluationKey\")] public DecisionEvaluationKey? DecisionEvaluationKey { get; set; } Property Value DecisionEvaluationKey?"
   },
   "api/Camunda.Orchestration.Sdk.DecisionInstanceResult.ElementInstanceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.DecisionInstanceResult.ElementInstanceKey.html",
@@ -10617,7 +10617,7 @@
   "api/Camunda.Orchestration.Sdk.DecisionInstanceResult.RootDecisionDefinitionKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.DecisionInstanceResult.RootDecisionDefinitionKey.html",
     "title": "Property RootDecisionDefinitionKey | Camunda C# SDK",
-    "summary": "Property RootDecisionDefinitionKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll RootDecisionDefinitionKey The key of the root decision definition. [JsonPropertyName(\"rootDecisionDefinitionKey\")] public DecisionDefinitionKey RootDecisionDefinitionKey { get; set; } Property Value DecisionDefinitionKey"
+    "summary": "Property RootDecisionDefinitionKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll RootDecisionDefinitionKey The key of the root decision definition. [JsonPropertyName(\"rootDecisionDefinitionKey\")] public DecisionDefinitionKey? RootDecisionDefinitionKey { get; set; } Property Value DecisionDefinitionKey?"
   },
   "api/Camunda.Orchestration.Sdk.DecisionInstanceResult.RootProcessInstanceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.DecisionInstanceResult.RootProcessInstanceKey.html",
@@ -11032,7 +11032,7 @@
   "api/Camunda.Orchestration.Sdk.DeleteResourceResponse.ResourceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.DeleteResourceResponse.ResourceKey.html",
     "title": "Property ResourceKey | Camunda C# SDK",
-    "summary": "Property ResourceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ResourceKey The system-assigned key for this resource, requested to be deleted. [JsonPropertyName(\"resourceKey\")] public ResourceKey ResourceKey { get; set; } Property Value ResourceKey"
+    "summary": "Property ResourceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ResourceKey The system-assigned key for this resource, requested to be deleted. [JsonPropertyName(\"resourceKey\")] public ResourceKey? ResourceKey { get; set; } Property Value ResourceKey?"
   },
   "api/Camunda.Orchestration.Sdk.DeleteResourceResponse.html": {
     "href": "api/Camunda.Orchestration.Sdk.DeleteResourceResponse.html",
@@ -11047,12 +11047,12 @@
   "api/Camunda.Orchestration.Sdk.DeploymentConfigurationResponse.IsTenantsApiEnabled.html": {
     "href": "api/Camunda.Orchestration.Sdk.DeploymentConfigurationResponse.IsTenantsApiEnabled.html",
     "title": "Property IsTenantsApiEnabled | Camunda C# SDK",
-    "summary": "Property IsTenantsApiEnabled Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IsTenantsApiEnabled Whether the tenants management API and UI are enabled. [JsonPropertyName(\"isTenantsApiEnabled\")] public bool IsTenantsApiEnabled { get; set; } Property Value bool"
+    "summary": "Property IsTenantsApiEnabled Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IsTenantsApiEnabled Whether the tenants management API and UI are enabled. [JsonPropertyName(\"isTenantsApiEnabled\")] public bool? IsTenantsApiEnabled { get; set; } Property Value bool?"
   },
   "api/Camunda.Orchestration.Sdk.DeploymentConfigurationResponse.IsWaitStatesEnabled.html": {
     "href": "api/Camunda.Orchestration.Sdk.DeploymentConfigurationResponse.IsWaitStatesEnabled.html",
     "title": "Property IsWaitStatesEnabled | Camunda C# SDK",
-    "summary": "Property IsWaitStatesEnabled Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IsWaitStatesEnabled Whether wait-state tracking is enabled. [JsonPropertyName(\"isWaitStatesEnabled\")] public bool IsWaitStatesEnabled { get; set; } Property Value bool"
+    "summary": "Property IsWaitStatesEnabled Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IsWaitStatesEnabled Whether wait-state tracking is enabled. [JsonPropertyName(\"isWaitStatesEnabled\")] public bool? IsWaitStatesEnabled { get; set; } Property Value bool?"
   },
   "api/Camunda.Orchestration.Sdk.DeploymentConfigurationResponse.MaxRequestSize.html": {
     "href": "api/Camunda.Orchestration.Sdk.DeploymentConfigurationResponse.MaxRequestSize.html",
@@ -11412,12 +11412,12 @@
   "api/Camunda.Orchestration.Sdk.DocumentCreationFailureDetail.Status.html": {
     "href": "api/Camunda.Orchestration.Sdk.DocumentCreationFailureDetail.Status.html",
     "title": "Property Status | Camunda C# SDK",
-    "summary": "Property Status Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Status The HTTP status code of the failure. [JsonPropertyName(\"status\")] public int Status { get; set; } Property Value int"
+    "summary": "Property Status Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Status The HTTP status code of the failure. [JsonPropertyName(\"status\")] public int? Status { get; set; } Property Value int?"
   },
   "api/Camunda.Orchestration.Sdk.DocumentCreationFailureDetail.Title.html": {
     "href": "api/Camunda.Orchestration.Sdk.DocumentCreationFailureDetail.Title.html",
     "title": "Property Title | Camunda C# SDK",
-    "summary": "Property Title Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Title A short, human-readable summary of the problem type. [JsonPropertyName(\"title\")] public string Title { get; set; } Property Value string"
+    "summary": "Property Title Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Title A short, human-readable summary of the problem type. [JsonPropertyName(\"title\")] public string? Title { get; set; } Property Value string"
   },
   "api/Camunda.Orchestration.Sdk.DocumentCreationFailureDetail.html": {
     "href": "api/Camunda.Orchestration.Sdk.DocumentCreationFailureDetail.html",
@@ -11522,7 +11522,7 @@
   "api/Camunda.Orchestration.Sdk.DocumentMetadataResponse.CustomProperties.html": {
     "href": "api/Camunda.Orchestration.Sdk.DocumentMetadataResponse.CustomProperties.html",
     "title": "Property CustomProperties | Camunda C# SDK",
-    "summary": "Property CustomProperties Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll CustomProperties Custom properties of the document. [JsonPropertyName(\"customProperties\")] public object CustomProperties { get; set; } Property Value object"
+    "summary": "Property CustomProperties Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll CustomProperties Custom properties of the document. [JsonPropertyName(\"customProperties\")] public object? CustomProperties { get; set; } Property Value object"
   },
   "api/Camunda.Orchestration.Sdk.DocumentMetadataResponse.ExpiresAt.html": {
     "href": "api/Camunda.Orchestration.Sdk.DocumentMetadataResponse.ExpiresAt.html",
@@ -11557,7 +11557,7 @@
   "api/Camunda.Orchestration.Sdk.DocumentReference.CamundaDocumentType.html": {
     "href": "api/Camunda.Orchestration.Sdk.DocumentReference.CamundaDocumentType.html",
     "title": "Property CamundaDocumentType | Camunda C# SDK",
-    "summary": "Property CamundaDocumentType Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll CamundaDocumentType Document discriminator. Always set to \"camunda\". [JsonPropertyName(\"camunda.document.type\")] public DocumentReferenceCamundaDocumentType CamundaDocumentType { get; set; } Property Value DocumentReferenceCamundaDocumentType"
+    "summary": "Property CamundaDocumentType Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll CamundaDocumentType Document discriminator. Always set to \"camunda\". [JsonPropertyName(\"camunda.document.type\")] public DocumentReferenceCamundaDocumentType? CamundaDocumentType { get; set; } Property Value DocumentReferenceCamundaDocumentType?"
   },
   "api/Camunda.Orchestration.Sdk.DocumentReference.ContentHash.html": {
     "href": "api/Camunda.Orchestration.Sdk.DocumentReference.ContentHash.html",
@@ -12457,7 +12457,7 @@
   "api/Camunda.Orchestration.Sdk.EvaluateDecisionResult.DecisionEvaluationKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.EvaluateDecisionResult.DecisionEvaluationKey.html",
     "title": "Property DecisionEvaluationKey | Camunda C# SDK",
-    "summary": "Property DecisionEvaluationKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll DecisionEvaluationKey The unique key identifying this decision evaluation. [JsonPropertyName(\"decisionEvaluationKey\")] public DecisionEvaluationKey DecisionEvaluationKey { get; set; } Property Value DecisionEvaluationKey"
+    "summary": "Property DecisionEvaluationKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll DecisionEvaluationKey The unique key identifying this decision evaluation. [JsonPropertyName(\"decisionEvaluationKey\")] public DecisionEvaluationKey? DecisionEvaluationKey { get; set; } Property Value DecisionEvaluationKey?"
   },
   "api/Camunda.Orchestration.Sdk.EvaluateDecisionResult.DecisionInstanceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.EvaluateDecisionResult.DecisionInstanceKey.html",
@@ -12582,7 +12582,7 @@
   "api/Camunda.Orchestration.Sdk.EvaluatedDecisionResult.DecisionEvaluationInstanceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.EvaluatedDecisionResult.DecisionEvaluationInstanceKey.html",
     "title": "Property DecisionEvaluationInstanceKey | Camunda C# SDK",
-    "summary": "Property DecisionEvaluationInstanceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll DecisionEvaluationInstanceKey The unique key identifying this decision evaluation instance. [JsonPropertyName(\"decisionEvaluationInstanceKey\")] public DecisionEvaluationInstanceKey DecisionEvaluationInstanceKey { get; set; } Property Value DecisionEvaluationInstanceKey"
+    "summary": "Property DecisionEvaluationInstanceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll DecisionEvaluationInstanceKey The unique key identifying this decision evaluation instance. [JsonPropertyName(\"decisionEvaluationInstanceKey\")] public DecisionEvaluationInstanceKey? DecisionEvaluationInstanceKey { get; set; } Property Value DecisionEvaluationInstanceKey?"
   },
   "api/Camunda.Orchestration.Sdk.EvaluatedDecisionResult.EvaluatedInputs.html": {
     "href": "api/Camunda.Orchestration.Sdk.EvaluatedDecisionResult.EvaluatedInputs.html",
@@ -12687,7 +12687,7 @@
   "api/Camunda.Orchestration.Sdk.ExpressionEvaluationResult.ReferencedSecrets.html": {
     "href": "api/Camunda.Orchestration.Sdk.ExpressionEvaluationResult.ReferencedSecrets.html",
     "title": "Property ReferencedSecrets | Camunda C# SDK",
-    "summary": "Property ReferencedSecrets Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ReferencedSecrets The secret references resolved from trusted sources while evaluating the expression: a camunda.secrets.<name> reference used directly in the expression, or a reference carried by a SECRET_REFERENCE-kind cluster variable the expression read. References appearing only in request-body variables or plain cluster variables are excluded. Callers use this to know which camunda.secrets.<name> occurrences in the result they may safely resolve. [JsonPropertyName(\"referencedSecrets\")] public List<ExpressionSecretReferenceItem> ReferencedSecrets { get; set; } Property Value List<ExpressionSecretReferenceItem>"
+    "summary": "Property ReferencedSecrets Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ReferencedSecrets The secret references resolved from trusted sources while evaluating the expression: a camunda.secrets.<name> reference used directly in the expression, or a reference carried by a SECRET_REFERENCE-kind cluster variable the expression read. References appearing only in request-body variables or plain cluster variables are excluded. Callers use this to know which camunda.secrets.<name> occurrences in the result they may safely resolve. [JsonPropertyName(\"referencedSecrets\")] public List<ExpressionSecretReferenceItem>? ReferencedSecrets { get; set; } Property Value List<ExpressionSecretReferenceItem>"
   },
   "api/Camunda.Orchestration.Sdk.ExpressionEvaluationResult.Result.html": {
     "href": "api/Camunda.Orchestration.Sdk.ExpressionEvaluationResult.Result.html",
@@ -14232,12 +14232,12 @@
   "api/Camunda.Orchestration.Sdk.IncidentResult.ElementId.html": {
     "href": "api/Camunda.Orchestration.Sdk.IncidentResult.ElementId.html",
     "title": "Property ElementId | Camunda C# SDK",
-    "summary": "Property ElementId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ElementId The element ID associated to this incident. [JsonPropertyName(\"elementId\")] public ElementId ElementId { get; set; } Property Value ElementId"
+    "summary": "Property ElementId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ElementId The element ID associated to this incident. [JsonPropertyName(\"elementId\")] public ElementId? ElementId { get; set; } Property Value ElementId?"
   },
   "api/Camunda.Orchestration.Sdk.IncidentResult.ElementInstanceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.IncidentResult.ElementInstanceKey.html",
     "title": "Property ElementInstanceKey | Camunda C# SDK",
-    "summary": "Property ElementInstanceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ElementInstanceKey The element instance key associated to this incident. [JsonPropertyName(\"elementInstanceKey\")] public ElementInstanceKey ElementInstanceKey { get; set; } Property Value ElementInstanceKey"
+    "summary": "Property ElementInstanceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ElementInstanceKey The element instance key associated to this incident. [JsonPropertyName(\"elementInstanceKey\")] public ElementInstanceKey? ElementInstanceKey { get; set; } Property Value ElementInstanceKey?"
   },
   "api/Camunda.Orchestration.Sdk.IncidentResult.ErrorMessage.html": {
     "href": "api/Camunda.Orchestration.Sdk.IncidentResult.ErrorMessage.html",
@@ -14252,7 +14252,7 @@
   "api/Camunda.Orchestration.Sdk.IncidentResult.IncidentKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.IncidentResult.IncidentKey.html",
     "title": "Property IncidentKey | Camunda C# SDK",
-    "summary": "Property IncidentKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IncidentKey The assigned key, which acts as a unique identifier for this incident. [JsonPropertyName(\"incidentKey\")] public IncidentKey IncidentKey { get; set; } Property Value IncidentKey"
+    "summary": "Property IncidentKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IncidentKey The assigned key, which acts as a unique identifier for this incident. [JsonPropertyName(\"incidentKey\")] public IncidentKey? IncidentKey { get; set; } Property Value IncidentKey?"
   },
   "api/Camunda.Orchestration.Sdk.IncidentResult.JobKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.IncidentResult.JobKey.html",
@@ -15482,7 +15482,7 @@
   "api/Camunda.Orchestration.Sdk.JobSearchResult.Priority.html": {
     "href": "api/Camunda.Orchestration.Sdk.JobSearchResult.Priority.html",
     "title": "Property Priority | Camunda C# SDK",
-    "summary": "Property Priority Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Priority The priority of the job. Higher values indicate higher priority. Jobs created before 8.10 have no stored priority; they appear last when sorting by this field and are excluded when filtering by this field. The API returns 0 for such jobs. [JsonPropertyName(\"priority\")] public int Priority { get; set; } Property Value int"
+    "summary": "Property Priority Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Priority The priority of the job. Higher values indicate higher priority. Jobs created before 8.10 have no stored priority; they appear last when sorting by this field and are excluded when filtering by this field. The API returns 0 for such jobs. [JsonPropertyName(\"priority\")] public int? Priority { get; set; } Property Value int?"
   },
   "api/Camunda.Orchestration.Sdk.JobSearchResult.ProcessDefinitionId.html": {
     "href": "api/Camunda.Orchestration.Sdk.JobSearchResult.ProcessDefinitionId.html",
@@ -16042,7 +16042,7 @@
   "api/Camunda.Orchestration.Sdk.LicenseResponse.IsCommercial.html": {
     "href": "api/Camunda.Orchestration.Sdk.LicenseResponse.IsCommercial.html",
     "title": "Property IsCommercial | Camunda C# SDK",
-    "summary": "Property IsCommercial Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IsCommercial Will be false when a license contains a non-commerical=true property [JsonPropertyName(\"isCommercial\")] public bool IsCommercial { get; set; } Property Value bool"
+    "summary": "Property IsCommercial Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IsCommercial Will be false when a license contains a non-commerical=true property [JsonPropertyName(\"isCommercial\")] public bool? IsCommercial { get; set; } Property Value bool?"
   },
   "api/Camunda.Orchestration.Sdk.LicenseResponse.LicenseType.html": {
     "href": "api/Camunda.Orchestration.Sdk.LicenseResponse.LicenseType.html",
@@ -16827,7 +16827,7 @@
   "api/Camunda.Orchestration.Sdk.MessageSubscriptionResult.MessageSubscriptionType.html": {
     "href": "api/Camunda.Orchestration.Sdk.MessageSubscriptionResult.MessageSubscriptionType.html",
     "title": "Property MessageSubscriptionType | Camunda C# SDK",
-    "summary": "Property MessageSubscriptionType Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll MessageSubscriptionType The type of message subscription. START_EVENT is definition-scoped (process start events). Always has a value; only captured from Camunda 8.10 onwards. PROCESS_EVENT is instance-scoped (intermediate catch events). Pre-8.10 entries have no value stored; the API returns PROCESS_EVENT as a default for those entries. [JsonPropertyName(\"messageSubscriptionType\")] public MessageSubscriptionTypeEnum MessageSubscriptionType { get; set; } Property Value MessageSubscriptionTypeEnum"
+    "summary": "Property MessageSubscriptionType Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll MessageSubscriptionType The type of message subscription. START_EVENT is definition-scoped (process start events). Always has a value; only captured from Camunda 8.10 onwards. PROCESS_EVENT is instance-scoped (intermediate catch events). Pre-8.10 entries have no value stored; the API returns PROCESS_EVENT as a default for those entries. [JsonPropertyName(\"messageSubscriptionType\")] public MessageSubscriptionTypeEnum? MessageSubscriptionType { get; set; } Property Value MessageSubscriptionTypeEnum?"
   },
   "api/Camunda.Orchestration.Sdk.MessageSubscriptionResult.ProcessDefinitionId.html": {
     "href": "api/Camunda.Orchestration.Sdk.MessageSubscriptionResult.ProcessDefinitionId.html",
@@ -16872,7 +16872,7 @@
   "api/Camunda.Orchestration.Sdk.MessageSubscriptionResult.ToolProperties.html": {
     "href": "api/Camunda.Orchestration.Sdk.MessageSubscriptionResult.ToolProperties.html",
     "title": "Property ToolProperties | Camunda C# SDK",
-    "summary": "Property ToolProperties Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ToolProperties The subset of zeebe:properties extension properties whose keys start with the io.camunda.tool: prefix, extracted from the BPMN element associated with this subscription. Empty object when no matching properties are defined. [JsonPropertyName(\"toolProperties\")] public Dictionary<string, string> ToolProperties { get; set; } Property Value Dictionary<string, string>"
+    "summary": "Property ToolProperties Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ToolProperties The subset of zeebe:properties extension properties whose keys start with the io.camunda.tool: prefix, extracted from the BPMN element associated with this subscription. Empty object when no matching properties are defined. [JsonPropertyName(\"toolProperties\")] public Dictionary<string, string>? ToolProperties { get; set; } Property Value Dictionary<string, string>"
   },
   "api/Camunda.Orchestration.Sdk.MessageSubscriptionResult.html": {
     "href": "api/Camunda.Orchestration.Sdk.MessageSubscriptionResult.html",
@@ -17322,22 +17322,22 @@
   "api/Camunda.Orchestration.Sdk.Partition.Health.html": {
     "href": "api/Camunda.Orchestration.Sdk.Partition.Health.html",
     "title": "Property Health | Camunda C# SDK",
-    "summary": "Property Health Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Health Describes the current health of the partition. [JsonPropertyName(\"health\")] public PartitionHealth Health { get; set; } Property Value PartitionHealth"
+    "summary": "Property Health Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Health Describes the current health of the partition. [JsonPropertyName(\"health\")] public PartitionHealth? Health { get; set; } Property Value PartitionHealth?"
   },
   "api/Camunda.Orchestration.Sdk.Partition.PartitionId.html": {
     "href": "api/Camunda.Orchestration.Sdk.Partition.PartitionId.html",
     "title": "Property PartitionId | Camunda C# SDK",
-    "summary": "Property PartitionId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll PartitionId The unique ID of this partition. [JsonPropertyName(\"partitionId\")] public int PartitionId { get; set; } Property Value int"
+    "summary": "Property PartitionId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll PartitionId The unique ID of this partition. [JsonPropertyName(\"partitionId\")] public int? PartitionId { get; set; } Property Value int?"
   },
   "api/Camunda.Orchestration.Sdk.Partition.Role.html": {
     "href": "api/Camunda.Orchestration.Sdk.Partition.Role.html",
     "title": "Property Role | Camunda C# SDK",
-    "summary": "Property Role Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Role Describes the Raft role of the broker for a given partition. [JsonPropertyName(\"role\")] public PartitionRole Role { get; set; } Property Value PartitionRole"
+    "summary": "Property Role Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Role Describes the Raft role of the broker for a given partition. [JsonPropertyName(\"role\")] public PartitionRole? Role { get; set; } Property Value PartitionRole?"
   },
   "api/Camunda.Orchestration.Sdk.Partition.State.html": {
     "href": "api/Camunda.Orchestration.Sdk.Partition.State.html",
     "title": "Property State | Camunda C# SDK",
-    "summary": "Property State Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll State Describes the current operational state of the partition within the cluster configuration. [JsonPropertyName(\"state\")] public PartitionState State { get; set; } Property Value PartitionState"
+    "summary": "Property State Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll State Describes the current operational state of the partition within the cluster configuration. [JsonPropertyName(\"state\")] public PartitionState? State { get; set; } Property Value PartitionState?"
   },
   "api/Camunda.Orchestration.Sdk.Partition.html": {
     "href": "api/Camunda.Orchestration.Sdk.Partition.html",
@@ -18412,7 +18412,7 @@
   "api/Camunda.Orchestration.Sdk.ProcessDefinitionResult.State.html": {
     "href": "api/Camunda.Orchestration.Sdk.ProcessDefinitionResult.State.html",
     "title": "Property State | Camunda C# SDK",
-    "summary": "Property State Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll State The state of this process definition. DRAINING indicates the definition is being deleted but still has active process instances draining before it is removed. SUSPENDED indicates no new process instances can be created from this definition; it returns to ACTIVE when resumed. [JsonPropertyName(\"state\")] public ProcessDefinitionResultState State { get; set; } Property Value ProcessDefinitionResultState"
+    "summary": "Property State Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll State The state of this process definition. DRAINING indicates the definition is being deleted but still has active process instances draining before it is removed. SUSPENDED indicates no new process instances can be created from this definition; it returns to ACTIVE when resumed. [JsonPropertyName(\"state\")] public ProcessDefinitionResultState? State { get; set; } Property Value ProcessDefinitionResultState?"
   },
   "api/Camunda.Orchestration.Sdk.ProcessDefinitionResult.TenantId.html": {
     "href": "api/Camunda.Orchestration.Sdk.ProcessDefinitionResult.TenantId.html",
@@ -19822,7 +19822,7 @@
   "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.HasIncident.html": {
     "href": "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.HasIncident.html",
     "title": "Property HasIncident | Camunda C# SDK",
-    "summary": "Property HasIncident Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll HasIncident Whether this process instance has a related incident or not. [JsonPropertyName(\"hasIncident\")] public bool HasIncident { get; set; } Property Value bool"
+    "summary": "Property HasIncident Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll HasIncident Whether this process instance has a related incident or not. [JsonPropertyName(\"hasIncident\")] public bool? HasIncident { get; set; } Property Value bool?"
   },
   "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.ParentElementInstanceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.ParentElementInstanceKey.html",
@@ -19837,7 +19837,7 @@
   "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.ProcessDefinitionId.html": {
     "href": "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.ProcessDefinitionId.html",
     "title": "Property ProcessDefinitionId | Camunda C# SDK",
-    "summary": "Property ProcessDefinitionId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ProcessDefinitionId Id of a process definition, from the model. Only ids of process definitions that are deployed are useful. [JsonPropertyName(\"processDefinitionId\")] public ProcessDefinitionId ProcessDefinitionId { get; set; } Property Value ProcessDefinitionId"
+    "summary": "Property ProcessDefinitionId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ProcessDefinitionId Id of a process definition, from the model. Only ids of process definitions that are deployed are useful. [JsonPropertyName(\"processDefinitionId\")] public ProcessDefinitionId? ProcessDefinitionId { get; set; } Property Value ProcessDefinitionId?"
   },
   "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.ProcessDefinitionKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.ProcessDefinitionKey.html",
@@ -19862,7 +19862,7 @@
   "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.ProcessInstanceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.ProcessInstanceKey.html",
     "title": "Property ProcessInstanceKey | Camunda C# SDK",
-    "summary": "Property ProcessInstanceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ProcessInstanceKey The key of this process instance. [JsonPropertyName(\"processInstanceKey\")] public ProcessInstanceKey ProcessInstanceKey { get; set; } Property Value ProcessInstanceKey"
+    "summary": "Property ProcessInstanceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ProcessInstanceKey The key of this process instance. [JsonPropertyName(\"processInstanceKey\")] public ProcessInstanceKey? ProcessInstanceKey { get; set; } Property Value ProcessInstanceKey?"
   },
   "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.RootProcessInstanceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.RootProcessInstanceKey.html",
@@ -19892,7 +19892,7 @@
   "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.Tags.html": {
     "href": "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.Tags.html",
     "title": "Property Tags | Camunda C# SDK",
-    "summary": "Property Tags Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Tags List of tags. Tags need to start with a letter; then alphanumerics, _, -, :, or .; length ≤ 100. [JsonPropertyName(\"tags\")] public List<Tag> Tags { get; set; } Property Value List<Tag>"
+    "summary": "Property Tags Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Tags List of tags. Tags need to start with a letter; then alphanumerics, _, -, :, or .; length ≤ 100. [JsonPropertyName(\"tags\")] public List<Tag>? Tags { get; set; } Property Value List<Tag>"
   },
   "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.TenantId.html": {
     "href": "api/Camunda.Orchestration.Sdk.ProcessInstanceResult.TenantId.html",
@@ -21092,7 +21092,7 @@
   "api/Camunda.Orchestration.Sdk.SearchQueryPageResponse.HasMoreTotalItems.html": {
     "href": "api/Camunda.Orchestration.Sdk.SearchQueryPageResponse.HasMoreTotalItems.html",
     "title": "Property HasMoreTotalItems | Camunda C# SDK",
-    "summary": "Property HasMoreTotalItems Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll HasMoreTotalItems Indicates whether the totalItems value has been capped due to system limits. When true, totalItems is a lower bound and the actual number of matching items is greater than the reported value. [JsonPropertyName(\"hasMoreTotalItems\")] public bool HasMoreTotalItems { get; set; } Property Value bool"
+    "summary": "Property HasMoreTotalItems Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll HasMoreTotalItems Indicates whether the totalItems value has been capped due to system limits. When true, totalItems is a lower bound and the actual number of matching items is greater than the reported value. [JsonPropertyName(\"hasMoreTotalItems\")] public bool? HasMoreTotalItems { get; set; } Property Value bool?"
   },
   "api/Camunda.Orchestration.Sdk.SearchQueryPageResponse.StartCursor.html": {
     "href": "api/Camunda.Orchestration.Sdk.SearchQueryPageResponse.StartCursor.html",
@@ -21567,22 +21567,22 @@
   "api/Camunda.Orchestration.Sdk.SystemConfigurationResponse.Authentication.html": {
     "href": "api/Camunda.Orchestration.Sdk.SystemConfigurationResponse.Authentication.html",
     "title": "Property Authentication | Camunda C# SDK",
-    "summary": "Property Authentication Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Authentication Configuration for authentication and session management. [JsonPropertyName(\"authentication\")] public AuthenticationConfigurationResponse Authentication { get; set; } Property Value AuthenticationConfigurationResponse"
+    "summary": "Property Authentication Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Authentication Configuration for authentication and session management. [JsonPropertyName(\"authentication\")] public AuthenticationConfigurationResponse? Authentication { get; set; } Property Value AuthenticationConfigurationResponse"
   },
   "api/Camunda.Orchestration.Sdk.SystemConfigurationResponse.Cloud.html": {
     "href": "api/Camunda.Orchestration.Sdk.SystemConfigurationResponse.Cloud.html",
     "title": "Property Cloud | Camunda C# SDK",
-    "summary": "Property Cloud Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Cloud Configuration for SaaS/cloud-specific settings. [JsonPropertyName(\"cloud\")] public CloudConfigurationResponse Cloud { get; set; } Property Value CloudConfigurationResponse"
+    "summary": "Property Cloud Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Cloud Configuration for SaaS/cloud-specific settings. [JsonPropertyName(\"cloud\")] public CloudConfigurationResponse? Cloud { get; set; } Property Value CloudConfigurationResponse"
   },
   "api/Camunda.Orchestration.Sdk.SystemConfigurationResponse.Components.html": {
     "href": "api/Camunda.Orchestration.Sdk.SystemConfigurationResponse.Components.html",
     "title": "Property Components | Camunda C# SDK",
-    "summary": "Property Components Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Components Configuration for active Camunda components in the deployment. [JsonPropertyName(\"components\")] public ComponentsConfigurationResponse Components { get; set; } Property Value ComponentsConfigurationResponse"
+    "summary": "Property Components Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Components Configuration for active Camunda components in the deployment. [JsonPropertyName(\"components\")] public ComponentsConfigurationResponse? Components { get; set; } Property Value ComponentsConfigurationResponse"
   },
   "api/Camunda.Orchestration.Sdk.SystemConfigurationResponse.Deployment.html": {
     "href": "api/Camunda.Orchestration.Sdk.SystemConfigurationResponse.Deployment.html",
     "title": "Property Deployment | Camunda C# SDK",
-    "summary": "Property Deployment Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Deployment Configuration for deployment characteristics. [JsonPropertyName(\"deployment\")] public DeploymentConfigurationResponse Deployment { get; set; } Property Value DeploymentConfigurationResponse"
+    "summary": "Property Deployment Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Deployment Configuration for deployment characteristics. [JsonPropertyName(\"deployment\")] public DeploymentConfigurationResponse? Deployment { get; set; } Property Value DeploymentConfigurationResponse"
   },
   "api/Camunda.Orchestration.Sdk.SystemConfigurationResponse.JobMetrics.html": {
     "href": "api/Camunda.Orchestration.Sdk.SystemConfigurationResponse.JobMetrics.html",
@@ -22132,7 +22132,7 @@
   "api/Camunda.Orchestration.Sdk.TopologyResponse.Brokers.html": {
     "href": "api/Camunda.Orchestration.Sdk.TopologyResponse.Brokers.html",
     "title": "Property Brokers | Camunda C# SDK",
-    "summary": "Property Brokers Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Brokers A list of brokers that are part of this cluster. [JsonPropertyName(\"brokers\")] public List<BrokerInfo> Brokers { get; set; } Property Value List<BrokerInfo>"
+    "summary": "Property Brokers Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Brokers A list of brokers that are part of this cluster. [JsonPropertyName(\"brokers\")] public List<BrokerInfo>? Brokers { get; set; } Property Value List<BrokerInfo>"
   },
   "api/Camunda.Orchestration.Sdk.TopologyResponse.ClusterId.html": {
     "href": "api/Camunda.Orchestration.Sdk.TopologyResponse.ClusterId.html",
@@ -22142,27 +22142,27 @@
   "api/Camunda.Orchestration.Sdk.TopologyResponse.ClusterSize.html": {
     "href": "api/Camunda.Orchestration.Sdk.TopologyResponse.ClusterSize.html",
     "title": "Property ClusterSize | Camunda C# SDK",
-    "summary": "Property ClusterSize Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ClusterSize The number of brokers in the cluster. [JsonPropertyName(\"clusterSize\")] public int ClusterSize { get; set; } Property Value int"
+    "summary": "Property ClusterSize Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ClusterSize The number of brokers in the cluster. [JsonPropertyName(\"clusterSize\")] public int? ClusterSize { get; set; } Property Value int?"
   },
   "api/Camunda.Orchestration.Sdk.TopologyResponse.GatewayVersion.html": {
     "href": "api/Camunda.Orchestration.Sdk.TopologyResponse.GatewayVersion.html",
     "title": "Property GatewayVersion | Camunda C# SDK",
-    "summary": "Property GatewayVersion Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll GatewayVersion The version of the Zeebe Gateway. [JsonPropertyName(\"gatewayVersion\")] public string GatewayVersion { get; set; } Property Value string"
+    "summary": "Property GatewayVersion Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll GatewayVersion The version of the Zeebe Gateway. [JsonPropertyName(\"gatewayVersion\")] public string? GatewayVersion { get; set; } Property Value string"
   },
   "api/Camunda.Orchestration.Sdk.TopologyResponse.LastCompletedChangeId.html": {
     "href": "api/Camunda.Orchestration.Sdk.TopologyResponse.LastCompletedChangeId.html",
     "title": "Property LastCompletedChangeId | Camunda C# SDK",
-    "summary": "Property LastCompletedChangeId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll LastCompletedChangeId ID of the last completed change [JsonPropertyName(\"lastCompletedChangeId\")] public string LastCompletedChangeId { get; set; } Property Value string"
+    "summary": "Property LastCompletedChangeId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll LastCompletedChangeId ID of the last completed change [JsonPropertyName(\"lastCompletedChangeId\")] public string? LastCompletedChangeId { get; set; } Property Value string"
   },
   "api/Camunda.Orchestration.Sdk.TopologyResponse.PartitionsCount.html": {
     "href": "api/Camunda.Orchestration.Sdk.TopologyResponse.PartitionsCount.html",
     "title": "Property PartitionsCount | Camunda C# SDK",
-    "summary": "Property PartitionsCount Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll PartitionsCount The number of partitions are spread across the cluster. [JsonPropertyName(\"partitionsCount\")] public int PartitionsCount { get; set; } Property Value int"
+    "summary": "Property PartitionsCount Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll PartitionsCount The number of partitions are spread across the cluster. [JsonPropertyName(\"partitionsCount\")] public int? PartitionsCount { get; set; } Property Value int?"
   },
   "api/Camunda.Orchestration.Sdk.TopologyResponse.ReplicationFactor.html": {
     "href": "api/Camunda.Orchestration.Sdk.TopologyResponse.ReplicationFactor.html",
     "title": "Property ReplicationFactor | Camunda C# SDK",
-    "summary": "Property ReplicationFactor Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ReplicationFactor The configured replication factor for this cluster. [JsonPropertyName(\"replicationFactor\")] public int ReplicationFactor { get; set; } Property Value int"
+    "summary": "Property ReplicationFactor Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ReplicationFactor The configured replication factor for this cluster. [JsonPropertyName(\"replicationFactor\")] public int? ReplicationFactor { get; set; } Property Value int?"
   },
   "api/Camunda.Orchestration.Sdk.TopologyResponse.html": {
     "href": "api/Camunda.Orchestration.Sdk.TopologyResponse.html",
@@ -23097,12 +23097,12 @@
   "api/Camunda.Orchestration.Sdk.UserTaskResult.CandidateGroups.html": {
     "href": "api/Camunda.Orchestration.Sdk.UserTaskResult.CandidateGroups.html",
     "title": "Property CandidateGroups | Camunda C# SDK",
-    "summary": "Property CandidateGroups Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll CandidateGroups The candidate groups for this user task. [JsonPropertyName(\"candidateGroups\")] public List<string> CandidateGroups { get; set; } Property Value List<string>"
+    "summary": "Property CandidateGroups Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll CandidateGroups The candidate groups for this user task. [JsonPropertyName(\"candidateGroups\")] public List<string>? CandidateGroups { get; set; } Property Value List<string>"
   },
   "api/Camunda.Orchestration.Sdk.UserTaskResult.CandidateUsers.html": {
     "href": "api/Camunda.Orchestration.Sdk.UserTaskResult.CandidateUsers.html",
     "title": "Property CandidateUsers | Camunda C# SDK",
-    "summary": "Property CandidateUsers Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll CandidateUsers The candidate users for this user task. [JsonPropertyName(\"candidateUsers\")] public List<string> CandidateUsers { get; set; } Property Value List<string>"
+    "summary": "Property CandidateUsers Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll CandidateUsers The candidate users for this user task. [JsonPropertyName(\"candidateUsers\")] public List<string>? CandidateUsers { get; set; } Property Value List<string>"
   },
   "api/Camunda.Orchestration.Sdk.UserTaskResult.CompletionDate.html": {
     "href": "api/Camunda.Orchestration.Sdk.UserTaskResult.CompletionDate.html",
@@ -23157,7 +23157,7 @@
   "api/Camunda.Orchestration.Sdk.UserTaskResult.IsSuspended.html": {
     "href": "api/Camunda.Orchestration.Sdk.UserTaskResult.IsSuspended.html",
     "title": "Property IsSuspended | Camunda C# SDK",
-    "summary": "Property IsSuspended Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IsSuspended Whether the user task is suspended because its owning process instance is suspended. [JsonPropertyName(\"isSuspended\")] public bool IsSuspended { get; set; } Property Value bool"
+    "summary": "Property IsSuspended Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IsSuspended Whether the user task is suspended because its owning process instance is suspended. [JsonPropertyName(\"isSuspended\")] public bool? IsSuspended { get; set; } Property Value bool?"
   },
   "api/Camunda.Orchestration.Sdk.UserTaskResult.Name.html": {
     "href": "api/Camunda.Orchestration.Sdk.UserTaskResult.Name.html",
@@ -23207,22 +23207,22 @@
   "api/Camunda.Orchestration.Sdk.UserTaskResult.Tags.html": {
     "href": "api/Camunda.Orchestration.Sdk.UserTaskResult.Tags.html",
     "title": "Property Tags | Camunda C# SDK",
-    "summary": "Property Tags Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Tags List of tags. Tags need to start with a letter; then alphanumerics, _, -, :, or .; length ≤ 100. [JsonPropertyName(\"tags\")] public List<Tag> Tags { get; set; } Property Value List<Tag>"
+    "summary": "Property Tags Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Tags List of tags. Tags need to start with a letter; then alphanumerics, _, -, :, or .; length ≤ 100. [JsonPropertyName(\"tags\")] public List<Tag>? Tags { get; set; } Property Value List<Tag>"
   },
   "api/Camunda.Orchestration.Sdk.UserTaskResult.TenantId.html": {
     "href": "api/Camunda.Orchestration.Sdk.UserTaskResult.TenantId.html",
     "title": "Property TenantId | Camunda C# SDK",
-    "summary": "Property TenantId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll TenantId The unique identifier of the tenant. [JsonPropertyName(\"tenantId\")] public TenantId TenantId { get; set; } Property Value TenantId"
+    "summary": "Property TenantId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll TenantId The unique identifier of the tenant. [JsonPropertyName(\"tenantId\")] public TenantId? TenantId { get; set; } Property Value TenantId?"
   },
   "api/Camunda.Orchestration.Sdk.UserTaskResult.UserTaskKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.UserTaskResult.UserTaskKey.html",
     "title": "Property UserTaskKey | Camunda C# SDK",
-    "summary": "Property UserTaskKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll UserTaskKey The key of the user task. [JsonPropertyName(\"userTaskKey\")] public UserTaskKey UserTaskKey { get; set; } Property Value UserTaskKey"
+    "summary": "Property UserTaskKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll UserTaskKey The key of the user task. [JsonPropertyName(\"userTaskKey\")] public UserTaskKey? UserTaskKey { get; set; } Property Value UserTaskKey?"
   },
   "api/Camunda.Orchestration.Sdk.UserTaskResult.Variables.html": {
     "href": "api/Camunda.Orchestration.Sdk.UserTaskResult.Variables.html",
     "title": "Property Variables | Camunda C# SDK",
-    "summary": "Property Variables Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Variables The variables of this user task named in includeVariables, one entry per name the user task has, with the value visible to the user task (the innermost scope wins). An empty array when includeVariables is not set or is empty, or when the user task has none of the named variables. Only Search user tasks reads includeVariables: Get user task always returns an empty array. Each value is the stored preview of the variable, at most 8,191 characters (4,000 on Oracle), and isTruncated is true when the full value is longer. There is no truncateValues parameter. A truncated object or array is not valid JSON, so do not parse it; to get the full value, call Search user task effective variables (POST /v2/user-tasks/{userTaskKey}/effective-variables/search) with truncateValues=false, filtered on the name of the entry. That endpoint resolves the innermost scope the same way. [JsonPropertyName(\"variables\")] public List<VariableSearchResult> Variables { get; set; } Property Value List<VariableSearchResult>"
+    "summary": "Property Variables Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Variables The variables of this user task named in includeVariables, one entry per name the user task has, with the value visible to the user task (the innermost scope wins). An empty array when includeVariables is not set or is empty, or when the user task has none of the named variables. Only Search user tasks reads includeVariables: Get user task always returns an empty array. Each value is the stored preview of the variable, at most 8,191 characters (4,000 on Oracle), and isTruncated is true when the full value is longer. There is no truncateValues parameter. A truncated object or array is not valid JSON, so do not parse it; to get the full value, call Search user task effective variables (POST /v2/user-tasks/{userTaskKey}/effective-variables/search) with truncateValues=false, filtered on the name of the entry. That endpoint resolves the innermost scope the same way. [JsonPropertyName(\"variables\")] public List<VariableSearchResult>? Variables { get; set; } Property Value List<VariableSearchResult>"
   },
   "api/Camunda.Orchestration.Sdk.UserTaskResult.html": {
     "href": "api/Camunda.Orchestration.Sdk.UserTaskResult.html",
@@ -24467,12 +24467,12 @@
   "api/Camunda.Orchestration.Sdk.VariableResultBase.Name.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableResultBase.Name.html",
     "title": "Property Name | Camunda C# SDK",
-    "summary": "Property Name Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Name Name of this variable. [JsonPropertyName(\"name\")] public string Name { get; set; } Property Value string"
+    "summary": "Property Name Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Name Name of this variable. [JsonPropertyName(\"name\")] public string? Name { get; set; } Property Value string"
   },
   "api/Camunda.Orchestration.Sdk.VariableResultBase.ProcessInstanceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableResultBase.ProcessInstanceKey.html",
     "title": "Property ProcessInstanceKey | Camunda C# SDK",
-    "summary": "Property ProcessInstanceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ProcessInstanceKey The key of the process instance of this variable. [JsonPropertyName(\"processInstanceKey\")] public ProcessInstanceKey ProcessInstanceKey { get; set; } Property Value ProcessInstanceKey"
+    "summary": "Property ProcessInstanceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ProcessInstanceKey The key of the process instance of this variable. [JsonPropertyName(\"processInstanceKey\")] public ProcessInstanceKey? ProcessInstanceKey { get; set; } Property Value ProcessInstanceKey?"
   },
   "api/Camunda.Orchestration.Sdk.VariableResultBase.RootProcessInstanceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableResultBase.RootProcessInstanceKey.html",
@@ -24482,17 +24482,17 @@
   "api/Camunda.Orchestration.Sdk.VariableResultBase.ScopeKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableResultBase.ScopeKey.html",
     "title": "Property ScopeKey | Camunda C# SDK",
-    "summary": "Property ScopeKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ScopeKey The key of the scope where this variable is directly defined. For process-level variables, this is the process instance key. For local variables, this is the key of the specific element instance (task, subprocess, gateway, event, etc.) where the variable is directly defined. [JsonPropertyName(\"scopeKey\")] public ScopeKey ScopeKey { get; set; } Property Value ScopeKey"
+    "summary": "Property ScopeKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ScopeKey The key of the scope where this variable is directly defined. For process-level variables, this is the process instance key. For local variables, this is the key of the specific element instance (task, subprocess, gateway, event, etc.) where the variable is directly defined. [JsonPropertyName(\"scopeKey\")] public ScopeKey? ScopeKey { get; set; } Property Value ScopeKey?"
   },
   "api/Camunda.Orchestration.Sdk.VariableResultBase.TenantId.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableResultBase.TenantId.html",
     "title": "Property TenantId | Camunda C# SDK",
-    "summary": "Property TenantId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll TenantId Tenant ID of this variable. [JsonPropertyName(\"tenantId\")] public TenantId TenantId { get; set; } Property Value TenantId"
+    "summary": "Property TenantId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll TenantId Tenant ID of this variable. [JsonPropertyName(\"tenantId\")] public TenantId? TenantId { get; set; } Property Value TenantId?"
   },
   "api/Camunda.Orchestration.Sdk.VariableResultBase.VariableKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableResultBase.VariableKey.html",
     "title": "Property VariableKey | Camunda C# SDK",
-    "summary": "Property VariableKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll VariableKey The key for this variable. [JsonPropertyName(\"variableKey\")] public VariableKey VariableKey { get; set; } Property Value VariableKey"
+    "summary": "Property VariableKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll VariableKey The key for this variable. [JsonPropertyName(\"variableKey\")] public VariableKey? VariableKey { get; set; } Property Value VariableKey?"
   },
   "api/Camunda.Orchestration.Sdk.VariableResultBase.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableResultBase.html",
@@ -24577,17 +24577,17 @@
   "api/Camunda.Orchestration.Sdk.VariableSearchResult.IsTruncated.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableSearchResult.IsTruncated.html",
     "title": "Property IsTruncated | Camunda C# SDK",
-    "summary": "Property IsTruncated Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IsTruncated Whether the value is truncated or not. [JsonPropertyName(\"isTruncated\")] public bool IsTruncated { get; set; } Property Value bool"
+    "summary": "Property IsTruncated Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll IsTruncated Whether the value is truncated or not. [JsonPropertyName(\"isTruncated\")] public bool? IsTruncated { get; set; } Property Value bool?"
   },
   "api/Camunda.Orchestration.Sdk.VariableSearchResult.Name.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableSearchResult.Name.html",
     "title": "Property Name | Camunda C# SDK",
-    "summary": "Property Name Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Name Name of this variable. [JsonPropertyName(\"name\")] public string Name { get; set; } Property Value string"
+    "summary": "Property Name Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Name Name of this variable. [JsonPropertyName(\"name\")] public string? Name { get; set; } Property Value string"
   },
   "api/Camunda.Orchestration.Sdk.VariableSearchResult.ProcessInstanceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableSearchResult.ProcessInstanceKey.html",
     "title": "Property ProcessInstanceKey | Camunda C# SDK",
-    "summary": "Property ProcessInstanceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ProcessInstanceKey The key of the process instance of this variable. [JsonPropertyName(\"processInstanceKey\")] public ProcessInstanceKey ProcessInstanceKey { get; set; } Property Value ProcessInstanceKey"
+    "summary": "Property ProcessInstanceKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ProcessInstanceKey The key of the process instance of this variable. [JsonPropertyName(\"processInstanceKey\")] public ProcessInstanceKey? ProcessInstanceKey { get; set; } Property Value ProcessInstanceKey?"
   },
   "api/Camunda.Orchestration.Sdk.VariableSearchResult.RootProcessInstanceKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableSearchResult.RootProcessInstanceKey.html",
@@ -24597,22 +24597,22 @@
   "api/Camunda.Orchestration.Sdk.VariableSearchResult.ScopeKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableSearchResult.ScopeKey.html",
     "title": "Property ScopeKey | Camunda C# SDK",
-    "summary": "Property ScopeKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ScopeKey The key of the scope where this variable is directly defined. For process-level variables, this is the process instance key. For local variables, this is the key of the specific element instance (task, subprocess, gateway, event, etc.) where the variable is directly defined. [JsonPropertyName(\"scopeKey\")] public ScopeKey ScopeKey { get; set; } Property Value ScopeKey"
+    "summary": "Property ScopeKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll ScopeKey The key of the scope where this variable is directly defined. For process-level variables, this is the process instance key. For local variables, this is the key of the specific element instance (task, subprocess, gateway, event, etc.) where the variable is directly defined. [JsonPropertyName(\"scopeKey\")] public ScopeKey? ScopeKey { get; set; } Property Value ScopeKey?"
   },
   "api/Camunda.Orchestration.Sdk.VariableSearchResult.TenantId.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableSearchResult.TenantId.html",
     "title": "Property TenantId | Camunda C# SDK",
-    "summary": "Property TenantId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll TenantId Tenant ID of this variable. [JsonPropertyName(\"tenantId\")] public TenantId TenantId { get; set; } Property Value TenantId"
+    "summary": "Property TenantId Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll TenantId Tenant ID of this variable. [JsonPropertyName(\"tenantId\")] public TenantId? TenantId { get; set; } Property Value TenantId?"
   },
   "api/Camunda.Orchestration.Sdk.VariableSearchResult.Value.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableSearchResult.Value.html",
     "title": "Property Value | Camunda C# SDK",
-    "summary": "Property Value Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Value Value of this variable. Can be truncated. [JsonPropertyName(\"value\")] public string Value { get; set; } Property Value string"
+    "summary": "Property Value Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll Value Value of this variable. Can be truncated. [JsonPropertyName(\"value\")] public string? Value { get; set; } Property Value string"
   },
   "api/Camunda.Orchestration.Sdk.VariableSearchResult.VariableKey.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableSearchResult.VariableKey.html",
     "title": "Property VariableKey | Camunda C# SDK",
-    "summary": "Property VariableKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll VariableKey The key for this variable. [JsonPropertyName(\"variableKey\")] public VariableKey VariableKey { get; set; } Property Value VariableKey"
+    "summary": "Property VariableKey Namespace Camunda.Orchestration.Sdk Assembly Camunda.Orchestration.Sdk.dll VariableKey The key for this variable. [JsonPropertyName(\"variableKey\")] public VariableKey? VariableKey { get; set; } Property Value VariableKey?"
   },
   "api/Camunda.Orchestration.Sdk.VariableSearchResult.html": {
     "href": "api/Camunda.Orchestration.Sdk.VariableSearchResult.html",

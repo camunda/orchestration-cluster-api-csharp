@@ -131,12 +131,12 @@
   <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/JobWorker.cs/#L291"><i class="bi bi-code-slash"></i></a>
 </h3>
 
-<div class="markdown level1 summary"><p>The job kind.</p>
+<div class="markdown level1 summary"><p>The job kind, or <code>null</code> when the server did not send it (an older server).</p>
 </div>
 <div class="markdown level1 conceptual"></div>
 
 <div class="codewrapper">
-  <pre><code class="lang-csharp hljs">public JobKindEnum Kind { get; }</code></pre>
+  <pre><code class="lang-csharp hljs">public JobKindEnum? Kind { get; }</code></pre>
 </div>
 
 
@@ -145,7 +145,7 @@
 
 <h4 class="section">Property Value</h4>
 <dl class="parameters">
-  <dt><a class="xref" href="Camunda.Orchestration.Sdk.JobKindEnum.html">JobKindEnum</a></dt>
+  <dt><a class="xref" href="Camunda.Orchestration.Sdk.JobKindEnum.html">JobKindEnum</a>?</dt>
   <dd></dd>
 </dl>
 
