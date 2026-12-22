@@ -29,7 +29,9 @@ internal static partial class CSharpClientGenerator
         Console.WriteLine($"[generator] Reading spec from {specPath}");
         Console.WriteLine($"[generator] Reading metadata from {metadataPath}");
 
-        using var fileStream = PreserveTypelessNullable(File.ReadAllText(specPath));
+        var specJson = File.ReadAllText(specPath);
+        VersionOptionalProperties = ComputeVersionOptionalProperties(specJson);
+        using var fileStream = PreserveTypelessNullable(specJson);
         var readResult = OpenApiModelFactory.LoadAsync(fileStream, OpenApiConstants.Json, new OpenApiReaderSettings()).GetAwaiter().GetResult();
         var doc = readResult.Document
             ?? throw new InvalidOperationException($"[generator] Failed to load OpenAPI document from {specPath}");
@@ -1303,7 +1305,9 @@ internal static partial class CSharpClientGenerator
 
                 var csharpType = ResolvePropertyType(propSchema, doc, inlineEnums, typeName, propName);
                 var csharpPropName = ToPascalCase(propName);
-                var isRequired = required.Contains(propName);
+                // An older server may omit a property added after the schema first shipped
+                // (x-properties-added-in-version): nullable, so absence is not a default value.
+                var isRequired = required.Contains(propName) && !IsVersionOptional(name, propName);
                 var isNullable = IsNullable(propSchema);
 
                 if ((!isRequired || isNullable) && !csharpType.EndsWith('?'))

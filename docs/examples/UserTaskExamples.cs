@@ -16,7 +16,7 @@ internal static class UserTaskExamples
 
         // Find a user task via search
         var tasks = await client.SearchUserTasksAsync(new UserTaskSearchQuery());
-        var userTaskKey = tasks.Items![0].UserTaskKey;
+        var userTaskKey = tasks.Items![0].UserTaskKey!.Value;
 
         await client.CompleteUserTaskAsync(userTaskKey, new UserTaskCompletionRequest
         {
@@ -36,7 +36,7 @@ internal static class UserTaskExamples
 
         // Find a user task via search
         var tasks = await client.SearchUserTasksAsync(new UserTaskSearchQuery());
-        var userTaskKey = tasks.Items![0].UserTaskKey;
+        var userTaskKey = tasks.Items![0].UserTaskKey!.Value;
 
         await client.AssignUserTaskAsync(userTaskKey, new UserTaskAssignmentRequest
         {
@@ -52,7 +52,7 @@ internal static class UserTaskExamples
 
         // Find a user task via search
         var tasks = await client.SearchUserTasksAsync(new UserTaskSearchQuery());
-        var userTaskKey = tasks.Items![0].UserTaskKey;
+        var userTaskKey = tasks.Items![0].UserTaskKey!.Value;
 
         await client.UnassignUserTaskAsync(userTaskKey);
     }
@@ -79,7 +79,7 @@ internal static class UserTaskExamples
 
         // Find a user task via search
         var tasks = await client.SearchUserTasksAsync(new UserTaskSearchQuery());
-        var userTaskKey = tasks.Items![0].UserTaskKey;
+        var userTaskKey = tasks.Items![0].UserTaskKey!.Value;
 
         await client.UpdateUserTaskAsync(userTaskKey, new UserTaskUpdateRequest
         {

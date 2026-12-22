@@ -287,11 +287,11 @@ public sealed class ActivatedJob
     /// <summary>The element instance key.</summary>
     public ElementInstanceKey ElementInstanceKey => _raw.ElementInstanceKey;
 
-    /// <summary>The job kind.</summary>
-    public JobKindEnum Kind => _raw.Kind;
+    /// <summary>The job kind, or <c>null</c> when the server did not send it (an older server).</summary>
+    public JobKindEnum? Kind => _raw.Kind;
 
-    /// <summary>The listener event type.</summary>
-    public JobListenerEventTypeEnum ListenerEventType => _raw.ListenerEventType;
+    /// <summary>The listener event type, or <c>null</c> when the server did not send it (an older server).</summary>
+    public JobListenerEventTypeEnum? ListenerEventType => _raw.ListenerEventType;
 
     /// <summary>User task properties (if this is a user task job).</summary>
     public UserTaskProperties? UserTask => _raw.UserTask;
