@@ -2127,26 +2127,132 @@ internal static partial class CSharpClientGenerator
 
     /// <summary>
     /// When an inline object schema has properties, try to find a component schema
-    /// with the same set of property names. This handles cases where the spec uses
-    /// inline definitions instead of $ref for schemas that match existing components.
+    /// that is structurally equivalent: same property names, property types,
+    /// formats, enum value sets and required set (compared recursively). This handles
+    /// cases where the spec uses inline definitions instead of $ref for schemas that
+    /// match existing components. If more than one component matches, the match is
+    /// ambiguous and <c>null</c> is returned rather than silently picking the first
+    /// (issue #257).
     /// </summary>
     private static string? FindMatchingComponentSchema(OpenApiDocument doc, IOpenApiSchema inlineSchema)
     {
-        var inlineProps = inlineSchema.Properties?.Keys.ToHashSet();
-        if (inlineProps == null || inlineProps.Count == 0)
+        if (inlineSchema.Properties == null || inlineSchema.Properties.Count == 0)
             return null;
 
         var schemas = doc.Components?.Schemas;
         if (schemas == null)
             return null;
 
+        string? match = null;
         foreach (var (name, componentSchema) in schemas)
         {
-            var componentProps = componentSchema.Properties?.Keys.ToHashSet();
-            if (componentProps != null && componentProps.Count > 0 && componentProps.SetEquals(inlineProps))
-                return SanitizeTypeName(name);
+            if (componentSchema.Properties == null || componentSchema.Properties.Count == 0)
+                continue;
+            if (!SchemasStructurallyEqual(componentSchema, inlineSchema, 0))
+                continue;
+            if (match != null)
+                return null; // ambiguous
+            match = SanitizeTypeName(name);
         }
-        return null;
+        return match;
+    }
+
+    private static bool SchemasStructurallyEqual(IOpenApiSchema? a, IOpenApiSchema? b, int depth)
+    {
+        if (ReferenceEquals(a, b))
+            return true;
+        if (a == null || b == null)
+            return false;
+        if (depth > 16)
+            return false; // cannot prove equivalence of unexamined subtrees: fail closed
+        if (a is OpenApiSchemaReference ra && b is OpenApiSchemaReference rb
+            && ra.Reference?.Id != null && ra.Reference.Id == rb.Reference?.Id)
+            return true;
+        // A reference maps to its own named generated type (domain struct, union, ...), so
+        // two schemas that reference different components - or a reference vs. an inline
+        // schema - never generate the same type, whatever their shapes. Fail closed.
+        if (GetRefId(a) != GetRefId(b))
+            return false;
+
+        if (SchemaTypeName(a) != SchemaTypeName(b) || a.Type != b.Type
+            || IsNullable(a) != IsNullable(b) || a.Format != b.Format)
+            return false;
+
+        // Constraints and extensions that change the generated API or validation.
+        if (a.Pattern != b.Pattern || a.MinLength != b.MinLength || a.MaxLength != b.MaxLength
+            || a.Minimum != b.Minimum || a.Maximum != b.Maximum
+            || a.ExclusiveMinimum != b.ExclusiveMinimum || a.ExclusiveMaximum != b.ExclusiveMaximum
+            || a.MinItems != b.MinItems || a.MaxItems != b.MaxItems
+            || HasClearableMarker(a) != HasClearableMarker(b))
+            return false;
+
+        if (!DiscriminatorEqual(a.Discriminator, b.Discriminator))
+            return false;
+
+        var enumA = (a.Enum ?? []).Select(e => e?.ToJsonString()).ToHashSet();
+        var enumB = (b.Enum ?? []).Select(e => e?.ToJsonString()).ToHashSet();
+        if (!enumA.SetEquals(enumB))
+            return false;
+
+        var reqA = a.Required ?? new HashSet<string>();
+        var reqB = b.Required ?? new HashSet<string>();
+        if (!reqA.ToHashSet().SetEquals(reqB))
+            return false;
+
+        var propsA = a.Properties ?? new Dictionary<string, IOpenApiSchema>();
+        var propsB = b.Properties ?? new Dictionary<string, IOpenApiSchema>();
+        if (propsA.Count != propsB.Count)
+            return false;
+        foreach (var (key, pa) in propsA)
+        {
+            if (!propsB.TryGetValue(key, out var pb) || !SchemasStructurallyEqual(pa, pb, depth + 1))
+                return false;
+        }
+
+        if (!SchemasStructurallyEqual(a.Items, b.Items, depth + 1) && (a.Items != null || b.Items != null))
+            return false;
+
+        if (!SchemasStructurallyEqual(a.AdditionalProperties, b.AdditionalProperties, depth + 1)
+            && (a.AdditionalProperties != null || b.AdditionalProperties != null))
+            return false;
+
+        if (!CompositionEqual(a.AllOf, b.AllOf, depth) || !CompositionEqual(a.OneOf, b.OneOf, depth)
+            || !CompositionEqual(a.AnyOf, b.AnyOf, depth))
+            return false;
+
+        return true;
+    }
+
+    private static bool DiscriminatorEqual(OpenApiDiscriminator? a, OpenApiDiscriminator? b)
+    {
+        if (a == null || b == null)
+            return a == null && b == null;
+        if (a.PropertyName != b.PropertyName)
+            return false;
+        var ma = a.Mapping ?? new Dictionary<string, OpenApiSchemaReference>();
+        var mb = b.Mapping ?? new Dictionary<string, OpenApiSchemaReference>();
+        if (ma.Count != mb.Count)
+            return false;
+        foreach (var (key, ta) in ma)
+        {
+            if (!mb.TryGetValue(key, out var tb) || ta?.Reference?.Id != tb?.Reference?.Id)
+                return false;
+        }
+        return true;
+    }
+
+    private static bool CompositionEqual(IList<IOpenApiSchema>? a, IList<IOpenApiSchema>? b, int depth)
+    {
+        var ca = a?.Count ?? 0;
+        var cb = b?.Count ?? 0;
+        if (ca != cb)
+            return false;
+        for (var i = 0; i < ca; i++)
+        {
+            if (!SchemasStructurallyEqual(a![i], b![i], depth + 1))
+                return false;
+        }
+        return true;
     }
 
     internal static string SanitizeTypeName(string name)
