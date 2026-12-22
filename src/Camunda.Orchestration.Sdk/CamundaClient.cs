@@ -179,14 +179,12 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         var permit = exempt ? default : await _bp.AcquireAsync(ct);
         try
         {
-            // A gate on the send itself, checked only once the permit is held, so a caller
-            // queued for a permit cannot claim it early and then send late (e.g. an auth probe).
-            // With our own pipeline the auth handler runs it after token acquisition, right
-            // before transport, so a caller delayed by a shared token refresh cannot claim it
-            // early either. A caller-supplied HttpClient has no auth wait: check it here.
-            if (admit is not null && !_ownsHttpClient && !admit())
-                throw new SendNotAdmittedException();
-            using var admission = admit is not null && _ownsHttpClient ? TransportAdmission.Install(admit, admitAvailable) : null;
+            // A one-shot gate on the send itself, claimed at the transport boundary so a caller
+            // queued for a permit, a token refresh or a pool slot cannot claim it early and then
+            // send late (e.g. an auth probe). With our own pipeline the auth handler claims it
+            // after token acquisition; a caller-supplied HttpClient has no auth handler, so
+            // SendTrackedAsync claims it after pool admission, immediately before the send.
+            using var admission = admit is not null ? TransportAdmission.Install(admit, admitAvailable) : null;
             var result = await HttpRetryExecutor.ExecuteWithRetryAsync(
                 operation,
                 retryConfig ?? _config.HttpRetry,
@@ -485,6 +483,8 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
             // Checks that must hold at the send itself run after admission: a BLOCK wait can
             // outlast a lease or retry cutoff.
             afterAdmission?.Invoke();
+            if (!_ownsHttpClient)
+                TransportAdmission.EnsureAdmittedAtTransport();
             response = await _httpClient.SendAsync(request, ct);
             ReportTiming(request, lease);
         }
@@ -655,19 +655,6 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         ct.ThrowIfCancellationRequested();
         // Nor must a retry past its lease cutoff (#584).
         jobCommand?.EnsureBeforeCutoff(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
-        if (IsJobCommandPath(method, path))
-        {
-            var sentTo = JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
-                _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), JobCommandAttempt.LeaseToken(body), LiveActivations);
-            // First send wins: a retry that resolves a replacement activation of the same job
-            // must not redirect the confirmation away from the activation originally targeted.
-            // That includes a first send that targeted no activation.
-            if (JobCommandAttempt.Ambient is { TargetResolved: false } sending)
-            {
-                sending.Target = sentTo;
-                sending.TargetResolved = true;
-            }
-        }
         // The activation a timeout update was issued for is fixed before it is sent; the
         // transport anchors and revalidates it after authentication (#606).
         var updated = method == HttpMethod.Patch && body is JobUpdateRequest { Changeset.Timeout: { } timeout } update
@@ -691,6 +678,21 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 jobCommand?.EnsureBeforeCutoff(now);
                 if (!_ownsHttpClient)
                     JobCommandLedger.EnsureHeldAtTransport(now);
+                // Claim the settlement only once the pool admitted the command: a refused or
+                // cancelled pool wait sends nothing and must leave the activation unsettled.
+                if (IsJobCommandPath(method, path))
+                {
+                    var sentTo = JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
+                        _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), JobCommandAttempt.LeaseToken(body), LiveActivations);
+                    // First send wins: a retry that resolves a replacement activation of the same job
+                    // must not redirect the confirmation away from the activation originally targeted.
+                    // That includes a first send that targeted no activation.
+                    if (JobCommandAttempt.Ambient is { TargetResolved: false } sending)
+                    {
+                        sending.Target = sentTo;
+                        sending.TargetResolved = true;
+                    }
+                }
             });
             applied = response.IsSuccessStatusCode;
         }

@@ -50,6 +50,16 @@ internal sealed class TransportPool
         }
     }
 
+    /// <summary>Callers queued for a slot under BLOCK.</summary>
+    public int Waiting
+    {
+        get
+        {
+            lock (_lock)
+                return _waiters.Count;
+        }
+    }
+
     /// <summary>Connections the machine has opened.</summary>
     public int OpenConnections
     {

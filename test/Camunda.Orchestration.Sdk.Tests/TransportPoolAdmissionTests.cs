@@ -294,4 +294,98 @@ public class TransportPoolAdmissionTests
         using var lease = await c.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(1, pool.InFlight);
     }
+
+    private static Task SendCommand(CamundaClient client, string command, CancellationToken ct = default) => command switch
+    {
+        "completion" => client.CompleteJobAsync(JobKey.AssumeExists("1"), new JobCompletionRequest(), ct),
+        "failure" => client.FailJobAsync(JobKey.AssumeExists("1"), new JobFailRequest(), ct),
+        _ => client.ThrowJobErrorAsync(JobKey.AssumeExists("1"), new JobErrorRequest { ErrorCode = "E" }, ct),
+    };
+
+    public static IEnumerable<object[]> UnsentCommandExits()
+    {
+        foreach (var command in new[] { "completion", "failure", "error" })
+        {
+            foreach (var exit in new[] { "overflow", "cancelled-wait" })
+            {
+                foreach (var next in new[] { "completion", "failure", "error" })
+                    yield return new object[] { command, exit, next };
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(UnsentCommandExits))]
+    public async Task JobCommand_RefusedOrCancelledByThePool_DoesNotSettleTheActivation(string command, string exit, string next)
+    {
+        // A command the pool never admitted was not sent: it must not claim the activation's
+        // settlement, so any later command for the same activation can still be sent.
+        var handler = new GatedHandler();
+        using var client = Client(handler, cap: 1, overflow: exit == "overflow" ? "FAIL_FAST" : "BLOCK");
+        using var scope = JobCommandLedger.Enter("1", out _);
+        var holder = client.GetTopologyAsync();
+        await WaitUntil(() => handler.Seen == 1);
+
+        if (exit == "overflow")
+        {
+            await Assert.ThrowsAsync<TransportPoolExhaustedException>(() => SendCommand(client, command));
+        }
+        else
+        {
+            using var cts = new CancellationTokenSource();
+            var queued = SendCommand(client, command, cts.Token);
+            await WaitUntil(() => client.Pool.Waiting == 1);
+            cts.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued);
+        }
+
+        handler.Release();
+        await holder;
+        await SendCommand(client, next);
+        Assert.Equal(2, handler.Seen);
+    }
+
+    [Fact]
+    public async Task SuppliedHttpClient_ClaimsSendAdmission_OnlyAfterPoolAdmission()
+    {
+        // A caller-supplied HttpClient has no auth handler: the one-shot send gate must still be
+        // claimed at the send itself, after a BLOCK wait in the pool, never before it.
+        var handler = new GatedHandler();
+        using var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://mock.local/v2/") };
+        using var client = new CamundaClient(new CamundaOptions
+        {
+            Config = new Dictionary<string, string>
+            {
+                ["CAMUNDA_REST_ADDRESS"] = "https://mock.local",
+                ["CAMUNDA_SDK_BACKPRESSURE_PROFILE"] = "LEGACY",
+                ["CAMUNDA_SDK_HTTP_RETRY_MAX_ATTEMPTS"] = "1",
+                ["CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT"] = "1",
+                ["CAMUNDA_SDK_HTTP_OVERFLOW"] = "BLOCK",
+            },
+            HttpClient = httpClient,
+        });
+        var holder = client.GetTopologyAsync();
+        await WaitUntil(() => handler.Seen == 1);
+
+        var open = false;
+        var claims = 0;
+        var probe = client.ActivateJobsSingleAttemptAsync(
+            new JobActivationRequest { Type = "t", MaxJobsToActivate = 1, Timeout = 1000 },
+            admit: () =>
+            {
+                Interlocked.Increment(ref claims);
+                return Volatile.Read(ref open);
+            });
+        await WaitUntil(() => client.Pool.Waiting == 1);
+        Assert.Equal(0, Volatile.Read(ref claims));
+
+        // Availability changes while the probe waits: the claim sees the state at the send.
+        Volatile.Write(ref open, true);
+        handler.Release();
+        await holder;
+        await probe;
+        Assert.Equal(1, Volatile.Read(ref claims));
+        Assert.Equal(2, handler.Seen);
+    }
 }
+
