@@ -65,6 +65,7 @@ internal static class HttpRetryExecutor
 
                 KernelRetryDecision decision;
                 var unfencedUnknown = false;
+                var poolRejected = false;
                 if (job is null)
                 {
                     var ordinaryStatus = OrdinaryStatus(ex);
@@ -131,6 +132,17 @@ internal static class HttpRetryExecutor
                             lastStatus = ius;
                     }
                 }
+                else if (PoolRejected(ex))
+                {
+                    // Rejected locally by the transport pool, so never sent: retry it with the
+                    // contract backoff while the retry is still sent before the job's lease
+                    // deadline (transport.pool-rejected-command), e.g. while a pending activation
+                    // long poll holds the only slot.
+                    decision = Kernel.PoolRejectionStep(
+                        PoolCallKind.JobCommand, attempt, timeProvider.GetUtcNow().ToUnixTimeMilliseconds(),
+                        job.LeaseDeadlineMs(), config.BaseDelayMs, config.MaxDelayMs);
+                    poolRejected = true;
+                }
                 else
                 {
                     var status = JobStatus(ex);
@@ -162,6 +174,10 @@ internal static class HttpRetryExecutor
 
                 var delayMs = DelayMs(config, decision.DelayMs);
                 var jitter = (int)(delayMs * 0.2 * (randomSource.NextDouble() - 0.5));
+                // The kernel admitted this retry only because it starts before the lease
+                // deadline: never push it later with jitter.
+                if (poolRejected && jitter > 0)
+                    jitter = -jitter;
                 var sleepMs = delayMs + jitter;
 
                 if (logger.IsEnabled(LogLevel.Debug))
@@ -223,6 +239,15 @@ internal static class HttpRetryExecutor
     /// request was handed to the transport (e.g. a timeout waiting for the OAuth refresh lock).
     /// </summary>
     internal const string NotSentDataKey = "Camunda.Sdk.RequestNotSent";
+
+    /// <summary>Whether the failure is a local transport pool rejection (never sent).</summary>
+    internal static bool PoolRejected(Exception ex)
+    {
+        for (Exception? e = ex; e is not null; e = e.InnerException)
+            if (e is TransportPoolExhaustedException)
+                return true;
+        return false;
+    }
 
     private static bool MarkedNotSent(Exception ex)
     {
@@ -346,9 +371,13 @@ internal sealed class JobRetryContext
     private readonly Func<long, bool> _withinCutoff;
     private readonly Action<Exception, bool> _onDoneOnRetry;
 
-    public JobRetryContext(RetryCommand command, Func<bool> fenced, Func<long, bool> withinCutoff, Action<Exception, bool> onDoneOnRetry)
+    private readonly Func<long> _leaseDeadlineMs;
+
+    public JobRetryContext(RetryCommand command, Func<bool> fenced, Func<long, bool> withinCutoff, Action<Exception, bool> onDoneOnRetry,
+        Func<long>? leaseDeadlineMs = null)
     {
         Command = command;
+        _leaseDeadlineMs = leaseDeadlineMs ?? (() => 0);
         _fenced = fenced;
         _withinCutoff = withinCutoff;
         _onDoneOnRetry = onDoneOnRetry;
@@ -359,6 +388,9 @@ internal sealed class JobRetryContext
     public bool Fenced => _fenced();
 
     public bool WithinCutoff(long delayMs) => _withinCutoff(delayMs);
+
+    /// <summary>The job's lease deadline (Unix ms), or 0 when unknown.</summary>
+    public long LeaseDeadlineMs() => _leaseDeadlineMs();
 
     /// <summary>
     /// Called when the kernel calls a retry done. <c>sawUnknown</c> is whether an earlier attempt

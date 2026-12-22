@@ -547,6 +547,15 @@ public class ContractTraceReplayTests
                     output["queuedMs"] = queued;
                     output["serverMs"] = server;
                     break;
+                case "rejectionStep":
+                    var r = Kernel.PoolRejectionStep(
+                        ParseEnum<PoolCallKind>(Str(ev, "kind")), Long(ev, "attempt"), Long(ev, "nowMs"),
+                        Long(ev, "deadlineMs"), Long(ev, "baseMs"), Long(ev, "maxDelayMs"));
+                    output["action"] = Camel(r.Action);
+                    output["reason"] = Camel(r.Reason);
+                    output["delayMs"] = r.DelayMs;
+                    output["nextAttempt"] = r.NextAttempt;
+                    break;
                 default:
                     throw Unknown(ev);
             }
