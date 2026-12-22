@@ -46,6 +46,8 @@ public class WorkerActivationPacingTests
     };
 
     private static readonly string Problem503 = """{"type":"about:blank","title":"Unavailable","status":503,"detail":"down"}""";
+    private static string ProblemExhausted(int status) =>
+        $$"""{"type":"about:blank","title":"RESOURCE_EXHAUSTED","status":{{status}},"detail":"backpressure"}""";
     private static readonly string Problem401 = """{"type":"about:blank","title":"Unauthorized","status":401,"detail":"no"}""";
     private static readonly string Problem403 = """{"type":"about:blank","title":"Forbidden","status":403,"detail":"no"}""";
 
@@ -92,6 +94,13 @@ public class WorkerActivationPacingTests
     // conformance poll:auth-rejection-holds-transient-streak: 401 waits the 2 s auth window,
     // 403 doubles it, a transient error while rejected waits out the window, success clears it
     [InlineData(new[] { 401, 403, 503, 200, 503 }, new[] { 2000, 4000, 4000, 500, 1000 })]
+    // backpressure (429, 500/503 RESOURCE_EXHAUSTED; 1500/1503 = RESOURCE_EXHAUSTED body) is a
+    // transient error: consecutive responses back off exponentially and success resets the base
+    [InlineData(new[] { 429, 429, 429, 200, 429 }, new[] { 1000, 2000, 4000, 500, 1000 })]
+    [InlineData(new[] { 1503, 1503, 1503, 200, 1503 }, new[] { 1000, 2000, 4000, 500, 1000 })]
+    [InlineData(new[] { 1500, 1500, 1500, 200, 1500 }, new[] { 1000, 2000, 4000, 500, 1000 })]
+    // mixed backpressure and other transient failures share one streak
+    [InlineData(new[] { 429, 503, 1500, 1503, 200, 429 }, new[] { 1000, 2000, 4000, 8000, 500, 1000 })]
     public async Task WorkerGapsFollowTheKernelMachines(int[] statuses, int[] expectedGaps)
     {
         var clock = new InstrumentedFakeTimeProvider(DateTimeOffset.UnixEpoch);
@@ -101,6 +110,9 @@ public class WorkerActivationPacingTests
                 200 => Status(HttpStatusCode.OK, """{"jobs":[]}"""),
                 401 => Status(HttpStatusCode.Unauthorized, Problem401),
                 403 => Status(HttpStatusCode.Forbidden, Problem403),
+                429 => Status(HttpStatusCode.TooManyRequests, ProblemExhausted(429)),
+                1500 => Status(HttpStatusCode.InternalServerError, ProblemExhausted(500)),
+                1503 => Status(HttpStatusCode.ServiceUnavailable, ProblemExhausted(503)),
                 _ => Status((HttpStatusCode)statuses[i], Problem503),
             }
             : Status(HttpStatusCode.OK, """{"jobs":[]}"""));
