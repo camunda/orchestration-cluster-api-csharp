@@ -2123,6 +2123,7 @@ TYPE Camunda.Orchestration.Sdk.CamundaConfig : sealed class
   PROP Camunda.Orchestration.Sdk.JobCommandRetryConfig JobCommandRetry { get; init; }
   PROP Camunda.Orchestration.Sdk.OAuthConfig OAuth { get; init; }
   PROP Camunda.Orchestration.Sdk.TlsConfig? Tls { get; init; }
+  PROP Camunda.Orchestration.Sdk.TransportConfig Transport { get; init; }
   PROP Camunda.Orchestration.Sdk.ValidationConfig Validation { get; init; }
   PROP Camunda.Orchestration.Sdk.WorkerDefaultsConfig? WorkerDefaults { get; init; }
   PROP System.Collections.Generic.IReadOnlyList<System.String>? TenantIds { get; init; }
@@ -7250,6 +7251,22 @@ TYPE Camunda.Orchestration.Sdk.TopologyResponse : sealed class
   PROP System.String GatewayVersion { get; set; } [JsonPropertyName("gatewayVersion")]
   PROP System.String LastCompletedChangeId { get; set; } [JsonPropertyName("lastCompletedChangeId")]
   PROP System.String? ClusterId { get; set; } [JsonPropertyName("clusterId")]
+
+TYPE Camunda.Orchestration.Sdk.TransportConfig : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.TransportOverflow Overflow { get; init; }
+  PROP System.Int32 MaxInFlight { get; init; }
+  PROP System.Int32 MaxWaitMs { get; init; }
+
+TYPE Camunda.Orchestration.Sdk.TransportOverflow : enum interfaces=[System.IComparable,System.IConvertible,System.IFormattable,System.ISpanFormattable]
+  underlying=System.Int32
+  MEMBER Block = 0
+  MEMBER FailFast = 1
+
+TYPE Camunda.Orchestration.Sdk.TransportPoolExhaustedException : sealed class base=Camunda.Orchestration.Sdk.CamundaSdkException interfaces=[System.Runtime.Serialization.ISerializable]
+  CTOR (System.String message, System.Int32 cap, System.Int64 waitedMs)
+  PROP System.Int32 Cap { get; init; }
+  PROP System.Int64 WaitedMs { get; init; }
 
 TYPE Camunda.Orchestration.Sdk.TypedVariables : static class
   METHOD static T? DeserializeAs<T>(System.Object? payload, System.Text.Json.JsonSerializerOptions? options = null)

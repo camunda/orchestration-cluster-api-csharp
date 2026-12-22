@@ -424,6 +424,54 @@ public class JobLeaseFencingTests
     }
 
     [Theory]
+    [InlineData(false)] // supplied HttpMessageHandler (AuthHandler in the pipeline)
+    [InlineData(true)]  // supplied HttpClient (no AuthHandler)
+    public async Task Lease_expiring_while_queued_for_the_transport_pool_is_never_sent(bool suppliedClient)
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(Start));
+        var sent = 0;
+        var http = new StubHandler((_, _) =>
+        {
+            Interlocked.Increment(ref sent);
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+        var config = new Dictionary<string, string>
+        {
+            ["CAMUNDA_REST_ADDRESS"] = "http://localhost:8080/v2",
+            ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
+            ["CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT"] = "1",
+            ["CAMUNDA_SDK_HTTP_MAX_WAIT_MS"] = "600000",
+        };
+        using var httpClient = new HttpClient(http) { BaseAddress = new Uri("http://localhost:8080/v2/") };
+        using var client = CamundaClient.Create(suppliedClient
+            ? new CamundaOptions { Config = config, HttpClient = httpClient, TimeProvider = clock }
+            : new CamundaOptions { Config = config, HttpMessageHandler = http, TimeProvider = clock });
+        var ledger = JobCommandLedger.Register("1", StaleDeadline, client.LiveActivations);
+        var holder = await client.Pool.AcquireAsync(CancellationToken.None);
+        Task update;
+        using (JobCommandLedger.Enter(ledger))
+        {
+            // An unfenced completion: only the client-side lease check can stop it.
+            JobCommandAttempt.Ambient = new JobCommandAttempt();
+            try
+            {
+                update = client.CompleteJobAsync(JobKey.AssumeExists("1"), new JobCompletionRequest());
+            }
+            finally
+            {
+                JobCommandAttempt.Ambient = null;
+            }
+        }
+        Assert.True(await WaitFor(() => !update.IsCompleted));
+        await Task.Delay(50);
+        // The lease expires while the command waits for a slot.
+        clock.Advance(TimeSpan.FromMilliseconds(StaleDeadline - Start + 1));
+        holder.Dispose();
+        await Assert.ThrowsAnyAsync<Exception>(() => update);
+        Assert.Equal(0, Volatile.Read(ref sent));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Overlapping_failed_timeout_updates_never_extend_the_deadline(bool longerFirst)

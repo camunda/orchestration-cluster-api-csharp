@@ -41,6 +41,12 @@ public sealed class CamundaConfig
     public IReadOnlyList<string>? TenantIds { get; init; }
 
     public HttpRetryConfig HttpRetry { get; init; } = new();
+
+    /// <summary>
+    /// The transport pool (<c>transport.pool-overflow</c>): every REST request is admitted
+    /// through it before it is sent.
+    /// </summary>
+    public TransportConfig Transport { get; init; } = new();
     public BackpressureConfig Backpressure { get; init; } = new();
     public OAuthConfig OAuth { get; init; } = new();
     public AuthConfig Auth { get; init; } = new();
@@ -78,6 +84,38 @@ public sealed class HttpRetryConfig
     /// spent budget still raises <see cref="BackpressureException"/>.
     /// </summary>
     public bool RetryInitiationBackpressure { get; init; } = ConfigSchema.BoolDefault(ConfigKeys.InitiationRetryBackpressure);
+}
+
+/// <summary>
+/// The transport pool: the cap on REST requests in flight, sizing the HTTP connection pool,
+/// and what a request over the cap does (contract decisions <c>transport.pool-overflow</c>,
+/// <c>transport.capacity</c>, <c>transport.reuse</c>).
+/// </summary>
+public sealed class TransportConfig
+{
+    /// <summary>REST requests admitted in flight at once (<c>CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT</c>).</summary>
+    public int MaxInFlight { get; init; } = ConfigSchema.IntDefault(ConfigKeys.HttpMaxInFlight);
+
+    /// <summary>
+    /// A request over the cap: <see cref="TransportOverflow.Block"/> waits up to
+    /// <see cref="MaxWaitMs"/>, <see cref="TransportOverflow.FailFast"/> raises at once
+    /// (<c>CAMUNDA_SDK_HTTP_OVERFLOW</c>). Either way the refusal is a
+    /// <see cref="TransportPoolExhaustedException"/>.
+    /// </summary>
+    public TransportOverflow Overflow { get; init; } = TransportOverflow.Block;
+
+    /// <summary>With <see cref="TransportOverflow.Block"/>, the longest wait for a slot in ms (<c>CAMUNDA_SDK_HTTP_MAX_WAIT_MS</c>).</summary>
+    public int MaxWaitMs { get; init; } = ConfigSchema.IntDefault(ConfigKeys.HttpMaxWaitMs);
+}
+
+/// <summary>What a REST request over the transport pool cap does.</summary>
+public enum TransportOverflow
+{
+    /// <summary>Wait for a free slot, up to <see cref="TransportConfig.MaxWaitMs"/>.</summary>
+    Block,
+
+    /// <summary>Raise <see cref="TransportPoolExhaustedException"/> at once.</summary>
+    FailFast,
 }
 
 public sealed class BackpressureConfig

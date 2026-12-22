@@ -30,6 +30,16 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     private readonly ILoggerFactory _loggerFactory;
     private readonly BackpressureManager _bp;
     private readonly TimeProvider _timeProvider;
+    private readonly TransportPool _pool;
+
+    /// <summary>The client's transport pool (test seam).</summary>
+    internal TransportPool Pool => _pool;
+
+    /// <summary>
+    /// Receives each REST call's <c>queuedMs</c> (admission until the innermost SDK handler) and
+    /// <c>serverMs</c> (innermost SDK handler until response, including connection setup) (contract decision <c>transport.pool-overflow</c>).
+    /// </summary>
+    internal Action<long, long>? CallTimed { get; set; }
 
     /// <summary>Identifies this client instance (one client talks to one cluster) in job-command failure tags.</summary>
     internal string InstanceId { get; } = Guid.NewGuid().ToString("N");
@@ -77,6 +87,10 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         _timeProvider = CamundaTimeProvider.Resolve(options.TimeProvider);
         _randomSource = options.RandomSource ?? CamundaRandomSource.Live;
 
+        // Every REST call is admitted through the kernel's transport pool machine, and our own
+        // HTTP connection pool is sized from it (transport.capacity / transport.reuse).
+        _pool = new TransportPool(_config.Transport, _timeProvider);
+
         AuthHandler? authHandler = null;
         if (options.HttpClient != null)
         {
@@ -86,7 +100,21 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         else
         {
             var tlsHandler = TlsHelper.BuildHandler(_config.Tls, _logger);
-            var innerHandler = options.HttpMessageHandler ?? tlsHandler;
+            HttpMessageHandler innerHandler;
+            if (options.HttpMessageHandler is { } custom)
+            {
+                // A caller-supplied handler is the caller's to configure; admission still caps it.
+                innerHandler = custom;
+            }
+            else
+            {
+                var handler = tlsHandler ?? new HttpClientHandler();
+                // Never an HTTP library default: the library may open exactly the connections
+                // the machine sizes for the cap, so an admitted call never queues inside it.
+                handler.MaxConnectionsPerServer = _pool.Connections;
+                innerHandler = handler;
+            }
+            innerHandler = new WireTimingHandler(innerHandler, _timeProvider);
             authHandler = new AuthHandler(_config, innerHandler, _logger, _timeProvider, _randomSource);
             _httpClient = new HttpClient(authHandler)
             {
@@ -151,14 +179,12 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         var permit = exempt ? default : await _bp.AcquireAsync(ct);
         try
         {
-            // A gate on the send itself, checked only once the permit is held, so a caller
-            // queued for a permit cannot claim it early and then send late (e.g. an auth probe).
-            // With our own pipeline the auth handler runs it after token acquisition, right
-            // before transport, so a caller delayed by a shared token refresh cannot claim it
-            // early either. A caller-supplied HttpClient has no auth wait: check it here.
-            if (admit is not null && !_ownsHttpClient && !admit())
-                throw new SendNotAdmittedException();
-            using var admission = admit is not null && _ownsHttpClient ? TransportAdmission.Install(admit, admitAvailable) : null;
+            // A one-shot gate on the send itself, claimed at the transport boundary so a caller
+            // queued for a permit, a token refresh or a pool slot cannot claim it early and then
+            // send late (e.g. an auth probe). With our own pipeline the auth handler claims it
+            // after token acquisition; a caller-supplied HttpClient has no auth handler, so
+            // SendTrackedAsync claims it after pool admission, immediately before the send.
+            using var admission = admit is not null ? TransportAdmission.Install(admit, admitAvailable) : null;
             var result = await HttpRetryExecutor.ExecuteWithRetryAsync(
                 operation,
                 retryConfig ?? _config.HttpRetry,
@@ -448,12 +474,19 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     /// A caller-supplied handler can also throw a status-bearing <see cref="HttpRequestException"/>
     /// (401/403) instead of returning a response; that is recorded the same way.
     /// </summary>
-    private async Task<HttpResponseMessage> SendTrackedAsync(HttpRequestMessage request, CancellationToken ct)
+    private async Task<HttpResponseMessage> SendTrackedAsync(HttpRequestMessage request, CancellationToken ct, Action? afterAdmission = null)
     {
         HttpResponseMessage response;
         try
         {
+            using var lease = await _pool.AcquireAsync(ct);
+            // Checks that must hold at the send itself run after admission: a BLOCK wait can
+            // outlast a lease or retry cutoff.
+            afterAdmission?.Invoke();
+            if (!_ownsHttpClient)
+                TransportAdmission.EnsureAdmittedAtTransport();
             response = await _httpClient.SendAsync(request, ct);
+            ReportTiming(request, lease);
         }
         catch (Exception ex) when (ex is CamundaAuthException or HttpRequestException
             && AuthRejectionStatus(ex) is { } status)
@@ -465,6 +498,20 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         }
         AuthBackoff.NoteRequestOutcome((int)response.StatusCode);
         return response;
+    }
+
+    private void ReportTiming(HttpRequestMessage request, TransportPool.Lease lease)
+    {
+        var responded = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+        // A caller-supplied HttpClient has no wire stamp: count the whole call as server time.
+        var sent = request.Options.TryGetValue(WireTimingHandler.SentAtKey, out var s) ? s : lease.AdmittedAt;
+        var (queuedMs, serverMs) = TransportPoolState.SplitTiming(lease.AdmittedAt, sent, responded);
+        // Wall-clock readings can step backwards; a negative span is reported as 0.
+        queuedMs = Math.Max(0, queuedMs);
+        serverMs = Math.Max(0, serverMs);
+        CallTimed?.Invoke(queuedMs, serverMs);
+        if (_logger.IsEnabled(LogLevel.Trace))
+            _logger.LogTrace("HTTP {Method} {Uri} queuedMs={QueuedMs} serverMs={ServerMs}", request.Method, request.RequestUri, queuedMs, serverMs);
     }
 
     private static bool IsRejectionRecorded(Exception ex)
@@ -608,19 +655,6 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         ct.ThrowIfCancellationRequested();
         // Nor must a retry past its lease cutoff (#584).
         jobCommand?.EnsureBeforeCutoff(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
-        if (IsJobCommandPath(method, path))
-        {
-            var sentTo = JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
-                _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), JobCommandAttempt.LeaseToken(body), LiveActivations);
-            // First send wins: a retry that resolves a replacement activation of the same job
-            // must not redirect the confirmation away from the activation originally targeted.
-            // That includes a first send that targeted no activation.
-            if (JobCommandAttempt.Ambient is { TargetResolved: false } sending)
-            {
-                sending.Target = sentTo;
-                sending.TargetResolved = true;
-            }
-        }
         // The activation a timeout update was issued for is fixed before it is sent; the
         // transport anchors and revalidates it after authentication (#606).
         var updated = method == HttpMethod.Patch && body is JobUpdateRequest { Changeset.Timeout: { } timeout } update
@@ -634,11 +668,32 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         JobCommandLedger.TimeoutUpdate.Ambient = updated;
         try
         {
-            // A caller-supplied HttpClient has no AuthHandler, so revalidate and anchor here
-            // instead: otherwise updates are never anchored and lease loss is not caught.
-            if (!_ownsHttpClient)
-                JobCommandLedger.EnsureHeldAtTransport(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
-            response = await SendTrackedAsync(request, ct);
+            // Revalidated after pool admission, since a BLOCK wait can outlast the cutoff.
+            // A caller-supplied HttpClient has no AuthHandler, so also revalidate and anchor
+            // here: otherwise updates are never anchored and lease loss is not caught.
+            response = await SendTrackedAsync(request, ct, () =>
+            {
+                ct.ThrowIfCancellationRequested();
+                var now = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+                jobCommand?.EnsureBeforeCutoff(now);
+                if (!_ownsHttpClient)
+                    JobCommandLedger.EnsureHeldAtTransport(now);
+                // Claim the settlement only once the pool admitted the command: a refused or
+                // cancelled pool wait sends nothing and must leave the activation unsettled.
+                if (IsJobCommandPath(method, path))
+                {
+                    var sentTo = JobCommandLedger.RecordSent(JobCommandAttempt.KeyFromPath(path), JobCommandAttempt.Ambient,
+                        _timeProvider.GetUtcNow().ToUnixTimeMilliseconds(), JobCommandAttempt.LeaseToken(body), LiveActivations);
+                    // First send wins: a retry that resolves a replacement activation of the same job
+                    // must not redirect the confirmation away from the activation originally targeted.
+                    // That includes a first send that targeted no activation.
+                    if (JobCommandAttempt.Ambient is { TargetResolved: false } sending)
+                    {
+                        sending.Target = sentTo;
+                        sending.TargetResolved = true;
+                    }
+                }
+            });
             applied = response.IsSuccessStatusCode;
         }
         finally
