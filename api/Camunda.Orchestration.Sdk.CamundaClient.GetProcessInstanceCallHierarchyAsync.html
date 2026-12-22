@@ -126,8 +126,8 @@
 
 <a id="Camunda_Orchestration_Sdk_CamundaClient_GetProcessInstanceCallHierarchyAsync_" data-uid="Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync*" data-overload></a>
 
-<h3 id="Camunda_Orchestration_Sdk_CamundaClient_GetProcessInstanceCallHierarchyAsync_Camunda_Orchestration_Sdk_ProcessInstanceKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken_" data-uid="Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync(Camunda.Orchestration.Sdk.ProcessInstanceKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Object},System.Threading.CancellationToken)">
-  <span dir="auto">GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey, ConsistencyOptions&lt;object&gt;?, CancellationToken)</span>
+<h3 id="Camunda_Orchestration_Sdk_CamundaClient_GetProcessInstanceCallHierarchyAsync_Camunda_Orchestration_Sdk_ProcessInstanceKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Collections_Generic_List_Camunda_Orchestration_Sdk_ProcessInstanceCallHierarchyEntry___System_Threading_CancellationToken_" data-uid="Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync(Camunda.Orchestration.Sdk.ProcessInstanceKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Collections.Generic.List{Camunda.Orchestration.Sdk.ProcessInstanceCallHierarchyEntry}},System.Threading.CancellationToken)">
+  <span dir="auto">GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey, ConsistencyOptions&lt;List&lt;ProcessInstanceCallHierarchyEntry&gt;&gt;?, CancellationToken)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/CamundaClient.Generated.cs/#L5320"><i class="bi bi-code-slash"></i></a>
 </h3>
 
@@ -137,14 +137,14 @@ Returns the call hierarchy for a given process instance, showing its ancestry up
 <div class="markdown level1 conceptual"></div>
 
 <div class="codewrapper">
-  <pre><code class="lang-csharp hljs">public Task&lt;object&gt; GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey processInstanceKey, ConsistencyOptions&lt;object&gt;? consistency = null, CancellationToken ct = default)</code></pre>
+  <pre><code class="lang-csharp hljs">public Task&lt;List&lt;ProcessInstanceCallHierarchyEntry&gt;&gt; GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey processInstanceKey, ConsistencyOptions&lt;List&lt;ProcessInstanceCallHierarchyEntry&gt;&gt;? consistency = null, CancellationToken ct = default)</code></pre>
 </div>
 
 <h4 class="section">Parameters</h4>
 <dl class="parameters">
   <dt><code>processInstanceKey</code> <a class="xref" href="Camunda.Orchestration.Sdk.ProcessInstanceKey.html">ProcessInstanceKey</a></dt>
   <dd></dd>
-  <dt><code>consistency</code> <a class="xref" href="Camunda.Orchestration.Sdk.ConsistencyOptions-1.html">ConsistencyOptions</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a>&gt;</dt>
+  <dt><code>consistency</code> <a class="xref" href="Camunda.Orchestration.Sdk.ConsistencyOptions-1.html">ConsistencyOptions</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.list-1">List</a>&lt;<a class="xref" href="Camunda.Orchestration.Sdk.ProcessInstanceCallHierarchyEntry.html">ProcessInstanceCallHierarchyEntry</a>&gt;&gt;</dt>
   <dd></dd>
   <dt><code>ct</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
   <dd></dd>
@@ -152,7 +152,7 @@ Returns the call hierarchy for a given process instance, showing its ancestry up
 
 <h4 class="section">Returns</h4>
 <dl class="parameters">
-  <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task-1">Task</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a>&gt;</dt>
+  <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task-1">Task</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.list-1">List</a>&lt;<a class="xref" href="Camunda.Orchestration.Sdk.ProcessInstanceCallHierarchyEntry.html">ProcessInstanceCallHierarchyEntry</a>&gt;&gt;</dt>
   <dd></dd>
 </dl>
 
@@ -161,7 +161,8 @@ Returns the call hierarchy for a given process instance, showing its ancestry up
 
 
 
-<h4 class="section" id="Camunda_Orchestration_Sdk_CamundaClient_GetProcessInstanceCallHierarchyAsync_Camunda_Orchestration_Sdk_ProcessInstanceKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken__examples">Examples</h4>
+<h4 class="section" id="Camunda_Orchestration_Sdk_CamundaClient_GetProcessInstanceCallHierarchyAsync_Camunda_Orchestration_Sdk_ProcessInstanceKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Collections_Generic_List_Camunda_Orchestration_Sdk_ProcessInstanceCallHierarchyEntry___System_Threading_CancellationToken__examples">Examples</h4>
+<p><b>Example:</b></p>
 <pre><code class="lang-csharp">public static async Task GetProcessInstanceCallHierarchyExample(ProcessInstanceKey processInstanceKey)
 {
     using var client = CamundaClient.Create();
@@ -169,11 +170,11 @@ Returns the call hierarchy for a given process instance, showing its ancestry up
     var result = await client.GetProcessInstanceCallHierarchyAsync(
         processInstanceKey);
 
-    Console.WriteLine($&quot;Call hierarchy: {result}&quot;);
-}
-</code></pre>
+    Console.WriteLine($"Call hierarchy: {result}");
+}</code></pre>
 
-<h4 class="section" id="Camunda_Orchestration_Sdk_CamundaClient_GetProcessInstanceCallHierarchyAsync_Camunda_Orchestration_Sdk_ProcessInstanceKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken__remarks">Remarks</h4>
+
+<h4 class="section" id="Camunda_Orchestration_Sdk_CamundaClient_GetProcessInstanceCallHierarchyAsync_Camunda_Orchestration_Sdk_ProcessInstanceKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Collections_Generic_List_Camunda_Orchestration_Sdk_ProcessInstanceCallHierarchyEntry___System_Threading_CancellationToken__remarks">Remarks</h4>
 <div class="markdown level1 remarks"><p>Operation: getProcessInstanceCallHierarchy</p>
 <p><b>Example:</b></p>
 <pre><code class="lang-csharp">public static async Task GetProcessInstanceCallHierarchyExample(ProcessInstanceKey processInstanceKey)

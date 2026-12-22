@@ -15421,15 +15421,15 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionAsync
   fullName: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionAsync
   nameWithType: CamundaClient.GetDecisionDefinitionAsync
-- uid: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionXmlAsync(Camunda.Orchestration.Sdk.DecisionDefinitionKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Object},System.Threading.CancellationToken)
-  name: GetDecisionDefinitionXmlAsync(DecisionDefinitionKey, ConsistencyOptions<object>?, CancellationToken)
-  href: api/Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionXmlAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetDecisionDefinitionXmlAsync_Camunda_Orchestration_Sdk_DecisionDefinitionKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken_
-  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionXmlAsync(Camunda.Orchestration.Sdk.DecisionDefinitionKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Object},System.Threading.CancellationToken)
-  name.vb: GetDecisionDefinitionXmlAsync(DecisionDefinitionKey, ConsistencyOptions(Of Object), CancellationToken)
-  fullName: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionXmlAsync(Camunda.Orchestration.Sdk.DecisionDefinitionKey, Camunda.Orchestration.Sdk.ConsistencyOptions<object>?, System.Threading.CancellationToken)
-  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionXmlAsync(Camunda.Orchestration.Sdk.DecisionDefinitionKey, Camunda.Orchestration.Sdk.ConsistencyOptions(Of Object), System.Threading.CancellationToken)
-  nameWithType: CamundaClient.GetDecisionDefinitionXmlAsync(DecisionDefinitionKey, ConsistencyOptions<object>?, CancellationToken)
-  nameWithType.vb: CamundaClient.GetDecisionDefinitionXmlAsync(DecisionDefinitionKey, ConsistencyOptions(Of Object), CancellationToken)
+- uid: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionXmlAsync(Camunda.Orchestration.Sdk.DecisionDefinitionKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.String},System.Threading.CancellationToken)
+  name: GetDecisionDefinitionXmlAsync(DecisionDefinitionKey, ConsistencyOptions<string>?, CancellationToken)
+  href: api/Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionXmlAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetDecisionDefinitionXmlAsync_Camunda_Orchestration_Sdk_DecisionDefinitionKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_String__System_Threading_CancellationToken_
+  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionXmlAsync(Camunda.Orchestration.Sdk.DecisionDefinitionKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.String},System.Threading.CancellationToken)
+  name.vb: GetDecisionDefinitionXmlAsync(DecisionDefinitionKey, ConsistencyOptions(Of String), CancellationToken)
+  fullName: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionXmlAsync(Camunda.Orchestration.Sdk.DecisionDefinitionKey, Camunda.Orchestration.Sdk.ConsistencyOptions<string>?, System.Threading.CancellationToken)
+  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionXmlAsync(Camunda.Orchestration.Sdk.DecisionDefinitionKey, Camunda.Orchestration.Sdk.ConsistencyOptions(Of String), System.Threading.CancellationToken)
+  nameWithType: CamundaClient.GetDecisionDefinitionXmlAsync(DecisionDefinitionKey, ConsistencyOptions<string>?, CancellationToken)
+  nameWithType.vb: CamundaClient.GetDecisionDefinitionXmlAsync(DecisionDefinitionKey, ConsistencyOptions(Of String), CancellationToken)
 - uid: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionXmlAsync*
   name: GetDecisionDefinitionXmlAsync
   href: api/Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionXmlAsync.html
@@ -15466,15 +15466,15 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsAsync
   fullName: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsAsync
   nameWithType: CamundaClient.GetDecisionRequirementsAsync
-- uid: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync(Camunda.Orchestration.Sdk.DecisionRequirementsKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Object},System.Threading.CancellationToken)
-  name: GetDecisionRequirementsXmlAsync(DecisionRequirementsKey, ConsistencyOptions<object>?, CancellationToken)
-  href: api/Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetDecisionRequirementsXmlAsync_Camunda_Orchestration_Sdk_DecisionRequirementsKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken_
-  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync(Camunda.Orchestration.Sdk.DecisionRequirementsKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Object},System.Threading.CancellationToken)
-  name.vb: GetDecisionRequirementsXmlAsync(DecisionRequirementsKey, ConsistencyOptions(Of Object), CancellationToken)
-  fullName: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync(Camunda.Orchestration.Sdk.DecisionRequirementsKey, Camunda.Orchestration.Sdk.ConsistencyOptions<object>?, System.Threading.CancellationToken)
-  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync(Camunda.Orchestration.Sdk.DecisionRequirementsKey, Camunda.Orchestration.Sdk.ConsistencyOptions(Of Object), System.Threading.CancellationToken)
-  nameWithType: CamundaClient.GetDecisionRequirementsXmlAsync(DecisionRequirementsKey, ConsistencyOptions<object>?, CancellationToken)
-  nameWithType.vb: CamundaClient.GetDecisionRequirementsXmlAsync(DecisionRequirementsKey, ConsistencyOptions(Of Object), CancellationToken)
+- uid: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync(Camunda.Orchestration.Sdk.DecisionRequirementsKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.String},System.Threading.CancellationToken)
+  name: GetDecisionRequirementsXmlAsync(DecisionRequirementsKey, ConsistencyOptions<string>?, CancellationToken)
+  href: api/Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetDecisionRequirementsXmlAsync_Camunda_Orchestration_Sdk_DecisionRequirementsKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_String__System_Threading_CancellationToken_
+  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync(Camunda.Orchestration.Sdk.DecisionRequirementsKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.String},System.Threading.CancellationToken)
+  name.vb: GetDecisionRequirementsXmlAsync(DecisionRequirementsKey, ConsistencyOptions(Of String), CancellationToken)
+  fullName: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync(Camunda.Orchestration.Sdk.DecisionRequirementsKey, Camunda.Orchestration.Sdk.ConsistencyOptions<string>?, System.Threading.CancellationToken)
+  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync(Camunda.Orchestration.Sdk.DecisionRequirementsKey, Camunda.Orchestration.Sdk.ConsistencyOptions(Of String), System.Threading.CancellationToken)
+  nameWithType: CamundaClient.GetDecisionRequirementsXmlAsync(DecisionRequirementsKey, ConsistencyOptions<string>?, CancellationToken)
+  nameWithType.vb: CamundaClient.GetDecisionRequirementsXmlAsync(DecisionRequirementsKey, ConsistencyOptions(Of String), CancellationToken)
 - uid: Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync*
   name: GetDecisionRequirementsXmlAsync
   href: api/Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync.html
@@ -15802,15 +15802,15 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionStatisticsAsync
   fullName: Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionStatisticsAsync
   nameWithType: CamundaClient.GetProcessDefinitionStatisticsAsync
-- uid: Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionXmlAsync(Camunda.Orchestration.Sdk.ProcessDefinitionKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Object},System.Threading.CancellationToken)
-  name: GetProcessDefinitionXmlAsync(ProcessDefinitionKey, ConsistencyOptions<object>?, CancellationToken)
-  href: api/Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionXmlAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetProcessDefinitionXmlAsync_Camunda_Orchestration_Sdk_ProcessDefinitionKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken_
-  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionXmlAsync(Camunda.Orchestration.Sdk.ProcessDefinitionKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Object},System.Threading.CancellationToken)
-  name.vb: GetProcessDefinitionXmlAsync(ProcessDefinitionKey, ConsistencyOptions(Of Object), CancellationToken)
-  fullName: Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionXmlAsync(Camunda.Orchestration.Sdk.ProcessDefinitionKey, Camunda.Orchestration.Sdk.ConsistencyOptions<object>?, System.Threading.CancellationToken)
-  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionXmlAsync(Camunda.Orchestration.Sdk.ProcessDefinitionKey, Camunda.Orchestration.Sdk.ConsistencyOptions(Of Object), System.Threading.CancellationToken)
-  nameWithType: CamundaClient.GetProcessDefinitionXmlAsync(ProcessDefinitionKey, ConsistencyOptions<object>?, CancellationToken)
-  nameWithType.vb: CamundaClient.GetProcessDefinitionXmlAsync(ProcessDefinitionKey, ConsistencyOptions(Of Object), CancellationToken)
+- uid: Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionXmlAsync(Camunda.Orchestration.Sdk.ProcessDefinitionKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.String},System.Threading.CancellationToken)
+  name: GetProcessDefinitionXmlAsync(ProcessDefinitionKey, ConsistencyOptions<string>?, CancellationToken)
+  href: api/Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionXmlAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetProcessDefinitionXmlAsync_Camunda_Orchestration_Sdk_ProcessDefinitionKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_String__System_Threading_CancellationToken_
+  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionXmlAsync(Camunda.Orchestration.Sdk.ProcessDefinitionKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.String},System.Threading.CancellationToken)
+  name.vb: GetProcessDefinitionXmlAsync(ProcessDefinitionKey, ConsistencyOptions(Of String), CancellationToken)
+  fullName: Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionXmlAsync(Camunda.Orchestration.Sdk.ProcessDefinitionKey, Camunda.Orchestration.Sdk.ConsistencyOptions<string>?, System.Threading.CancellationToken)
+  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionXmlAsync(Camunda.Orchestration.Sdk.ProcessDefinitionKey, Camunda.Orchestration.Sdk.ConsistencyOptions(Of String), System.Threading.CancellationToken)
+  nameWithType: CamundaClient.GetProcessDefinitionXmlAsync(ProcessDefinitionKey, ConsistencyOptions<string>?, CancellationToken)
+  nameWithType.vb: CamundaClient.GetProcessDefinitionXmlAsync(ProcessDefinitionKey, ConsistencyOptions(Of String), CancellationToken)
 - uid: Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionXmlAsync*
   name: GetProcessDefinitionXmlAsync
   href: api/Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionXmlAsync.html
@@ -15832,15 +15832,15 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceAsync
   fullName: Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceAsync
   nameWithType: CamundaClient.GetProcessInstanceAsync
-- uid: Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync(Camunda.Orchestration.Sdk.ProcessInstanceKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Object},System.Threading.CancellationToken)
-  name: GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey, ConsistencyOptions<object>?, CancellationToken)
-  href: api/Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetProcessInstanceCallHierarchyAsync_Camunda_Orchestration_Sdk_ProcessInstanceKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken_
-  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync(Camunda.Orchestration.Sdk.ProcessInstanceKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Object},System.Threading.CancellationToken)
-  name.vb: GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey, ConsistencyOptions(Of Object), CancellationToken)
-  fullName: Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync(Camunda.Orchestration.Sdk.ProcessInstanceKey, Camunda.Orchestration.Sdk.ConsistencyOptions<object>?, System.Threading.CancellationToken)
-  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync(Camunda.Orchestration.Sdk.ProcessInstanceKey, Camunda.Orchestration.Sdk.ConsistencyOptions(Of Object), System.Threading.CancellationToken)
-  nameWithType: CamundaClient.GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey, ConsistencyOptions<object>?, CancellationToken)
-  nameWithType.vb: CamundaClient.GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey, ConsistencyOptions(Of Object), CancellationToken)
+- uid: Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync(Camunda.Orchestration.Sdk.ProcessInstanceKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Collections.Generic.List{Camunda.Orchestration.Sdk.ProcessInstanceCallHierarchyEntry}},System.Threading.CancellationToken)
+  name: GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey, ConsistencyOptions<List<ProcessInstanceCallHierarchyEntry>>?, CancellationToken)
+  href: api/Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetProcessInstanceCallHierarchyAsync_Camunda_Orchestration_Sdk_ProcessInstanceKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Collections_Generic_List_Camunda_Orchestration_Sdk_ProcessInstanceCallHierarchyEntry___System_Threading_CancellationToken_
+  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync(Camunda.Orchestration.Sdk.ProcessInstanceKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Collections.Generic.List{Camunda.Orchestration.Sdk.ProcessInstanceCallHierarchyEntry}},System.Threading.CancellationToken)
+  name.vb: GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey, ConsistencyOptions(Of List(Of ProcessInstanceCallHierarchyEntry)), CancellationToken)
+  fullName: Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync(Camunda.Orchestration.Sdk.ProcessInstanceKey, Camunda.Orchestration.Sdk.ConsistencyOptions<System.Collections.Generic.List<Camunda.Orchestration.Sdk.ProcessInstanceCallHierarchyEntry>>?, System.Threading.CancellationToken)
+  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync(Camunda.Orchestration.Sdk.ProcessInstanceKey, Camunda.Orchestration.Sdk.ConsistencyOptions(Of System.Collections.Generic.List(Of Camunda.Orchestration.Sdk.ProcessInstanceCallHierarchyEntry)), System.Threading.CancellationToken)
+  nameWithType: CamundaClient.GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey, ConsistencyOptions<List<ProcessInstanceCallHierarchyEntry>>?, CancellationToken)
+  nameWithType.vb: CamundaClient.GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey, ConsistencyOptions(Of List(Of ProcessInstanceCallHierarchyEntry)), CancellationToken)
 - uid: Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync*
   name: GetProcessInstanceCallHierarchyAsync
   href: api/Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync.html
@@ -15937,15 +15937,15 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CamundaClient.GetResourceAsync
   fullName: Camunda.Orchestration.Sdk.CamundaClient.GetResourceAsync
   nameWithType: CamundaClient.GetResourceAsync
-- uid: Camunda.Orchestration.Sdk.CamundaClient.GetResourceContentAsync(Camunda.Orchestration.Sdk.ResourceKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Object},System.Threading.CancellationToken)
-  name: GetResourceContentAsync(ResourceKey, ConsistencyOptions<object>?, CancellationToken)
-  href: api/Camunda.Orchestration.Sdk.CamundaClient.GetResourceContentAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetResourceContentAsync_Camunda_Orchestration_Sdk_ResourceKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken_
-  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.GetResourceContentAsync(Camunda.Orchestration.Sdk.ResourceKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Object},System.Threading.CancellationToken)
-  name.vb: GetResourceContentAsync(ResourceKey, ConsistencyOptions(Of Object), CancellationToken)
-  fullName: Camunda.Orchestration.Sdk.CamundaClient.GetResourceContentAsync(Camunda.Orchestration.Sdk.ResourceKey, Camunda.Orchestration.Sdk.ConsistencyOptions<object>?, System.Threading.CancellationToken)
-  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.GetResourceContentAsync(Camunda.Orchestration.Sdk.ResourceKey, Camunda.Orchestration.Sdk.ConsistencyOptions(Of Object), System.Threading.CancellationToken)
-  nameWithType: CamundaClient.GetResourceContentAsync(ResourceKey, ConsistencyOptions<object>?, CancellationToken)
-  nameWithType.vb: CamundaClient.GetResourceContentAsync(ResourceKey, ConsistencyOptions(Of Object), CancellationToken)
+- uid: Camunda.Orchestration.Sdk.CamundaClient.GetResourceContentAsync(Camunda.Orchestration.Sdk.ResourceKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Collections.Generic.Dictionary{System.String,System.Object}},System.Threading.CancellationToken)
+  name: GetResourceContentAsync(ResourceKey, ConsistencyOptions<Dictionary<string, object>>?, CancellationToken)
+  href: api/Camunda.Orchestration.Sdk.CamundaClient.GetResourceContentAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetResourceContentAsync_Camunda_Orchestration_Sdk_ResourceKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Collections_Generic_Dictionary_System_String_System_Object___System_Threading_CancellationToken_
+  commentId: M:Camunda.Orchestration.Sdk.CamundaClient.GetResourceContentAsync(Camunda.Orchestration.Sdk.ResourceKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Collections.Generic.Dictionary{System.String,System.Object}},System.Threading.CancellationToken)
+  name.vb: GetResourceContentAsync(ResourceKey, ConsistencyOptions(Of Dictionary(Of String, Object)), CancellationToken)
+  fullName: Camunda.Orchestration.Sdk.CamundaClient.GetResourceContentAsync(Camunda.Orchestration.Sdk.ResourceKey, Camunda.Orchestration.Sdk.ConsistencyOptions<System.Collections.Generic.Dictionary<string, object>>?, System.Threading.CancellationToken)
+  fullName.vb: Camunda.Orchestration.Sdk.CamundaClient.GetResourceContentAsync(Camunda.Orchestration.Sdk.ResourceKey, Camunda.Orchestration.Sdk.ConsistencyOptions(Of System.Collections.Generic.Dictionary(Of String, Object)), System.Threading.CancellationToken)
+  nameWithType: CamundaClient.GetResourceContentAsync(ResourceKey, ConsistencyOptions<Dictionary<string, object>>?, CancellationToken)
+  nameWithType.vb: CamundaClient.GetResourceContentAsync(ResourceKey, ConsistencyOptions(Of Dictionary(Of String, Object)), CancellationToken)
 - uid: Camunda.Orchestration.Sdk.CamundaClient.GetResourceContentAsync*
   name: GetResourceContentAsync
   href: api/Camunda.Orchestration.Sdk.CamundaClient.GetResourceContentAsync.html

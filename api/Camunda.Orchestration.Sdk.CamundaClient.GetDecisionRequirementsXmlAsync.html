@@ -126,8 +126,8 @@
 
 <a id="Camunda_Orchestration_Sdk_CamundaClient_GetDecisionRequirementsXmlAsync_" data-uid="Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync*" data-overload></a>
 
-<h3 id="Camunda_Orchestration_Sdk_CamundaClient_GetDecisionRequirementsXmlAsync_Camunda_Orchestration_Sdk_DecisionRequirementsKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken_" data-uid="Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync(Camunda.Orchestration.Sdk.DecisionRequirementsKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.Object},System.Threading.CancellationToken)">
-  <span dir="auto">GetDecisionRequirementsXmlAsync(DecisionRequirementsKey, ConsistencyOptions&lt;object&gt;?, CancellationToken)</span>
+<h3 id="Camunda_Orchestration_Sdk_CamundaClient_GetDecisionRequirementsXmlAsync_Camunda_Orchestration_Sdk_DecisionRequirementsKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_String__System_Threading_CancellationToken_" data-uid="Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync(Camunda.Orchestration.Sdk.DecisionRequirementsKey,Camunda.Orchestration.Sdk.ConsistencyOptions{System.String},System.Threading.CancellationToken)">
+  <span dir="auto">GetDecisionRequirementsXmlAsync(DecisionRequirementsKey, ConsistencyOptions&lt;string&gt;?, CancellationToken)</span>
   <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Generated/CamundaClient.Generated.cs/#L4129"><i class="bi bi-code-slash"></i></a>
 </h3>
 
@@ -137,14 +137,14 @@ Returns decision requirements as XML.</p>
 <div class="markdown level1 conceptual"></div>
 
 <div class="codewrapper">
-  <pre><code class="lang-csharp hljs">public Task&lt;object&gt; GetDecisionRequirementsXmlAsync(DecisionRequirementsKey decisionRequirementsKey, ConsistencyOptions&lt;object&gt;? consistency = null, CancellationToken ct = default)</code></pre>
+  <pre><code class="lang-csharp hljs">public Task&lt;string&gt; GetDecisionRequirementsXmlAsync(DecisionRequirementsKey decisionRequirementsKey, ConsistencyOptions&lt;string&gt;? consistency = null, CancellationToken ct = default)</code></pre>
 </div>
 
 <h4 class="section">Parameters</h4>
 <dl class="parameters">
   <dt><code>decisionRequirementsKey</code> <a class="xref" href="Camunda.Orchestration.Sdk.DecisionRequirementsKey.html">DecisionRequirementsKey</a></dt>
   <dd></dd>
-  <dt><code>consistency</code> <a class="xref" href="Camunda.Orchestration.Sdk.ConsistencyOptions-1.html">ConsistencyOptions</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a>&gt;</dt>
+  <dt><code>consistency</code> <a class="xref" href="Camunda.Orchestration.Sdk.ConsistencyOptions-1.html">ConsistencyOptions</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>&gt;</dt>
   <dd></dd>
   <dt><code>ct</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
   <dd></dd>
@@ -152,7 +152,7 @@ Returns decision requirements as XML.</p>
 
 <h4 class="section">Returns</h4>
 <dl class="parameters">
-  <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task-1">Task</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a>&gt;</dt>
+  <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task-1">Task</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>&gt;</dt>
   <dd></dd>
 </dl>
 
@@ -161,7 +161,8 @@ Returns decision requirements as XML.</p>
 
 
 
-<h4 class="section" id="Camunda_Orchestration_Sdk_CamundaClient_GetDecisionRequirementsXmlAsync_Camunda_Orchestration_Sdk_DecisionRequirementsKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken__examples">Examples</h4>
+<h4 class="section" id="Camunda_Orchestration_Sdk_CamundaClient_GetDecisionRequirementsXmlAsync_Camunda_Orchestration_Sdk_DecisionRequirementsKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_String__System_Threading_CancellationToken__examples">Examples</h4>
+<p><b>Example:</b></p>
 <pre><code class="lang-csharp">public static async Task GetDecisionRequirementsXmlExample(DecisionRequirementsKey decisionRequirementsKey)
 {
     using var client = CamundaClient.Create();
@@ -169,11 +170,11 @@ Returns decision requirements as XML.</p>
     var result = await client.GetDecisionRequirementsXmlAsync(
         decisionRequirementsKey);
 
-    Console.WriteLine($&quot;XML: {result}&quot;);
-}
-</code></pre>
+    Console.WriteLine($"XML: {result}");
+}</code></pre>
 
-<h4 class="section" id="Camunda_Orchestration_Sdk_CamundaClient_GetDecisionRequirementsXmlAsync_Camunda_Orchestration_Sdk_DecisionRequirementsKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken__remarks">Remarks</h4>
+
+<h4 class="section" id="Camunda_Orchestration_Sdk_CamundaClient_GetDecisionRequirementsXmlAsync_Camunda_Orchestration_Sdk_DecisionRequirementsKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_String__System_Threading_CancellationToken__remarks">Remarks</h4>
 <div class="markdown level1 remarks"><p>Operation: getDecisionRequirementsXML</p>
 <p><b>Example:</b></p>
 <pre><code class="lang-csharp">public static async Task GetDecisionRequirementsXmlExample(DecisionRequirementsKey decisionRequirementsKey)

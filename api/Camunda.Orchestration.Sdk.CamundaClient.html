@@ -938,7 +938,7 @@ Returns a decision definition by key.</p>
 </dd>
   </dl>
   <dl class="jumplist">
-    <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionXmlAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetDecisionDefinitionXmlAsync_Camunda_Orchestration_Sdk_DecisionDefinitionKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken_">GetDecisionDefinitionXmlAsync(DecisionDefinitionKey, ConsistencyOptions&lt;object&gt;?, CancellationToken)</a></dt>
+    <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.GetDecisionDefinitionXmlAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetDecisionDefinitionXmlAsync_Camunda_Orchestration_Sdk_DecisionDefinitionKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_String__System_Threading_CancellationToken_">GetDecisionDefinitionXmlAsync(DecisionDefinitionKey, ConsistencyOptions&lt;string&gt;?, CancellationToken)</a></dt>
     <dd><p>Get decision definition XML
 Returns decision definition as XML.</p>
 </dd>
@@ -956,7 +956,7 @@ Returns Decision Requirements as JSON.</p>
 </dd>
   </dl>
   <dl class="jumplist">
-    <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetDecisionRequirementsXmlAsync_Camunda_Orchestration_Sdk_DecisionRequirementsKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken_">GetDecisionRequirementsXmlAsync(DecisionRequirementsKey, ConsistencyOptions&lt;object&gt;?, CancellationToken)</a></dt>
+    <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.GetDecisionRequirementsXmlAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetDecisionRequirementsXmlAsync_Camunda_Orchestration_Sdk_DecisionRequirementsKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_String__System_Threading_CancellationToken_">GetDecisionRequirementsXmlAsync(DecisionRequirementsKey, ConsistencyOptions&lt;string&gt;?, CancellationToken)</a></dt>
     <dd><p>Get decision requirements XML
 Returns decision requirements as XML.</p>
 </dd>
@@ -1106,7 +1106,7 @@ Get statistics about elements in currently running process instances by process 
 </dd>
   </dl>
   <dl class="jumplist">
-    <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionXmlAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetProcessDefinitionXmlAsync_Camunda_Orchestration_Sdk_ProcessDefinitionKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken_">GetProcessDefinitionXmlAsync(ProcessDefinitionKey, ConsistencyOptions&lt;object&gt;?, CancellationToken)</a></dt>
+    <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.GetProcessDefinitionXmlAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetProcessDefinitionXmlAsync_Camunda_Orchestration_Sdk_ProcessDefinitionKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_String__System_Threading_CancellationToken_">GetProcessDefinitionXmlAsync(ProcessDefinitionKey, ConsistencyOptions&lt;string&gt;?, CancellationToken)</a></dt>
     <dd><p>Get process definition XML
 Returns process definition as XML.</p>
 </dd>
@@ -1118,7 +1118,7 @@ Get the process instance by the process instance key.</p>
 </dd>
   </dl>
   <dl class="jumplist">
-    <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetProcessInstanceCallHierarchyAsync_Camunda_Orchestration_Sdk_ProcessInstanceKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken_">GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey, ConsistencyOptions&lt;object&gt;?, CancellationToken)</a></dt>
+    <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.GetProcessInstanceCallHierarchyAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetProcessInstanceCallHierarchyAsync_Camunda_Orchestration_Sdk_ProcessInstanceKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Collections_Generic_List_Camunda_Orchestration_Sdk_ProcessInstanceCallHierarchyEntry___System_Threading_CancellationToken_">GetProcessInstanceCallHierarchyAsync(ProcessInstanceKey, ConsistencyOptions&lt;List&lt;ProcessInstanceCallHierarchyEntry&gt;&gt;?, CancellationToken)</a></dt>
     <dd><p>Get call hierarchy
 Returns the call hierarchy for a given process instance, showing its ancestry up to the root instance.</p>
 </dd>
@@ -1168,7 +1168,7 @@ respective APIs.
 </dd>
   </dl>
   <dl class="jumplist">
-    <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.GetResourceContentAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetResourceContentAsync_Camunda_Orchestration_Sdk_ResourceKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Object__System_Threading_CancellationToken_">GetResourceContentAsync(ResourceKey, ConsistencyOptions&lt;object&gt;?, CancellationToken)</a></dt>
+    <dt><a class="xref" href="Camunda.Orchestration.Sdk.CamundaClient.GetResourceContentAsync.html#Camunda_Orchestration_Sdk_CamundaClient_GetResourceContentAsync_Camunda_Orchestration_Sdk_ResourceKey_Camunda_Orchestration_Sdk_ConsistencyOptions_System_Collections_Generic_Dictionary_System_String_System_Object___System_Threading_CancellationToken_">GetResourceContentAsync(ResourceKey, ConsistencyOptions&lt;Dictionary&lt;string, object&gt;&gt;?, CancellationToken)</a></dt>
     <dd><p>Get RPA resource content (deprecated)
 <strong>Deprecated</strong> — use <code>/resources/{resourceKey}/content/binary</code> instead, which supports all
 resource types and returns content as binary (octet-stream).</p>
