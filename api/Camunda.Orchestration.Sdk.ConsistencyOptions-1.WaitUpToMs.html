@@ -98,7 +98,7 @@
 
 <h1 id="Camunda_Orchestration_Sdk_ConsistencyOptions_1_WaitUpToMs_" data-uid="Camunda.Orchestration.Sdk.ConsistencyOptions`1.WaitUpToMs*" class="text-break">
   <span dir="auto">Property WaitUpToMs</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/EventualPoller.cs/#L14"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/EventualPoller.cs/#L17"><i class="bi bi-code-slash"></i></a>
 </h1>
 
 <div class="facts text-secondary">
@@ -128,11 +128,14 @@
 
 <h3 id="Camunda_Orchestration_Sdk_ConsistencyOptions_1_WaitUpToMs" data-uid="Camunda.Orchestration.Sdk.ConsistencyOptions`1.WaitUpToMs">
   <span dir="auto">WaitUpToMs</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/EventualPoller.cs/#L14"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/EventualPoller.cs/#L17"><i class="bi bi-code-slash"></i></a>
 </h3>
 
 <div class="markdown level1 summary"><p>Maximum time to wait for the data to become consistent, in milliseconds.
-Set to 0 to skip eventual consistency handling.</p>
+Set to 0 to skip eventual consistency handling.
+The budget bounds the whole call, including any in-flight request: an attempt still
+running when the budget runs out is cancelled and the call throws
+<a class="xref" href="Camunda.Orchestration.Sdk.EventualConsistencyTimeoutException.html">EventualConsistencyTimeoutException</a>.</p>
 </div>
 <div class="markdown level1 conceptual"></div>
 
@@ -160,7 +163,7 @@ Set to 0 to skip eventual consistency handling.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/EventualPoller.cs/#L14" class="edit-link">Edit this page</a>
+          <a href="https://github.com/camunda/orchestration-cluster-api-csharp/blob/main/src/Camunda.Orchestration.Sdk/Runtime/EventualPoller.cs/#L17" class="edit-link">Edit this page</a>
         </div>
 
 

@@ -181,7 +181,10 @@ If not set, any non-null response with items (where applicable) is accepted.</p>
   <dl class="jumplist">
     <dt><a class="xref" href="Camunda.Orchestration.Sdk.ConsistencyOptions-1.WaitUpToMs.html#Camunda_Orchestration_Sdk_ConsistencyOptions_1_WaitUpToMs">WaitUpToMs</a></dt>
     <dd><p>Maximum time to wait for the data to become consistent, in milliseconds.
-Set to 0 to skip eventual consistency handling.</p>
+Set to 0 to skip eventual consistency handling.
+The budget bounds the whole call, including any in-flight request: an attempt still
+running when the budget runs out is cancelled and the call throws
+<a class="xref" href="Camunda.Orchestration.Sdk.EventualConsistencyTimeoutException.html">EventualConsistencyTimeoutException</a>.</p>
 </dd>
   </dl>
 
