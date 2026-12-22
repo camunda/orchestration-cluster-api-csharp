@@ -1,3 +1,10 @@
+## [9.3.7](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v9.3.6...v9.3.7) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** update dependency yamldotnet to v18 [security] ([#770](https://github.com/camunda/orchestration-cluster-api-csharp/issues/770)) ([6a776c2](https://github.com/camunda/orchestration-cluster-api-csharp/commit/6a776c284d7fd2687ae4eaffeb0e0468b837820d))
+
 ## [9.3.6](https://github.com/camunda/orchestration-cluster-api-csharp/compare/v9.3.5...v9.3.6) (2026-12-15)
 
 
