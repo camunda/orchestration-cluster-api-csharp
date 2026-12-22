@@ -3365,7 +3365,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getAgentDefinition", true,
-                () => InvokeWithRetryAsync(() => SendAsync<AgentDefinitionResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getAgentDefinition", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<AgentDefinitionResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getAgentDefinition", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -3407,7 +3407,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getAgentInstance", true,
-                () => InvokeWithRetryAsync(() => SendAsync<AgentInstanceResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getAgentInstance", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<AgentInstanceResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getAgentInstance", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -3449,7 +3449,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getAuditLog", true,
-                () => InvokeWithRetryAsync(() => SendAsync<AuditLogResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getAuditLog", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<AuditLogResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getAuditLog", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -3530,7 +3530,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getAuthorization", true,
-                () => InvokeWithRetryAsync(() => SendAsync<AuthorizationResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getAuthorization", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<AuthorizationResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getAuthorization", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -3576,7 +3576,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getBatchOperation", true,
-                () => InvokeWithRetryAsync(() => SendAsync<BatchOperationResponse>(HttpMethod.Get, path, null, useRootServer: false, ct), "getBatchOperation", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<BatchOperationResponse>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getBatchOperation", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -3622,7 +3622,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getCase", true,
-                () => InvokeWithRetryAsync(() => SendAsync<CaseResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getCase", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<CaseResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getCase", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -3948,7 +3948,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getDecisionDefinition", true,
-                () => InvokeWithRetryAsync(() => SendAsync<DecisionDefinitionResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getDecisionDefinition", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<DecisionDefinitionResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getDecisionDefinition", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -3994,7 +3994,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getDecisionDefinitionXML", true,
-                () => InvokeWithRetryAsync(() => SendAsync<string>(HttpMethod.Get, path, null, useRootServer: false, ct), "getDecisionDefinitionXML", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<string>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getDecisionDefinitionXML", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4040,7 +4040,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getDecisionInstance", true,
-                () => InvokeWithRetryAsync(() => SendAsync<DecisionInstanceGetQueryResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getDecisionInstance", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<DecisionInstanceGetQueryResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getDecisionInstance", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4086,7 +4086,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getDecisionRequirements", true,
-                () => InvokeWithRetryAsync(() => SendAsync<DecisionRequirementsResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getDecisionRequirements", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<DecisionRequirementsResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getDecisionRequirements", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4132,7 +4132,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getDecisionRequirementsXML", true,
-                () => InvokeWithRetryAsync(() => SendAsync<string>(HttpMethod.Get, path, null, useRootServer: false, ct), "getDecisionRequirementsXML", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<string>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getDecisionRequirementsXML", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4221,7 +4221,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getElementInstance", true,
-                () => InvokeWithRetryAsync(() => SendAsync<ElementInstanceResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getElementInstance", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ElementInstanceResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getElementInstance", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4306,7 +4306,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getFormByKey", true,
-                () => InvokeWithRetryAsync(() => SendAsync<FormResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getFormByKey", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<FormResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getFormByKey", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4348,7 +4348,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getGlobalClusterVariable", true,
-                () => InvokeWithRetryAsync(() => SendAsync<ClusterVariableResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getGlobalClusterVariable", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ClusterVariableResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getGlobalClusterVariable", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4401,7 +4401,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getGlobalJobStatistics", true,
-                () => InvokeWithRetryAsync(() => SendAsync<GlobalJobStatisticsQueryResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getGlobalJobStatistics", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<GlobalJobStatisticsQueryResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getGlobalJobStatistics", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4447,7 +4447,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getGlobalTaskListener", true,
-                () => InvokeWithRetryAsync(() => SendAsync<GlobalTaskListenerResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getGlobalTaskListener", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<GlobalTaskListenerResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getGlobalTaskListener", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4489,7 +4489,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getGroup", true,
-                () => InvokeWithRetryAsync(() => SendAsync<GroupResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getGroup", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<GroupResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getGroup", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4625,7 +4625,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getIncident", true,
-                () => InvokeWithRetryAsync(() => SendAsync<IncidentResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getIncident", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<IncidentResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getIncident", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4678,7 +4678,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getJobErrorStatistics", false,
-                () => InvokeWithRetryAsync(() => SendAsync<JobErrorStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "getJobErrorStatistics", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<JobErrorStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "getJobErrorStatistics", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4733,7 +4733,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getJobTimeSeriesStatistics", false,
-                () => InvokeWithRetryAsync(() => SendAsync<JobTimeSeriesStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "getJobTimeSeriesStatistics", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<JobTimeSeriesStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "getJobTimeSeriesStatistics", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4786,7 +4786,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getJobTypeStatistics", false,
-                () => InvokeWithRetryAsync(() => SendAsync<JobTypeStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "getJobTypeStatistics", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<JobTypeStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "getJobTypeStatistics", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4839,7 +4839,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getJobWorkerStatistics", false,
-                () => InvokeWithRetryAsync(() => SendAsync<JobWorkerStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "getJobWorkerStatistics", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<JobWorkerStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "getJobWorkerStatistics", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4917,7 +4917,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getMappingRule", true,
-                () => InvokeWithRetryAsync(() => SendAsync<MappingRuleResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getMappingRule", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<MappingRuleResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getMappingRule", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -4963,7 +4963,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessDefinition", true,
-                () => InvokeWithRetryAsync(() => SendAsync<ProcessDefinitionResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessDefinition", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ProcessDefinitionResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getProcessDefinition", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5016,7 +5016,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessDefinitionInstanceStatistics", false,
-                () => InvokeWithRetryAsync(() => SendAsync<ProcessDefinitionInstanceStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "getProcessDefinitionInstanceStatistics", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ProcessDefinitionInstanceStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "getProcessDefinitionInstanceStatistics", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5082,7 +5082,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessDefinitionInstanceVersionStatistics", false,
-                () => InvokeWithRetryAsync(() => SendAsync<ProcessDefinitionInstanceVersionStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "getProcessDefinitionInstanceVersionStatistics", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ProcessDefinitionInstanceVersionStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "getProcessDefinitionInstanceVersionStatistics", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5135,7 +5135,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessDefinitionMessageSubscriptionStatistics", false,
-                () => InvokeWithRetryAsync(() => SendAsync<ProcessDefinitionMessageSubscriptionStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "getProcessDefinitionMessageSubscriptionStatistics", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ProcessDefinitionMessageSubscriptionStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "getProcessDefinitionMessageSubscriptionStatistics", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5189,7 +5189,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessDefinitionStatistics", false,
-                () => InvokeWithRetryAsync(() => SendAsync<ProcessDefinitionElementStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "getProcessDefinitionStatistics", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ProcessDefinitionElementStatisticsQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "getProcessDefinitionStatistics", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5235,7 +5235,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessDefinitionXML", true,
-                () => InvokeWithRetryAsync(() => SendAsync<string>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessDefinitionXML", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<string>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getProcessDefinitionXML", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5277,7 +5277,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessInstance", true,
-                () => InvokeWithRetryAsync(() => SendAsync<ProcessInstanceResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessInstance", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ProcessInstanceResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getProcessInstance", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5323,7 +5323,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessInstanceCallHierarchy", true,
-                () => InvokeWithRetryAsync(() => SendAsync<List<ProcessInstanceCallHierarchyEntry>>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessInstanceCallHierarchy", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<List<ProcessInstanceCallHierarchyEntry>>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getProcessInstanceCallHierarchy", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5375,7 +5375,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessInstanceSequenceFlows", true,
-                () => InvokeWithRetryAsync(() => SendAsync<ProcessInstanceSequenceFlowsQueryResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessInstanceSequenceFlows", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ProcessInstanceSequenceFlowsQueryResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getProcessInstanceSequenceFlows", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5427,7 +5427,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessInstanceStatistics", true,
-                () => InvokeWithRetryAsync(() => SendAsync<ProcessInstanceElementStatisticsQueryResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessInstanceStatistics", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ProcessInstanceElementStatisticsQueryResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getProcessInstanceStatistics", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5482,7 +5482,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessInstanceStatisticsByDefinition", false,
-                () => InvokeWithRetryAsync(() => SendAsync<IncidentProcessInstanceStatisticsByDefinitionQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "getProcessInstanceStatisticsByDefinition", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<IncidentProcessInstanceStatisticsByDefinitionQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "getProcessInstanceStatisticsByDefinition", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5536,7 +5536,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessInstanceStatisticsByError", false,
-                () => InvokeWithRetryAsync(() => SendAsync<IncidentProcessInstanceStatisticsByErrorQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "getProcessInstanceStatisticsByError", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<IncidentProcessInstanceStatisticsByErrorQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "getProcessInstanceStatisticsByError", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5588,7 +5588,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getProcessInstanceWaitStateStatistics", true,
-                () => InvokeWithRetryAsync(() => SendAsync<ProcessInstanceWaitStateStatisticsQueryResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getProcessInstanceWaitStateStatistics", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ProcessInstanceWaitStateStatisticsQueryResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getProcessInstanceWaitStateStatistics", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5636,7 +5636,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getResource", true,
-                () => InvokeWithRetryAsync(() => SendAsync<ResourceResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getResource", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ResourceResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getResource", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5686,7 +5686,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getResourceContent", true,
-                () => InvokeWithRetryAsync(() => SendAsync<Dictionary<string, object>>(HttpMethod.Get, path, null, useRootServer: false, ct), "getResourceContent", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<Dictionary<string, object>>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getResourceContent", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5734,7 +5734,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getResourceContentBinary", true,
-                () => InvokeWithRetryAsync(() => SendBinaryAsync(HttpMethod.Get, path, null, useRootServer: false, ct), "getResourceContentBinary", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendBinaryAsync(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getResourceContentBinary", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -5815,7 +5815,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getRole", true,
-                () => InvokeWithRetryAsync(() => SendAsync<RoleResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getRole", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<RoleResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getRole", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -6067,7 +6067,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getStartProcessForm", true,
-                () => InvokeWithRetryAsync(() => SendAsync<FormResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getStartProcessForm", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<FormResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getStartProcessForm", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -6184,7 +6184,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getTenant", true,
-                () => InvokeWithRetryAsync(() => SendAsync<TenantResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getTenant", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<TenantResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getTenant", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -6232,7 +6232,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getTenantClusterVariable", true,
-                () => InvokeWithRetryAsync(() => SendAsync<ClusterVariableResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getTenantClusterVariable", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ClusterVariableResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getTenantClusterVariable", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -6320,7 +6320,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getUsageMetrics", true,
-                () => InvokeWithRetryAsync(() => SendAsync<UsageMetricsResponse>(HttpMethod.Get, path, null, useRootServer: false, ct), "getUsageMetrics", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<UsageMetricsResponse>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getUsageMetrics", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -6362,7 +6362,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getUser", true,
-                () => InvokeWithRetryAsync(() => SendAsync<UserResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getUser", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<UserResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getUser", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -6404,7 +6404,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getUserTask", true,
-                () => InvokeWithRetryAsync(() => SendAsync<UserTaskResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getUserTask", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<UserTaskResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getUserTask", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -6448,7 +6448,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getUserTaskForm", true,
-                () => InvokeWithRetryAsync(() => SendAsync<FormResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getUserTaskForm", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<FormResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getUserTaskForm", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -6494,7 +6494,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getVariable", true,
-                () => InvokeWithRetryAsync(() => SendAsync<VariableResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getVariable", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<VariableResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getVariable", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -6542,7 +6542,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("getVariableHistoryItem", true,
-                () => InvokeWithRetryAsync(() => SendAsync<VariableHistoryItemResult>(HttpMethod.Get, path, null, useRootServer: false, ct), "getVariableHistoryItem", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<VariableHistoryItemResult>(HttpMethod.Get, path, null, useRootServer: false, attemptCt), "getVariableHistoryItem", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -7981,7 +7981,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchAgentDefinitions", false,
-                () => InvokeWithRetryAsync(() => SendAsync<AgentDefinitionSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchAgentDefinitions", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<AgentDefinitionSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchAgentDefinitions", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8059,7 +8059,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchAgentInstanceHistory", false,
-                () => InvokeWithRetryAsync(() => SendAsync<AgentInstanceHistorySearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchAgentInstanceHistory", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<AgentInstanceHistorySearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchAgentInstanceHistory", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8109,7 +8109,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchAgentInstances", false,
-                () => InvokeWithRetryAsync(() => SendAsync<AgentInstanceSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchAgentInstances", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<AgentInstanceSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchAgentInstances", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8161,7 +8161,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchAuditLogs", false,
-                () => InvokeWithRetryAsync(() => SendAsync<AuditLogSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchAuditLogs", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<AuditLogSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchAuditLogs", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8213,7 +8213,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchAuthorizations", false,
-                () => InvokeWithRetryAsync(() => SendAsync<AuthorizationSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchAuthorizations", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<AuthorizationSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchAuthorizations", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8265,7 +8265,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchBatchOperationItems", false,
-                () => InvokeWithRetryAsync(() => SendAsync<BatchOperationItemSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchBatchOperationItems", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<BatchOperationItemSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchBatchOperationItems", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8317,7 +8317,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchBatchOperations", false,
-                () => InvokeWithRetryAsync(() => SendAsync<BatchOperationSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchBatchOperations", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<BatchOperationSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchBatchOperations", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8390,7 +8390,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchCases", false,
-                () => InvokeWithRetryAsync(() => SendAsync<CaseSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchCases", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<CaseSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchCases", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8444,7 +8444,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchClientsForGroup", false,
-                () => InvokeWithRetryAsync(() => SendAsync<GroupClientSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchClientsForGroup", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<GroupClientSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchClientsForGroup", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8498,7 +8498,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchClientsForRole", false,
-                () => InvokeWithRetryAsync(() => SendAsync<RoleClientSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchClientsForRole", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<RoleClientSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchClientsForRole", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8552,7 +8552,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchClientsForTenant", false,
-                () => InvokeWithRetryAsync(() => SendAsync<TenantClientSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchClientsForTenant", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<TenantClientSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchClientsForTenant", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8605,7 +8605,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchClusterVariables", false,
-                () => InvokeWithRetryAsync(() => SendAsync<ClusterVariableSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchClusterVariables", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ClusterVariableSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchClusterVariables", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8657,7 +8657,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchCorrelatedMessageSubscriptions", false,
-                () => InvokeWithRetryAsync(() => SendAsync<CorrelatedMessageSubscriptionSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchCorrelatedMessageSubscriptions", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<CorrelatedMessageSubscriptionSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchCorrelatedMessageSubscriptions", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8709,7 +8709,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchDecisionDefinitions", false,
-                () => InvokeWithRetryAsync(() => SendAsync<DecisionDefinitionSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchDecisionDefinitions", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<DecisionDefinitionSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchDecisionDefinitions", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8761,7 +8761,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchDecisionInstances", false,
-                () => InvokeWithRetryAsync(() => SendAsync<DecisionInstanceSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchDecisionInstances", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<DecisionInstanceSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchDecisionInstances", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8813,7 +8813,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchDecisionRequirements", false,
-                () => InvokeWithRetryAsync(() => SendAsync<DecisionRequirementsSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchDecisionRequirements", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<DecisionRequirementsSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchDecisionRequirements", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8874,7 +8874,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchElementInstanceIncidents", false,
-                () => InvokeWithRetryAsync(() => SendAsync<IncidentSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchElementInstanceIncidents", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<IncidentSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchElementInstanceIncidents", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -8957,7 +8957,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchElementInstanceWaitStates", false,
-                () => InvokeWithRetryAsync(() => SendAsync<ElementInstanceWaitStateQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchElementInstanceWaitStates", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ElementInstanceWaitStateQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchElementInstanceWaitStates", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9009,7 +9009,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchElementInstances", false,
-                () => InvokeWithRetryAsync(() => SendAsync<ElementInstanceSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchElementInstances", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ElementInstanceSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchElementInstances", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9061,7 +9061,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchGlobalTaskListeners", false,
-                () => InvokeWithRetryAsync(() => SendAsync<GlobalTaskListenerSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchGlobalTaskListeners", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<GlobalTaskListenerSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchGlobalTaskListeners", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9115,7 +9115,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchGroupIdsForTenant", false,
-                () => InvokeWithRetryAsync(() => SendAsync<TenantGroupSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchGroupIdsForTenant", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<TenantGroupSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchGroupIdsForTenant", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9165,7 +9165,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchGroups", false,
-                () => InvokeWithRetryAsync(() => SendAsync<GroupSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchGroups", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<GroupSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchGroups", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9219,7 +9219,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchGroupsForRole", false,
-                () => InvokeWithRetryAsync(() => SendAsync<RoleGroupSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchGroupsForRole", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<RoleGroupSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchGroupsForRole", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9270,7 +9270,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchIncidents", false,
-                () => InvokeWithRetryAsync(() => SendAsync<IncidentSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchIncidents", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<IncidentSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchIncidents", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9320,7 +9320,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchJobs", false,
-                () => InvokeWithRetryAsync(() => SendAsync<JobSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchJobs", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<JobSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchJobs", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9373,7 +9373,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchMappingRule", false,
-                () => InvokeWithRetryAsync(() => SendAsync<MappingRuleSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchMappingRule", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<MappingRuleSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchMappingRule", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9427,7 +9427,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchMappingRulesForGroup", false,
-                () => InvokeWithRetryAsync(() => SendAsync<GroupMappingRuleSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchMappingRulesForGroup", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<GroupMappingRuleSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchMappingRulesForGroup", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9481,7 +9481,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchMappingRulesForRole", false,
-                () => InvokeWithRetryAsync(() => SendAsync<RoleMappingRuleSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchMappingRulesForRole", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<RoleMappingRuleSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchMappingRulesForRole", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9535,7 +9535,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchMappingRulesForTenant", false,
-                () => InvokeWithRetryAsync(() => SendAsync<TenantMappingRuleSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchMappingRulesForTenant", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<TenantMappingRuleSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchMappingRulesForTenant", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9600,7 +9600,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchMessageSubscriptions", false,
-                () => InvokeWithRetryAsync(() => SendAsync<MessageSubscriptionSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchMessageSubscriptions", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<MessageSubscriptionSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchMessageSubscriptions", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9652,7 +9652,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchOwnAuthorizations", false,
-                () => InvokeWithRetryAsync(() => SendAsync<OwnAuthorizationSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchOwnAuthorizations", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<OwnAuthorizationSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchOwnAuthorizations", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9706,7 +9706,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchProcessDefinitionVariableNames", false,
-                () => InvokeWithRetryAsync(() => SendAsync<ProcessDefinitionVariableNameSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchProcessDefinitionVariableNames", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ProcessDefinitionVariableNameSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchProcessDefinitionVariableNames", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9758,7 +9758,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchProcessDefinitions", false,
-                () => InvokeWithRetryAsync(() => SendAsync<ProcessDefinitionSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchProcessDefinitions", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ProcessDefinitionSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchProcessDefinitions", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9818,7 +9818,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchProcessInstanceIncidents", false,
-                () => InvokeWithRetryAsync(() => SendAsync<IncidentSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchProcessInstanceIncidents", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<IncidentSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchProcessInstanceIncidents", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9868,7 +9868,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchProcessInstances", false,
-                () => InvokeWithRetryAsync(() => SendAsync<ProcessInstanceSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchProcessInstances", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ProcessInstanceSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchProcessInstances", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9922,7 +9922,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchResources", false,
-                () => InvokeWithRetryAsync(() => SendAsync<ResourceSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchResources", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<ResourceSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchResources", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -9972,7 +9972,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchRoles", false,
-                () => InvokeWithRetryAsync(() => SendAsync<RoleSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchRoles", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<RoleSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchRoles", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -10026,7 +10026,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchRolesForGroup", false,
-                () => InvokeWithRetryAsync(() => SendAsync<GroupRoleSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchRolesForGroup", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<GroupRoleSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchRolesForGroup", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -10080,7 +10080,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchRolesForTenant", false,
-                () => InvokeWithRetryAsync(() => SendAsync<TenantRoleSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchRolesForTenant", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<TenantRoleSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchRolesForTenant", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -10130,7 +10130,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchTenants", false,
-                () => InvokeWithRetryAsync(() => SendAsync<TenantSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchTenants", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<TenantSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchTenants", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -10184,7 +10184,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchUserTaskAuditLogs", false,
-                () => InvokeWithRetryAsync(() => SendAsync<AuditLogSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchUserTaskAuditLogs", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<AuditLogSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchUserTaskAuditLogs", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -10246,7 +10246,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchUserTaskEffectiveVariables", false,
-                () => InvokeWithRetryAsync(() => SendAsync<VariableSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchUserTaskEffectiveVariables", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<VariableSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchUserTaskEffectiveVariables", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -10309,7 +10309,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchUserTaskVariables", false,
-                () => InvokeWithRetryAsync(() => SendAsync<VariableSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchUserTaskVariables", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<VariableSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchUserTaskVariables", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -10359,7 +10359,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchUserTasks", false,
-                () => InvokeWithRetryAsync(() => SendAsync<UserTaskSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchUserTasks", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<UserTaskSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchUserTasks", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -10409,7 +10409,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchUsers", false,
-                () => InvokeWithRetryAsync(() => SendAsync<UserSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchUsers", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<UserSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchUsers", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -10463,7 +10463,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchUsersForGroup", false,
-                () => InvokeWithRetryAsync(() => SendAsync<GroupUserSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchUsersForGroup", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<GroupUserSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchUsersForGroup", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -10517,7 +10517,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchUsersForRole", false,
-                () => InvokeWithRetryAsync(() => SendAsync<RoleUserSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchUsersForRole", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<RoleUserSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchUsersForRole", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -10571,7 +10571,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchUsersForTenant", false,
-                () => InvokeWithRetryAsync(() => SendAsync<TenantUserSearchResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchUsersForTenant", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<TenantUserSearchResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchUsersForTenant", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -10657,7 +10657,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchVariableHistory", false,
-                () => InvokeWithRetryAsync(() => SendAsync<VariableHistoryItemSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchVariableHistory", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<VariableHistoryItemSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchVariableHistory", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
@@ -10717,7 +10717,7 @@ public partial class CamundaClient
         if (consistency != null && consistency.WaitUpToMs > 0)
         {
             return await EventualPoller.PollAsync("searchVariables", false,
-                () => InvokeWithRetryAsync(() => SendAsync<VariableSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, ct), "searchVariables", false, ct),
+                attemptCt => InvokeWithRetryAsync(() => SendAsync<VariableSearchQueryResult>(HttpMethod.Post, path, body, useRootServer: false, attemptCt), "searchVariables", false, attemptCt),
                 consistency!, _logger, _timeProvider, ct);
         }
 
