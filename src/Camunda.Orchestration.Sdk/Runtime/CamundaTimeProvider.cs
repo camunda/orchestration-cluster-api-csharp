@@ -30,6 +30,7 @@ public sealed class CamundaTimeProvider : TimeProvider
     private readonly object _gate = new();
     private long _lastInnerTicks;
     private long _offsetTicks;
+    private long _slewCreditTicks;
 
     /// <summary>
     /// The default live clock: the system clock, made non-decreasing.
@@ -73,6 +74,11 @@ public sealed class CamundaTimeProvider : TimeProvider
                 // flight — the failure this class exists to avoid.
                 _offsetTicks += _lastInnerTicks - innerTicks;
             }
+            else if (_offsetTicks == 0)
+            {
+                // Converged: drop any leftover credit so it cannot pre-pay a future step.
+                _slewCreditTicks = 0;
+            }
             else if (_offsetTicks > 0)
             {
                 // ...but do not carry the correction forever, or reported time would stay
@@ -80,8 +86,16 @@ public sealed class CamundaTimeProvider : TimeProvider
                 // timestamps. Pay it back out of forward progress instead, the way NTP slews
                 // rather than steps: still strictly non-decreasing, still within a slice of
                 // the true rate, and converging back to the underlying clock.
-                var forwardTicks = innerTicks - _lastInnerTicks;
-                _offsetTicks -= Math.Min(_offsetTicks, forwardTicks / SlewDivisor);
+                // Accumulate forward progress and carry the sub-divisor remainder, so reads
+                // closer together than SlewDivisor ticks still repay the offset over time
+                // instead of each truncating to zero.
+                _slewCreditTicks += innerTicks - _lastInnerTicks;
+                var repay = _slewCreditTicks / SlewDivisor;
+                if (repay > 0)
+                {
+                    _slewCreditTicks -= repay * SlewDivisor;
+                    _offsetTicks -= Math.Min(_offsetTicks, repay);
+                }
             }
 
             _lastInnerTicks = innerTicks;
