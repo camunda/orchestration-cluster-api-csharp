@@ -4,7 +4,7 @@
     "release": "semantic-release"
   },
   "devDependencies": {
-    "@camunda8/sdk-infra": "2.15.4",
+    "@camunda8/sdk-infra": "2.15.5",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@semantic-release/exec": "7.1.0",
