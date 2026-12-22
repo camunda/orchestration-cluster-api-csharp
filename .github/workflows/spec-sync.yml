@@ -31,7 +31,7 @@ jobs:
       contents: read
       pull-requests: read    # is a sync branch's PR still open?
       id-token: write        # mint GitHub OIDC token for Vault JWT auth (publish job)
-    uses: camunda/sdk-infra/.github/workflows/sdk-spec-sync.yml@1c5d205bc99a9845468de935a6a0891231cd2042 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-spec-sync.yml@62273553be40389aa99fd3c1ebe5ae42e5296a0a # v1
     secrets:
       VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
       VAULT_JWT_PATH: ${{ secrets.VAULT_JWT_PATH }}
