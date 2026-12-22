@@ -42,7 +42,7 @@ internal static class ClientExamples
 
         Console.WriteLine($"Cluster size: {topology.ClusterSize}");
         Console.WriteLine($"Partitions: {topology.PartitionsCount}");
-        foreach (var broker in topology.Brokers)
+        foreach (var broker in topology.Brokers ?? [])
         {
             Console.WriteLine($"  Broker {broker.NodeId}: {broker.Host}:{broker.Port}");
         }

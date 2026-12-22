@@ -149,7 +149,7 @@ internal static class TypedVariableSearch
     public sealed class VariableCollector
     {
         private readonly HashSet<string> _queryNames;
-        private readonly Dictionary<string, string> _chosenValues = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string?> _chosenValues = new(StringComparer.Ordinal);
         private readonly Dictionary<string, HashSet<string>> _scopesSeen = new(StringComparer.Ordinal);
 
         /// <summary>Create a collector scoped to the declared query names.</summary>
@@ -178,7 +178,9 @@ internal static class TypedVariableSearch
                     _scopesSeen[name] = scopes;
                 }
 
-                scopes.Add(item.ScopeKey.ToString());
+                // ScopeKey may be absent from an older server's response
+                // (x-properties-added-in-version); a missing Value fails in ParseValue.
+                scopes.Add(item.ScopeKey?.ToString() ?? string.Empty);
                 _chosenValues.TryAdd(name, item.Value);
             }
         }
@@ -205,7 +207,7 @@ internal static class TypedVariableSearch
                     throw new VariableScopeCollisionException(name, sorted);
                 }
 
-                raw[name] = ParseValue(name, value);
+                raw[name] = ParseValue(name, value!);
             }
 
             return raw;
