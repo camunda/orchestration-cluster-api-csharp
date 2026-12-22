@@ -65,56 +65,69 @@ internal sealed class TransportPool
     public async ValueTask<Lease> AcquireAsync(CancellationToken ct)
     {
         var start = NowMs();
-        while (true)
+        var first = true;
+        // Whether this caller holds a wake-up (a freed slot) it has not yet turned into an
+        // admission. Any exit without admission must pass it on, or the next waiter would
+        // sleep while the pool is empty.
+        var woken = false;
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            TaskCompletionSource waiter;
-            LinkedListNode<TaskCompletionSource> node;
-            long waited;
-            int maxWait;
-            lock (_lock)
+            while (true)
             {
-                waited = Math.Max(0, NowMs() - start);
-                switch (_state.Acquire(waited, out var newConnection))
+                ct.ThrowIfCancellationRequested();
+                TaskCompletionSource waiter;
+                LinkedListNode<TaskCompletionSource> node;
+                long waited;
+                int maxWait;
+                lock (_lock)
                 {
-                    case InitiationAdmission.Admitted:
-                        return new Lease(this, NowMs(), newConnection);
-                    case InitiationAdmission.Rejected:
-                        throw Exhausted(waited);
+                    // The first attempt is always immediate: the kernel checks elapsed time
+                    // before capacity, so a clock tick or lock contention before it must not
+                    // reject a call that a free slot could admit (MaxWaitMs = 0 included).
+                    waited = first ? 0 : Math.Max(0, NowMs() - start);
+                    first = false;
+                    switch (_state.Acquire(waited, out var newConnection))
+                    {
+                        case InitiationAdmission.Admitted:
+                            woken = false;
+                            return new Lease(this, NowMs(), newConnection);
+                        case InitiationAdmission.Rejected:
+                            throw Exhausted(waited);
+                    }
+                    // Still waiting: a wake-up we held is consumed by re-queueing.
+                    woken = false;
+                    maxWait = _state.MaxWaitMs;
+                    waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    node = _waiters.AddLast(waiter);
                 }
-                maxWait = _state.MaxWaitMs;
-                waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                node = _waiters.AddLast(waiter);
-            }
 
-            try
-            {
-                var remaining = Math.Max(1, maxWait - waited);
-                await waiter.Task.WaitAsync(TimeSpan.FromMilliseconds(remaining), _time, ct).ConfigureAwait(false);
-            }
-            catch (TimeoutException)
-            {
-                // The machine decides: the next Acquire with waited >= maxWaitMs rejects.
-            }
-            catch (OperationCanceledException)
-            {
-                lock (_lock)
+                try
                 {
-                    if (node.List is not null)
-                        _waiters.Remove(node);
-                    else
-                        WakeNext(); // We were woken for a slot we will not take: pass it on.
+                    var remaining = Math.Max(1, maxWait - waited);
+                    await waiter.Task.WaitAsync(TimeSpan.FromMilliseconds(remaining), _time, ct).ConfigureAwait(false);
                 }
-                throw;
-            }
-            finally
-            {
-                lock (_lock)
+                catch (TimeoutException)
                 {
-                    if (node.List is not null)
-                        _waiters.Remove(node);
+                    // The machine decides: the next Acquire with waited >= maxWaitMs rejects.
+                }
+                finally
+                {
+                    lock (_lock)
+                    {
+                        if (node.List is not null)
+                            _waiters.Remove(node);
+                        else
+                            woken = true; // WakeNext dequeued us: we own a wake-up.
+                    }
                 }
             }
+        }
+        catch when (woken)
+        {
+            // Cancelled or rejected while holding a wake-up we will not use: pass it on.
+            lock (_lock)
+                WakeNext();
+            throw;
         }
     }
 

@@ -216,4 +216,82 @@ public class TransportPoolAdmissionTests
         var config = ConfigurationHydrator.Hydrate(env: new Dictionary<string, string?> { ["CAMUNDA_SDK_HTTP_OVERFLOW"] = "fail-fast" });
         Assert.Equal(TransportOverflow.FailFast, config.Transport.Overflow);
     }
+    /// <summary>A clock the test sets by hand; its timers never fire, so only wake-ups move waiters.</summary>
+    private sealed class ManualClock : TimeProvider
+    {
+        private long _now;
+        private readonly long _stepPerRead;
+
+        public ManualClock(long stepPerRead = 0) => _stepPerRead = stepPerRead;
+
+        public void Set(long ms) => Interlocked.Exchange(ref _now, ms);
+
+        public override DateTimeOffset GetUtcNow() =>
+            DateTimeOffset.FromUnixTimeMilliseconds(Interlocked.Add(ref _now, _stepPerRead) - _stepPerRead);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => new NeverTimer();
+
+        private sealed class NeverTimer : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task FirstAdmissionAttempt_IsImmediate_EvenWhenTheClockMovesBeforeIt(int maxWaitMs)
+    {
+        // Every clock read advances 5 ms: an elapsed-time reading before the first attempt
+        // would exceed MaxWaitMs and reject a call an empty pool can admit.
+        var pool = new TransportPool(new TransportConfig { MaxInFlight = 1, Overflow = TransportOverflow.Block, MaxWaitMs = maxWaitMs }, new ManualClock(stepPerRead: 5));
+        using var lease = await pool.AcquireAsync(CancellationToken.None);
+        Assert.Equal(1, pool.InFlight);
+    }
+
+    [Fact]
+    public async Task WokenWaiter_RejectedAtItsDeadline_PassesTheWakeUpOn()
+    {
+        var clock = new ManualClock();
+        var pool = new TransportPool(new TransportConfig { MaxInFlight = 1, Overflow = TransportOverflow.Block, MaxWaitMs = 100 }, clock);
+        var holder = await pool.AcquireAsync(CancellationToken.None);
+        var b = pool.AcquireAsync(CancellationToken.None).AsTask();
+        clock.Set(50);
+        var c = pool.AcquireAsync(CancellationToken.None).AsTask();
+        await WaitUntil(() => !b.IsCompleted && !c.IsCompleted);
+        await Task.Delay(50);
+        // B is past its deadline, C is not: B is woken, rejected, and must hand the slot to C.
+        clock.Set(120);
+        holder.Dispose();
+        await Assert.ThrowsAsync<TransportPoolExhaustedException>(() => b);
+        using var lease = await c.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(1, pool.InFlight);
+    }
+
+    [Fact]
+    public async Task WokenWaiter_Cancelled_PassesTheWakeUpOn()
+    {
+        var clock = new ManualClock();
+        var pool = new TransportPool(new TransportConfig { MaxInFlight = 1, Overflow = TransportOverflow.Block, MaxWaitMs = 100_000 }, clock);
+        var holder = await pool.AcquireAsync(CancellationToken.None);
+        using var cts = new CancellationTokenSource();
+        var b = pool.AcquireAsync(cts.Token).AsTask();
+        var c = pool.AcquireAsync(CancellationToken.None).AsTask();
+        await Task.Delay(50);
+        // Wake B and cancel it in one step under the pool's view: whichever B observes first,
+        // the freed slot must reach C.
+        cts.Cancel();
+        holder.Dispose();
+        try
+        {
+            (await b).Dispose();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        using var lease = await c.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(1, pool.InFlight);
+    }
 }

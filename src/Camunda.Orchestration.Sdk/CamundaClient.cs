@@ -476,12 +476,15 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     /// A caller-supplied handler can also throw a status-bearing <see cref="HttpRequestException"/>
     /// (401/403) instead of returning a response; that is recorded the same way.
     /// </summary>
-    private async Task<HttpResponseMessage> SendTrackedAsync(HttpRequestMessage request, CancellationToken ct)
+    private async Task<HttpResponseMessage> SendTrackedAsync(HttpRequestMessage request, CancellationToken ct, Action? afterAdmission = null)
     {
         HttpResponseMessage response;
         try
         {
             using var lease = await _pool.AcquireAsync(ct);
+            // Checks that must hold at the send itself run after admission: a BLOCK wait can
+            // outlast a lease or retry cutoff.
+            afterAdmission?.Invoke();
             response = await _httpClient.SendAsync(request, ct);
             ReportTiming(request, lease);
         }
@@ -678,11 +681,17 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         JobCommandLedger.TimeoutUpdate.Ambient = updated;
         try
         {
-            // A caller-supplied HttpClient has no AuthHandler, so revalidate and anchor here
-            // instead: otherwise updates are never anchored and lease loss is not caught.
-            if (!_ownsHttpClient)
-                JobCommandLedger.EnsureHeldAtTransport(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds());
-            response = await SendTrackedAsync(request, ct);
+            // Revalidated after pool admission, since a BLOCK wait can outlast the cutoff.
+            // A caller-supplied HttpClient has no AuthHandler, so also revalidate and anchor
+            // here: otherwise updates are never anchored and lease loss is not caught.
+            response = await SendTrackedAsync(request, ct, () =>
+            {
+                ct.ThrowIfCancellationRequested();
+                var now = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+                jobCommand?.EnsureBeforeCutoff(now);
+                if (!_ownsHttpClient)
+                    JobCommandLedger.EnsureHeldAtTransport(now);
+            });
             applied = response.IsSuccessStatusCode;
         }
         finally
