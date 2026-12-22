@@ -367,7 +367,10 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                     _logger.LogDebug("job {JobKey}: {Command} retry got 404; the first attempt landed or the job is gone, treating as done",
                         attempt.JobKey, command);
                 }
-            });
+            },
+            leaseDeadlineMs: () => JobCommandRetryPolicy.CurrentDeadline(attempt.JobKey, LiveActivations)
+                ?? JobCommandRetryPolicy.EffectiveScope(scope, attempt.JobKey, LiveActivations)?.DeadlineMs
+                ?? 0);
 
         try
         {

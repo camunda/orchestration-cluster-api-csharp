@@ -193,6 +193,16 @@ internal enum GiveUpReason
     Terminal,
 }
 
+/// <summary>What kind of call the transport pool rejected locally (<c>Pool_Call_Kind</c>).</summary>
+internal enum PoolCallKind
+{
+    /// <summary>A terminal job command (complete, fail, throw error).</summary>
+    JobCommand,
+
+    /// <summary>A user's ordinary request.</summary>
+    Ordinary,
+}
+
 /// <summary>The kernel's per-attempt retry decision (<c>Step</c>).</summary>
 internal readonly record struct KernelRetryDecision(RetryAction Action, GiveUpReason Reason, int DelayMs, int NextAttempt);
 
@@ -375,6 +385,25 @@ internal static class Kernel
         if (sawUnknown && IsBackpressureStatus(status) && decision.Action == RetryAction.GiveUp)
             return decision with { Reason = GiveUpReason.OutcomeUnknown };
         return decision;
+    }
+
+    /// <summary>
+    /// What to do with a call the transport pool rejected locally, so it was never sent
+    /// (<c>Pool_Rejection_Step</c>, decision <c>transport.pool-rejected-command</c>). A terminal
+    /// job command retries with the contract backoff while the retry would be sent before the
+    /// job's lease deadline (<paramref name="deadlineMs"/> on the <paramref name="nowMs"/> clock,
+    /// 0 = unknown), then gives up exhausted. An ordinary request keeps fail-fast semantics.
+    /// </summary>
+    public static KernelRetryDecision PoolRejectionStep(
+        PoolCallKind kind, long attempt, long nowMs, long deadlineMs, long baseMs, long maxDelayMs)
+    {
+        var a = (int)KernelLimits.Clamp(attempt, 1, KernelLimits.MaxAttempts);
+        if (kind == PoolCallKind.Ordinary)
+            return new(RetryAction.GiveUp, GiveUpReason.Terminal, 0, a);
+        var d = RetryDelayMs(a, baseMs, maxDelayMs);
+        if (deadlineMs > nowMs && d < deadlineMs - nowMs)
+            return new(RetryAction.Retry, GiveUpReason.None, d, a < KernelLimits.MaxAttempts ? a + 1 : a);
+        return new(RetryAction.GiveUp, GiveUpReason.Exhausted, 0, a);
     }
 
     /// <summary>Equal jitter: the lower bound of a delay's jitter range (half fixed, never zero for d &gt; 0).</summary>

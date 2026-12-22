@@ -533,6 +533,8 @@ Every REST call is admitted through the client's transport pool before it is sen
 
 A call over the cap waits in the SDK (`CAMUNDA_SDK_HTTP_OVERFLOW=BLOCK`, the default) for up to `CAMUNDA_SDK_HTTP_MAX_WAIT_MS` (default `30000`), or raises at once (`FAIL_FAST`). Either way a refused call throws `TransportPoolExhaustedException` (with `Cap` and `WaitedMs`); it was never sent. With a caller-supplied `HttpMessageHandler` or `HttpClient`, admission still applies but the connection pool is yours to configure.
 
+A terminal job command (complete, fail, throw error) the pool refuses is not given up at once (contract decision `transport.pool-rejected-command`, [orchestration-cluster-api-ada#124](https://github.com/camunda/orchestration-cluster-api-ada/issues/124)): it is retried with the HTTP retry backoff (`CAMUNDA_SDK_HTTP_RETRY_BASE_DELAY_MS` / `CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS`) while the retry would still be sent before the job's lease deadline, so a pending activation long poll cannot make a finished handler's command fail unsent. Only then, or when the job's deadline is unknown, does it throw `TransportPoolExhaustedException`. Every other request keeps the fail-fast behaviour above.
+
 | Variable | Default | Description |
 |---|---|---|
 | `CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT` | `256` | REST requests in flight at once (1–10000) |
