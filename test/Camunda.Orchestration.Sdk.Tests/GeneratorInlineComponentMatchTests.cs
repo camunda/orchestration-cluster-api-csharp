@@ -89,4 +89,33 @@ public class GeneratorInlineComponentMatchTests
         Assert.NotEqual("A", type);
         Assert.NotEqual("B", type);
     }
+
+    [Fact]
+    public void Inline_object_does_not_bind_when_property_nullability_differs()
+    {
+        var components = $"\"A\": {Sort("\"p\", \"q\"", "\"type\": \"integer\"")}";
+        Assert.NotEqual("A", GenerateSortType(components, Sort("\"p\", \"q\"", "\"type\": \"integer\", \"nullable\": true")));
+    }
+
+    [Fact]
+    public void Inline_object_does_not_bind_when_dictionary_value_types_differ()
+    {
+        var components = $"\"A\": {Sort("\"p\", \"q\"", "\"type\": \"object\", \"additionalProperties\": { \"type\": \"integer\" }")}";
+        Assert.NotEqual("A", GenerateSortType(components, Sort("\"p\", \"q\"", "\"type\": \"object\", \"additionalProperties\": { \"type\": \"string\" }")));
+    }
+
+    private static string Nest(string leafType, int levels)
+    {
+        var s = $"{{ \"type\": \"{leafType}\" }}";
+        for (var i = 0; i < levels; i++)
+            s = $"{{ \"type\": \"object\", \"properties\": {{ \"n\": {s} }} }}";
+        return s;
+    }
+
+    [Fact]
+    public void Inline_object_does_not_bind_when_difference_is_beyond_depth_limit()
+    {
+        var components = $"\"A\": {Sort("\"p\", \"q\"", Nest("integer", 20)[1..^1])}";
+        Assert.NotEqual("A", GenerateSortType(components, Sort("\"p\", \"q\"", Nest("string", 20)[1..^1])));
+    }
 }

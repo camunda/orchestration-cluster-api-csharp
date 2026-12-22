@@ -2164,12 +2164,13 @@ internal static partial class CSharpClientGenerator
         if (a == null || b == null)
             return false;
         if (depth > 16)
-            return true; // guard against cyclic schemas; outer levels already compared
+            return false; // cannot prove equivalence of unexamined subtrees: fail closed
         if (a is OpenApiSchemaReference ra && b is OpenApiSchemaReference rb
             && ra.Reference?.Id != null && ra.Reference.Id == rb.Reference?.Id)
             return true;
 
-        if (SchemaTypeName(a) != SchemaTypeName(b) || a.Format != b.Format)
+        if (SchemaTypeName(a) != SchemaTypeName(b) || a.Type != b.Type
+            || IsNullable(a) != IsNullable(b) || a.Format != b.Format)
             return false;
 
         var enumA = (a.Enum ?? []).Select(e => e?.ToJsonString()).ToHashSet();
@@ -2193,6 +2194,10 @@ internal static partial class CSharpClientGenerator
         }
 
         if (!SchemasStructurallyEqual(a.Items, b.Items, depth + 1) && (a.Items != null || b.Items != null))
+            return false;
+
+        if (!SchemasStructurallyEqual(a.AdditionalProperties, b.AdditionalProperties, depth + 1)
+            && (a.AdditionalProperties != null || b.AdditionalProperties != null))
             return false;
 
         if (!CompositionEqual(a.AllOf, b.AllOf, depth) || !CompositionEqual(a.OneOf, b.OneOf, depth)
