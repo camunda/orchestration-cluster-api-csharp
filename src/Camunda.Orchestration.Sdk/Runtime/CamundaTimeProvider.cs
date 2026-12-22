@@ -74,11 +74,6 @@ public sealed class CamundaTimeProvider : TimeProvider
                 // flight — the failure this class exists to avoid.
                 _offsetTicks += _lastInnerTicks - innerTicks;
             }
-            else if (_offsetTicks == 0)
-            {
-                // Converged: drop any leftover credit so it cannot pre-pay a future step.
-                _slewCreditTicks = 0;
-            }
             else if (_offsetTicks > 0)
             {
                 // ...but do not carry the correction forever, or reported time would stay
@@ -95,6 +90,12 @@ public sealed class CamundaTimeProvider : TimeProvider
                 {
                     _slewCreditTicks -= repay * SlewDivisor;
                     _offsetTicks -= Math.Min(_offsetTicks, repay);
+                    if (_offsetTicks == 0)
+                    {
+                        // Converged: drop leftover credit at once, so it cannot pre-pay a
+                        // backward step that arrives on the very next read.
+                        _slewCreditTicks = 0;
+                    }
                 }
             }
 

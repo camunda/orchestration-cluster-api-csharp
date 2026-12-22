@@ -171,6 +171,37 @@ public class CamundaTimeProviderTests
         Assert.Equal(TimeSpan.Zero, clock.GetUtcNow() - inner.GetUtcNow());
     }
 
+    [Theory]
+    [InlineData(1, 31)]
+    [InlineData(1, 47)]
+    [InlineData(3, 63)]
+    public void DoesNotCarrySlewCreditAcrossConvergence(long firstStep, long progress)
+    {
+        // Converge with leftover sub-divisor credit, then step back again immediately:
+        // the new correction must take a full SlewDivisor ticks per tick repaid.
+        var t = DateTimeOffset.UnixEpoch.AddTicks(firstStep);
+        var inner = new SettableTimeProvider(t);
+        var clock = new CamundaTimeProvider(inner);
+        _ = clock.GetUtcNow();
+        t = t.AddTicks(-firstStep);
+        inner.Set(t);
+        _ = clock.GetUtcNow();
+        t = t.AddTicks(progress);
+        inner.Set(t);
+        Assert.Equal(TimeSpan.Zero, clock.GetUtcNow() - inner.GetUtcNow());
+
+        // Immediate backward step of one tick, then 15 ticks of progress: not yet repaid.
+        t = t.AddTicks(-1);
+        inner.Set(t);
+        _ = clock.GetUtcNow();
+        t = t.AddTicks(15);
+        inner.Set(t);
+        Assert.Equal(TimeSpan.FromTicks(1), clock.GetUtcNow() - inner.GetUtcNow());
+        t = t.AddTicks(1);
+        inner.Set(t);
+        Assert.Equal(TimeSpan.Zero, clock.GetUtcNow() - inner.GetUtcNow());
+    }
+
     [Fact]
     public async Task NeverDecreasesUnderConcurrentReaders()
     {
