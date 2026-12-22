@@ -151,6 +151,49 @@ public class GeneratorResponseTypeTests
             OpWith("application/json", new OpenApiSchema { Type = JsonSchemaType.Array, Items = new OpenApiSchemaReference("ItemList", doc) })));
     }
 
+    [Fact]
+    public void AllOfWrappedArrayComponent_ExpandsToList()
+    {
+        var doc = DocWithArrayComponent();
+        Assert.Equal("List<Item>", CSharpClientGenerator.GetResponseSchemaRef(doc,
+            OpWith("application/json", new OpenApiSchema { AllOf = [new OpenApiSchemaReference("ItemList", doc)] })));
+    }
+
+    private static OpenApiDocument DocWithInlineArrayComponent()
+    {
+        var doc = new OpenApiDocument { Components = new OpenApiComponents() };
+        doc.Components.Schemas = new Dictionary<string, IOpenApiSchema>
+        {
+            ["InlineList"] = new OpenApiSchema { Type = JsonSchemaType.Array, Items = InlineObject() },
+        };
+        return doc;
+    }
+
+    // Array components whose items are inline objects would map to List<object>,
+    // whatever reference form reaches them.
+    [Fact]
+    public void RootRefToInlineArrayComponent_Throws()
+    {
+        var doc = DocWithInlineArrayComponent();
+        Assert.Throws<InvalidOperationException>(() => CSharpClientGenerator.GetResponseSchemaRef(doc, OpWithRef(doc, "InlineList")));
+    }
+
+    [Fact]
+    public void ArrayOfInlineArrayComponent_Throws()
+    {
+        var doc = DocWithInlineArrayComponent();
+        Assert.Throws<InvalidOperationException>(() => CSharpClientGenerator.GetResponseSchemaRef(doc,
+            OpWith("application/json", new OpenApiSchema { Type = JsonSchemaType.Array, Items = new OpenApiSchemaReference("InlineList", doc) })));
+    }
+
+    [Fact]
+    public void AllOfWrappedInlineArrayComponent_Throws()
+    {
+        var doc = DocWithInlineArrayComponent();
+        Assert.Throws<InvalidOperationException>(() => CSharpClientGenerator.GetResponseSchemaRef(doc,
+            OpWith("application/json", new OpenApiSchema { AllOf = [new OpenApiSchemaReference("InlineList", doc)] })));
+    }
+
     private static OpenApiOperation OpWithRef(OpenApiDocument doc, string id) => new()
     {
         OperationId = "shape",
