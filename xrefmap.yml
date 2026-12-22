@@ -18052,6 +18052,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CamundaConfig.TokenAudience
   fullName: Camunda.Orchestration.Sdk.CamundaConfig.TokenAudience
   nameWithType: CamundaConfig.TokenAudience
+- uid: Camunda.Orchestration.Sdk.CamundaConfig.Transport
+  name: Transport
+  href: api/Camunda.Orchestration.Sdk.CamundaConfig.Transport.html#Camunda_Orchestration_Sdk_CamundaConfig_Transport
+  commentId: P:Camunda.Orchestration.Sdk.CamundaConfig.Transport
+  fullName: Camunda.Orchestration.Sdk.CamundaConfig.Transport
+  nameWithType: CamundaConfig.Transport
+- uid: Camunda.Orchestration.Sdk.CamundaConfig.Transport*
+  name: Transport
+  href: api/Camunda.Orchestration.Sdk.CamundaConfig.Transport.html
+  commentId: Overload:Camunda.Orchestration.Sdk.CamundaConfig.Transport
+  fullName: Camunda.Orchestration.Sdk.CamundaConfig.Transport
+  nameWithType: CamundaConfig.Transport
 - uid: Camunda.Orchestration.Sdk.CamundaConfig.UserAgent
   name: UserAgent
   href: api/Camunda.Orchestration.Sdk.CamundaConfig.UserAgent.html#Camunda_Orchestration_Sdk_CamundaConfig_UserAgent
@@ -54151,6 +54163,114 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.TopologyResponse.ReplicationFactor
   fullName: Camunda.Orchestration.Sdk.TopologyResponse.ReplicationFactor
   nameWithType: TopologyResponse.ReplicationFactor
+- uid: Camunda.Orchestration.Sdk.TransportConfig
+  name: TransportConfig
+  href: api/Camunda.Orchestration.Sdk.TransportConfig.html
+  commentId: T:Camunda.Orchestration.Sdk.TransportConfig
+  fullName: Camunda.Orchestration.Sdk.TransportConfig
+  nameWithType: TransportConfig
+- uid: Camunda.Orchestration.Sdk.TransportConfig.MaxInFlight
+  name: MaxInFlight
+  href: api/Camunda.Orchestration.Sdk.TransportConfig.MaxInFlight.html#Camunda_Orchestration_Sdk_TransportConfig_MaxInFlight
+  commentId: P:Camunda.Orchestration.Sdk.TransportConfig.MaxInFlight
+  fullName: Camunda.Orchestration.Sdk.TransportConfig.MaxInFlight
+  nameWithType: TransportConfig.MaxInFlight
+- uid: Camunda.Orchestration.Sdk.TransportConfig.MaxInFlight*
+  name: MaxInFlight
+  href: api/Camunda.Orchestration.Sdk.TransportConfig.MaxInFlight.html
+  commentId: Overload:Camunda.Orchestration.Sdk.TransportConfig.MaxInFlight
+  fullName: Camunda.Orchestration.Sdk.TransportConfig.MaxInFlight
+  nameWithType: TransportConfig.MaxInFlight
+- uid: Camunda.Orchestration.Sdk.TransportConfig.MaxWaitMs
+  name: MaxWaitMs
+  href: api/Camunda.Orchestration.Sdk.TransportConfig.MaxWaitMs.html#Camunda_Orchestration_Sdk_TransportConfig_MaxWaitMs
+  commentId: P:Camunda.Orchestration.Sdk.TransportConfig.MaxWaitMs
+  fullName: Camunda.Orchestration.Sdk.TransportConfig.MaxWaitMs
+  nameWithType: TransportConfig.MaxWaitMs
+- uid: Camunda.Orchestration.Sdk.TransportConfig.MaxWaitMs*
+  name: MaxWaitMs
+  href: api/Camunda.Orchestration.Sdk.TransportConfig.MaxWaitMs.html
+  commentId: Overload:Camunda.Orchestration.Sdk.TransportConfig.MaxWaitMs
+  fullName: Camunda.Orchestration.Sdk.TransportConfig.MaxWaitMs
+  nameWithType: TransportConfig.MaxWaitMs
+- uid: Camunda.Orchestration.Sdk.TransportConfig.Overflow
+  name: Overflow
+  href: api/Camunda.Orchestration.Sdk.TransportConfig.Overflow.html#Camunda_Orchestration_Sdk_TransportConfig_Overflow
+  commentId: P:Camunda.Orchestration.Sdk.TransportConfig.Overflow
+  fullName: Camunda.Orchestration.Sdk.TransportConfig.Overflow
+  nameWithType: TransportConfig.Overflow
+- uid: Camunda.Orchestration.Sdk.TransportConfig.Overflow*
+  name: Overflow
+  href: api/Camunda.Orchestration.Sdk.TransportConfig.Overflow.html
+  commentId: Overload:Camunda.Orchestration.Sdk.TransportConfig.Overflow
+  fullName: Camunda.Orchestration.Sdk.TransportConfig.Overflow
+  nameWithType: TransportConfig.Overflow
+- uid: Camunda.Orchestration.Sdk.TransportOverflow
+  name: TransportOverflow
+  href: api/Camunda.Orchestration.Sdk.TransportOverflow.html
+  commentId: T:Camunda.Orchestration.Sdk.TransportOverflow
+  fullName: Camunda.Orchestration.Sdk.TransportOverflow
+  nameWithType: TransportOverflow
+- uid: Camunda.Orchestration.Sdk.TransportOverflow.Block
+  name: Block
+  href: api/Camunda.Orchestration.Sdk.TransportOverflow.html#Camunda_Orchestration_Sdk_TransportOverflow_Block
+  commentId: F:Camunda.Orchestration.Sdk.TransportOverflow.Block
+  fullName: Camunda.Orchestration.Sdk.TransportOverflow.Block
+  nameWithType: TransportOverflow.Block
+- uid: Camunda.Orchestration.Sdk.TransportOverflow.FailFast
+  name: FailFast
+  href: api/Camunda.Orchestration.Sdk.TransportOverflow.html#Camunda_Orchestration_Sdk_TransportOverflow_FailFast
+  commentId: F:Camunda.Orchestration.Sdk.TransportOverflow.FailFast
+  fullName: Camunda.Orchestration.Sdk.TransportOverflow.FailFast
+  nameWithType: TransportOverflow.FailFast
+- uid: Camunda.Orchestration.Sdk.TransportPoolExhaustedException
+  name: TransportPoolExhaustedException
+  href: api/Camunda.Orchestration.Sdk.TransportPoolExhaustedException.html
+  commentId: T:Camunda.Orchestration.Sdk.TransportPoolExhaustedException
+  fullName: Camunda.Orchestration.Sdk.TransportPoolExhaustedException
+  nameWithType: TransportPoolExhaustedException
+- uid: Camunda.Orchestration.Sdk.TransportPoolExhaustedException.#ctor(System.String,System.Int32,System.Int64)
+  name: TransportPoolExhaustedException(string, int, long)
+  href: api/Camunda.Orchestration.Sdk.TransportPoolExhaustedException.-ctor.html#Camunda_Orchestration_Sdk_TransportPoolExhaustedException__ctor_System_String_System_Int32_System_Int64_
+  commentId: M:Camunda.Orchestration.Sdk.TransportPoolExhaustedException.#ctor(System.String,System.Int32,System.Int64)
+  name.vb: New(String, Integer, Long)
+  fullName: Camunda.Orchestration.Sdk.TransportPoolExhaustedException.TransportPoolExhaustedException(string, int, long)
+  fullName.vb: Camunda.Orchestration.Sdk.TransportPoolExhaustedException.New(String, Integer, Long)
+  nameWithType: TransportPoolExhaustedException.TransportPoolExhaustedException(string, int, long)
+  nameWithType.vb: TransportPoolExhaustedException.New(String, Integer, Long)
+- uid: Camunda.Orchestration.Sdk.TransportPoolExhaustedException.#ctor*
+  name: TransportPoolExhaustedException
+  href: api/Camunda.Orchestration.Sdk.TransportPoolExhaustedException.-ctor.html
+  commentId: Overload:Camunda.Orchestration.Sdk.TransportPoolExhaustedException.#ctor
+  name.vb: New
+  fullName: Camunda.Orchestration.Sdk.TransportPoolExhaustedException.TransportPoolExhaustedException
+  fullName.vb: Camunda.Orchestration.Sdk.TransportPoolExhaustedException.New
+  nameWithType: TransportPoolExhaustedException.TransportPoolExhaustedException
+  nameWithType.vb: TransportPoolExhaustedException.New
+- uid: Camunda.Orchestration.Sdk.TransportPoolExhaustedException.Cap
+  name: Cap
+  href: api/Camunda.Orchestration.Sdk.TransportPoolExhaustedException.Cap.html#Camunda_Orchestration_Sdk_TransportPoolExhaustedException_Cap
+  commentId: P:Camunda.Orchestration.Sdk.TransportPoolExhaustedException.Cap
+  fullName: Camunda.Orchestration.Sdk.TransportPoolExhaustedException.Cap
+  nameWithType: TransportPoolExhaustedException.Cap
+- uid: Camunda.Orchestration.Sdk.TransportPoolExhaustedException.Cap*
+  name: Cap
+  href: api/Camunda.Orchestration.Sdk.TransportPoolExhaustedException.Cap.html
+  commentId: Overload:Camunda.Orchestration.Sdk.TransportPoolExhaustedException.Cap
+  fullName: Camunda.Orchestration.Sdk.TransportPoolExhaustedException.Cap
+  nameWithType: TransportPoolExhaustedException.Cap
+- uid: Camunda.Orchestration.Sdk.TransportPoolExhaustedException.WaitedMs
+  name: WaitedMs
+  href: api/Camunda.Orchestration.Sdk.TransportPoolExhaustedException.WaitedMs.html#Camunda_Orchestration_Sdk_TransportPoolExhaustedException_WaitedMs
+  commentId: P:Camunda.Orchestration.Sdk.TransportPoolExhaustedException.WaitedMs
+  fullName: Camunda.Orchestration.Sdk.TransportPoolExhaustedException.WaitedMs
+  nameWithType: TransportPoolExhaustedException.WaitedMs
+- uid: Camunda.Orchestration.Sdk.TransportPoolExhaustedException.WaitedMs*
+  name: WaitedMs
+  href: api/Camunda.Orchestration.Sdk.TransportPoolExhaustedException.WaitedMs.html
+  commentId: Overload:Camunda.Orchestration.Sdk.TransportPoolExhaustedException.WaitedMs
+  fullName: Camunda.Orchestration.Sdk.TransportPoolExhaustedException.WaitedMs
+  nameWithType: TransportPoolExhaustedException.WaitedMs
 - uid: Camunda.Orchestration.Sdk.TypedVariables
   name: TypedVariables
   href: api/Camunda.Orchestration.Sdk.TypedVariables.html
