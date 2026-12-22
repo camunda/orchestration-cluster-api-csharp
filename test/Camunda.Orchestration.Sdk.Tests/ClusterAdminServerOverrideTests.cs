@@ -68,7 +68,9 @@ public class ClusterAdminServerOverrideTests : IDisposable
 
         foreach (var (expectedPath, call) in clusterAdminCalls)
         {
-            _handler.Enqueue(HttpStatusCode.OK, "{}");
+            // The backup list operations return a root-level JSON array.
+            var stubBody = expectedPath is "/cluster/v2/backups/runtime" or "/cluster/v2/backups/history" ? "[]" : "{}";
+            _handler.Enqueue(HttpStatusCode.OK, stubBody);
             using var client = CreateClient();
             await call(client);
 

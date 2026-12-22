@@ -1,0 +1,111 @@
+using Camunda.Orchestration.Sdk.Generator;
+using Microsoft.OpenApi;
+using Microsoft.OpenApi.Reader;
+
+namespace Camunda.Orchestration.Sdk.Tests;
+
+/// <summary>
+/// Defect-class regression guard: every operation in the bundled spec that declares a
+/// 2xx response body must resolve to a concrete C# response type. The generator used to
+/// collapse unrecognised schema shapes (root-level arrays, text/xml scalars) to
+/// <c>object</c>, producing <c>Task&lt;object&gt;</c> public methods.
+/// </summary>
+public class GeneratorResponseTypeTests
+{
+    [Fact]
+    public void EveryOperationWithResponseBody_ResolvesToConcreteType()
+    {
+        var doc = LoadBundledSpec();
+        var offenders = new List<string>();
+        foreach (var (path, item) in doc.Paths)
+        {
+            foreach (var (verb, op) in item.Operations ?? new Dictionary<HttpMethod, OpenApiOperation>())
+            {
+                var hasBody = op.Responses?.Any(r => r.Key.StartsWith('2') && r.Value.Content is { Count: > 0 }) == true;
+                if (!hasBody)
+                    continue;
+                string? type;
+                try
+                {
+                    type = CSharpClientGenerator.GetResponseSchemaRef(doc, op);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    offenders.Add($"{op.OperationId}: threw {ex.Message}");
+                    continue;
+                }
+                if (type == null || type == "object")
+                    offenders.Add($"{op.OperationId} ({verb} {path}) -> {type ?? "null"}");
+            }
+        }
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void GeneratedClient_HasNoObjectReturningMethods()
+    {
+        var file = Path.Combine(FindRepoRoot(), "src", "Camunda.Orchestration.Sdk", "Generated", "CamundaClient.Generated.cs");
+        var offenders = File.ReadAllLines(file).Where(l => l.Contains("Task<object>")).ToList();
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void ArrayOfRef_ResolvesToList()
+    {
+        var doc = LoadBundledSpec();
+        var op = FindOp(doc, "getProcessInstanceCallHierarchy");
+        Assert.Equal("List<ProcessInstanceCallHierarchyEntry>", CSharpClientGenerator.GetResponseSchemaRef(doc, op));
+    }
+
+    [Fact]
+    public void XmlResponse_ResolvesToString()
+    {
+        var doc = LoadBundledSpec();
+        var op = FindOp(doc, "getProcessDefinitionXML");
+        Assert.Equal("string", CSharpClientGenerator.GetResponseSchemaRef(doc, op));
+    }
+
+    [Fact]
+    public void UnrecognisedResponseShape_Throws()
+    {
+        var op = new OpenApiOperation
+        {
+            OperationId = "weird",
+            Responses = new OpenApiResponses
+            {
+                ["200"] = new OpenApiResponse
+                {
+                    Content = new Dictionary<string, IOpenApiMediaType>
+                    {
+                        ["application/json"] = new OpenApiMediaType { Schema = new OpenApiSchema() },
+                    },
+                },
+            },
+        };
+        Assert.Throws<InvalidOperationException>(() => CSharpClientGenerator.GetResponseSchemaRef(new OpenApiDocument(), op));
+    }
+
+    private static OpenApiOperation FindOp(OpenApiDocument doc, string id) =>
+        doc.Paths.SelectMany(p => p.Value.Operations ?? new Dictionary<HttpMethod, OpenApiOperation>())
+            .Select(o => o.Value).First(o => o.OperationId == id);
+
+    private static OpenApiDocument LoadBundledSpec()
+    {
+        var specPath = Path.Combine(FindRepoRoot(), "external-spec", "bundled", "rest-api.bundle.json");
+        using var stream = File.OpenRead(specPath);
+        var result = OpenApiModelFactory.LoadAsync(stream, OpenApiConstants.Json, new OpenApiReaderSettings()).GetAwaiter().GetResult();
+        return result.Document!;
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = Directory.GetCurrentDirectory();
+        while (dir != null)
+        {
+            if (File.Exists(Path.Combine(dir, "Camunda.Orchestration.Sdk.sln")))
+                return dir;
+            dir = Directory.GetParent(dir)?.FullName;
+        }
+        throw new InvalidOperationException("Cannot find repo root");
+    }
+}

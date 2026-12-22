@@ -181,7 +181,7 @@ internal static partial class CSharpClientGenerator
                 var bodyTypeName = hasSchemalessBody
                     ? "object"
                     : bodySchemaRef ?? (hasBody ? opId + "Request" : null);
-                var responseTypeName = responseSchemaRef ?? "object";
+                var responseTypeName = responseSchemaRef ?? "object"; // null only for void (no-content) responses
 
                 // Collect inline request body schema (no $ref → needs a generated class)
                 if (hasBody && bodySchemaRef == null && !isMultipart && bodyTypeName != null)
@@ -320,7 +320,7 @@ internal static partial class CSharpClientGenerator
         return null;
     }
 
-    private static string? GetResponseSchemaRef(OpenApiDocument doc, OpenApiOperation op)
+    internal static string? GetResponseSchemaRef(OpenApiDocument doc, OpenApiOperation op)
     {
         if (op.Responses == null)
             return null;
@@ -357,7 +357,44 @@ internal static partial class CSharpClientGenerator
                 // Bare {type: object} with no properties maps to 'object' via MapPrimitiveType.
                 if (schema?.Properties?.Count > 0)
                     return SanitizeOperationId(op.OperationId!) + "Response";
+
+                // Root-level array of a referenced component (issue #356).
+                if (schema?.Type is { } arrType && arrType.HasFlag(JsonSchemaType.Array) && schema.Items is { } items)
+                {
+                    var itemRef = GetRefId(items);
+                    if (itemRef != null)
+                        return $"List<{SanitizeTypeName(itemRef)}>";
+                }
+
+                // Non-JSON scalar payloads (text/xml, text/plain) are returned verbatim.
+                if (!contentType.Contains("json", StringComparison.OrdinalIgnoreCase)
+                    && (contentType.Contains("xml", StringComparison.OrdinalIgnoreCase)
+                        || contentType.StartsWith("text/", StringComparison.OrdinalIgnoreCase)))
+                    return "string";
+
+                // Any other shape with a concrete C# mapping (e.g. free-form
+                // `additionalProperties` objects → Dictionary<string, object>).
+                if (schema != null)
+                {
+                    var mapped = MapType(schema, doc);
+                    if (mapped != "object")
+                        return mapped;
+
+                    // A free-form JSON object body (`type: object`, optionally with
+                    // `additionalProperties: true`) is a string-keyed map.
+                    if (contentType.Contains("json", StringComparison.OrdinalIgnoreCase)
+                        && schema.Type is { } objType && objType.HasFlag(JsonSchemaType.Object)
+                        && schema.AdditionalPropertiesAllowed)
+                        return "Dictionary<string, object>";
+                }
             }
+
+            // A 2xx response declares a body we could not type. Fail the build
+            // rather than silently degrading the public method to Task<object>.
+            throw new InvalidOperationException(
+                $"[generator] Unrecognised 2xx response schema shape for operation '{op.OperationId}' "
+                + $"(status {code}, content types: {string.Join(", ", response.Content.Keys)}). "
+                + "Teach GetResponseSchemaRef to map it to a concrete type.");
         }
         return null;
     }
