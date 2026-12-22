@@ -26,12 +26,12 @@ concurrency:
 
 jobs:
   commitlint:
-    uses: camunda/sdk-infra/.github/workflows/sdk-commitlint.yml@1c5d205bc99a9845468de935a6a0891231cd2042 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-commitlint.yml@80bde385181f698726bd7f6c812ecc794d768a29 # v1
     with:
       node-version: '24'
 
   breaking-change-guard:
-    uses: camunda/sdk-infra/.github/workflows/sdk-breaking-change-guard.yml@1c5d205bc99a9845468de935a6a0891231cd2042 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-breaking-change-guard.yml@80bde385181f698726bd7f6c812ecc794d768a29 # v1
     # The guard reads the PR's labels to honour `breaking-change-approved`.
     permissions:
       contents: read
