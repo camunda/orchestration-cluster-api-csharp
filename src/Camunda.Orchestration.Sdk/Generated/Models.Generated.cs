@@ -1525,7 +1525,7 @@ public sealed class ActivatedJobResult
     /// 
     /// </summary>
     [JsonPropertyName("physicalTenantId")]
-    public string PhysicalTenantId { get; set; } = null!;
+    public string? PhysicalTenantId { get; set; }
 
     /// <summary>
     /// The key, a unique identifier for the job.
@@ -1555,13 +1555,13 @@ public sealed class ActivatedJobResult
     /// The job kind.
     /// </summary>
     [JsonPropertyName("kind")]
-    public JobKindEnum Kind { get; set; }
+    public JobKindEnum? Kind { get; set; }
 
     /// <summary>
     /// The listener event type of the job.
     /// </summary>
     [JsonPropertyName("listenerEventType")]
-    public JobListenerEventTypeEnum ListenerEventType { get; set; }
+    public JobListenerEventTypeEnum? ListenerEventType { get; set; }
 
     /// <summary>
     /// User task properties, if the job is a user task.
@@ -1575,7 +1575,7 @@ public sealed class ActivatedJobResult
     /// List of tags. Tags need to start with a letter; then alphanumerics, `_`, `-`, `:`, or `.`; length ≤ 100.
     /// </summary>
     [JsonPropertyName("tags")]
-    public List<Tag> Tags { get; set; } = null!;
+    public List<Tag>? Tags { get; set; }
 
     /// <summary>
     /// The key of the root process instance. The root process instance is the top-level
@@ -1600,7 +1600,7 @@ public sealed class ActivatedJobResult
     /// 
     /// </summary>
     [JsonPropertyName("priority")]
-    public int Priority { get; set; }
+    public int? Priority { get; set; }
 
     /// <summary>
     /// The lease token identifying this activation. This is `null` when the job was activated without a lease.
@@ -8206,7 +8206,7 @@ public sealed class AuthenticationConfigurationResponse
     /// Whether Camunda manages group membership locally, as opposed to delegating it to the identity provider via a groups claim.
     /// </summary>
     [JsonPropertyName("isCamundaGroupsEnabled")]
-    public bool IsCamundaGroupsEnabled { get; set; }
+    public bool? IsCamundaGroupsEnabled { get; set; }
 
 }
 
@@ -8890,13 +8890,13 @@ public sealed class BatchOperationCreatedResult
     /// Key of the batch operation.
     /// </summary>
     [JsonPropertyName("batchOperationKey")]
-    public BatchOperationKey BatchOperationKey { get; set; }
+    public BatchOperationKey? BatchOperationKey { get; set; }
 
     /// <summary>
     /// The type of the batch operation.
     /// </summary>
     [JsonPropertyName("batchOperationType")]
-    public BatchOperationTypeEnum BatchOperationType { get; set; }
+    public BatchOperationTypeEnum? BatchOperationType { get; set; }
 
 }
 
@@ -9842,7 +9842,7 @@ public sealed class BrokerInfo
     /// 
     /// </summary>
     [JsonPropertyName("brokerId")]
-    public string BrokerId { get; set; } = null!;
+    public string? BrokerId { get; set; }
 
     /// <summary>
     /// The hostname for reaching the broker.
@@ -9912,7 +9912,7 @@ public sealed class CamundaUserResult
     /// Whether the caller has no identity. Only an unprotected API answers an anonymous caller; a protected API returns `401` instead. When `true`, `username`, `displayName` and `email` are `null` and the lists are empty.
     /// </summary>
     [JsonPropertyName("isAnonymous")]
-    public bool IsAnonymous { get; set; }
+    public bool? IsAnonymous { get; set; }
 
     /// <summary>
     /// The username of the user. `null` when `isAnonymous` is `true`.
@@ -12212,13 +12212,13 @@ public sealed class ClusterVariableResult
     /// A generic key-value metadata bag attached to the cluster variable. Values are strings or numbers.
     /// </summary>
     [JsonPropertyName("metadata")]
-    public Dictionary<string, object> Metadata { get; set; } = null!;
+    public Dictionary<string, object>? Metadata { get; set; }
 
     /// <summary>
     /// The kind of a cluster variable. JSON is the default. SECRET_REFERENCE allows the value to contain camunda.secrets.X references that are resolved at job activation time.
     /// </summary>
     [JsonPropertyName("kind")]
-    public ClusterVariableKindEnum Kind { get; set; }
+    public ClusterVariableKindEnum? Kind { get; set; }
 
 }
 
@@ -12249,13 +12249,13 @@ public sealed class ClusterVariableResultBase
     /// A generic key-value metadata bag attached to the cluster variable. Values are strings or numbers.
     /// </summary>
     [JsonPropertyName("metadata")]
-    public Dictionary<string, object> Metadata { get; set; } = null!;
+    public Dictionary<string, object>? Metadata { get; set; }
 
     /// <summary>
     /// The kind of a cluster variable. JSON is the default. SECRET_REFERENCE allows the value to contain camunda.secrets.X references that are resolved at job activation time.
     /// </summary>
     [JsonPropertyName("kind")]
-    public ClusterVariableKindEnum Kind { get; set; }
+    public ClusterVariableKindEnum? Kind { get; set; }
 
 }
 
@@ -12573,13 +12573,13 @@ public sealed class ClusterVariableSearchResult
     /// A generic key-value metadata bag attached to the cluster variable. Values are strings or numbers.
     /// </summary>
     [JsonPropertyName("metadata")]
-    public Dictionary<string, object> Metadata { get; set; } = null!;
+    public Dictionary<string, object>? Metadata { get; set; }
 
     /// <summary>
     /// The kind of a cluster variable. JSON is the default. SECRET_REFERENCE allows the value to contain camunda.secrets.X references that are resolved at job activation time.
     /// </summary>
     [JsonPropertyName("kind")]
-    public ClusterVariableKindEnum Kind { get; set; }
+    public ClusterVariableKindEnum? Kind { get; set; }
 
 }
 
@@ -13060,7 +13060,7 @@ public sealed class CreateProcessInstanceResult
     /// List of tags. Tags need to start with a letter; then alphanumerics, `_`, `-`, `:`, or `.`; length ≤ 100.
     /// </summary>
     [JsonPropertyName("tags")]
-    public List<Tag> Tags { get; set; } = null!;
+    public List<Tag>? Tags { get; set; }
 
     /// <summary>
     /// Business id as provided on creation.
@@ -13074,7 +13074,7 @@ public sealed class CreateProcessInstanceResult
     /// 
     /// </summary>
     [JsonPropertyName("processName")]
-    public string ProcessName { get; set; } = null!;
+    public string? ProcessName { get; set; }
 
 }
 
@@ -13567,19 +13567,19 @@ public sealed class DecisionDefinitionResult
     /// The DMN name of the decision requirements that the decision definition is part of.
     /// </summary>
     [JsonPropertyName("decisionRequirementsName")]
-    public string DecisionRequirementsName { get; set; } = null!;
+    public string? DecisionRequirementsName { get; set; }
 
     /// <summary>
     /// The assigned version of the decision requirements that the decision definition is part of.
     /// </summary>
     [JsonPropertyName("decisionRequirementsVersion")]
-    public int DecisionRequirementsVersion { get; set; }
+    public int? DecisionRequirementsVersion { get; set; }
 
     /// <summary>
     /// The DMN name of the decision definition.
     /// </summary>
     [JsonPropertyName("name")]
-    public string Name { get; set; } = null!;
+    public string? Name { get; set; }
 
     /// <summary>
     /// The tenant ID of the decision definition.
@@ -14331,7 +14331,7 @@ public sealed class DecisionInstanceGetQueryResult
     /// The key of the root decision definition.
     /// </summary>
     [JsonPropertyName("rootDecisionDefinitionKey")]
-    public DecisionDefinitionKey RootDecisionDefinitionKey { get; set; }
+    public DecisionDefinitionKey? RootDecisionDefinitionKey { get; set; }
 
     /// <summary>
     /// The key of the root process instance. The root process instance is the top-level
@@ -14458,13 +14458,13 @@ public sealed class DecisionInstanceResult
     /// 
     /// </summary>
     [JsonPropertyName("decisionEvaluationInstanceKey")]
-    public DecisionEvaluationInstanceKey DecisionEvaluationInstanceKey { get; set; }
+    public DecisionEvaluationInstanceKey? DecisionEvaluationInstanceKey { get; set; }
 
     /// <summary>
     /// The key of the decision evaluation where this instance was created.
     /// </summary>
     [JsonPropertyName("decisionEvaluationKey")]
-    public DecisionEvaluationKey DecisionEvaluationKey { get; set; }
+    public DecisionEvaluationKey? DecisionEvaluationKey { get; set; }
 
     /// <summary>
     /// The key of the element instance this decision instance is linked to.
@@ -14506,7 +14506,7 @@ public sealed class DecisionInstanceResult
     /// The key of the root decision definition.
     /// </summary>
     [JsonPropertyName("rootDecisionDefinitionKey")]
-    public DecisionDefinitionKey RootDecisionDefinitionKey { get; set; }
+    public DecisionDefinitionKey? RootDecisionDefinitionKey { get; set; }
 
     /// <summary>
     /// The key of the root process instance. The root process instance is the top-level
@@ -15170,7 +15170,7 @@ public sealed class DeleteResourceResponse
     /// The system-assigned key for this resource, requested to be deleted.
     /// </summary>
     [JsonPropertyName("resourceKey")]
-    public ResourceKey ResourceKey { get; set; }
+    public ResourceKey? ResourceKey { get; set; }
 
     /// <summary>
     /// The batch operation created for asynchronously deleting the historic data.
@@ -15205,13 +15205,13 @@ public sealed class DeploymentConfigurationResponse
     /// Whether the tenants management API and UI are enabled.
     /// </summary>
     [JsonPropertyName("isTenantsApiEnabled")]
-    public bool IsTenantsApiEnabled { get; set; }
+    public bool? IsTenantsApiEnabled { get; set; }
 
     /// <summary>
     /// Whether wait-state tracking is enabled.
     /// </summary>
     [JsonPropertyName("isWaitStatesEnabled")]
-    public bool IsWaitStatesEnabled { get; set; }
+    public bool? IsWaitStatesEnabled { get; set; }
 
     /// <summary>
     /// The maximum HTTP request size in bytes.
@@ -15723,13 +15723,13 @@ public sealed class DocumentCreationFailureDetail
     /// The HTTP status code of the failure.
     /// </summary>
     [JsonPropertyName("status")]
-    public int Status { get; set; }
+    public int? Status { get; set; }
 
     /// <summary>
     /// A short, human-readable summary of the problem type.
     /// </summary>
     [JsonPropertyName("title")]
-    public string Title { get; set; } = null!;
+    public string? Title { get; set; }
 
     /// <summary>
     /// A human-readable explanation specific to this occurrence of the problem.
@@ -15893,7 +15893,7 @@ public sealed class DocumentMetadataResponse
     /// Custom properties of the document.
     /// </summary>
     [JsonPropertyName("customProperties")]
-    public object CustomProperties { get; set; } = null!;
+    public object? CustomProperties { get; set; }
 
 }
 
@@ -15906,7 +15906,7 @@ public sealed class DocumentReference
     /// Document discriminator. Always set to &quot;camunda&quot;.
     /// </summary>
     [JsonPropertyName("camunda.document.type")]
-    public DocumentReferenceCamundaDocumentType CamundaDocumentType { get; set; }
+    public DocumentReferenceCamundaDocumentType? CamundaDocumentType { get; set; }
 
     /// <summary>
     /// The ID of the document store.
@@ -17332,7 +17332,7 @@ public sealed class EvaluatedDecisionResult
     /// The unique key identifying this decision evaluation instance.
     /// </summary>
     [JsonPropertyName("decisionEvaluationInstanceKey")]
-    public DecisionEvaluationInstanceKey DecisionEvaluationInstanceKey { get; set; }
+    public DecisionEvaluationInstanceKey? DecisionEvaluationInstanceKey { get; set; }
 
 }
 
@@ -17369,7 +17369,7 @@ public sealed class EvaluateDecisionResult
     /// The unique key identifying this decision evaluation.
     /// </summary>
     [JsonPropertyName("decisionEvaluationKey")]
-    public DecisionEvaluationKey DecisionEvaluationKey { get; set; }
+    public DecisionEvaluationKey? DecisionEvaluationKey { get; set; }
 
     /// <summary>
     /// Deprecated, please refer to `decisionEvaluationKey`.
@@ -17529,7 +17529,7 @@ public sealed class ExpressionEvaluationResult
     /// 
     /// </summary>
     [JsonPropertyName("referencedSecrets")]
-    public List<ExpressionSecretReferenceItem> ReferencedSecrets { get; set; } = null!;
+    public List<ExpressionSecretReferenceItem>? ReferencedSecrets { get; set; }
 
 }
 
@@ -19560,7 +19560,7 @@ public sealed class IncidentResult
     /// The element ID associated to this incident.
     /// </summary>
     [JsonPropertyName("elementId")]
-    public ElementId ElementId { get; set; }
+    public ElementId? ElementId { get; set; }
 
     /// <summary>
     /// The creation time of the incident.
@@ -19584,7 +19584,7 @@ public sealed class IncidentResult
     /// The assigned key, which acts as a unique identifier for this incident.
     /// </summary>
     [JsonPropertyName("incidentKey")]
-    public IncidentKey IncidentKey { get; set; }
+    public IncidentKey? IncidentKey { get; set; }
 
     /// <summary>
     /// The process definition key associated to this incident.
@@ -19611,7 +19611,7 @@ public sealed class IncidentResult
     /// The element instance key associated to this incident.
     /// </summary>
     [JsonPropertyName("elementInstanceKey")]
-    public ElementInstanceKey ElementInstanceKey { get; set; }
+    public ElementInstanceKey? ElementInstanceKey { get; set; }
 
     /// <summary>
     /// The job key, if exists, associated with this incident.
@@ -21632,7 +21632,7 @@ public sealed class JobSearchResult
     /// 
     /// </summary>
     [JsonPropertyName("priority")]
-    public int Priority { get; set; }
+    public int? Priority { get; set; }
 
 }
 
@@ -22207,7 +22207,7 @@ public sealed class LicenseResponse
     /// Will be false when a license contains a non-commerical=true property
     /// </summary>
     [JsonPropertyName("isCommercial")]
-    public bool IsCommercial { get; set; }
+    public bool? IsCommercial { get; set; }
 
     /// <summary>
     /// The date when the Camunda license expires
@@ -23295,7 +23295,7 @@ public sealed class MessageSubscriptionResult
     /// 
     /// </summary>
     [JsonPropertyName("messageSubscriptionType")]
-    public MessageSubscriptionTypeEnum MessageSubscriptionType { get; set; }
+    public MessageSubscriptionTypeEnum? MessageSubscriptionType { get; set; }
 
     /// <summary>
     /// The subset of `zeebe:properties` extension properties whose keys start with the
@@ -23304,7 +23304,7 @@ public sealed class MessageSubscriptionResult
     /// 
     /// </summary>
     [JsonPropertyName("toolProperties")]
-    public Dictionary<string, string> ToolProperties { get; set; } = null!;
+    public Dictionary<string, string>? ToolProperties { get; set; }
 
     /// <summary>
     /// The name of the process definition associated with this message subscription.
@@ -24065,26 +24065,26 @@ public sealed class Partition
     /// The unique ID of this partition.
     /// </summary>
     [JsonPropertyName("partitionId")]
-    public int PartitionId { get; set; }
+    public int? PartitionId { get; set; }
 
     /// <summary>
     /// Describes the Raft role of the broker for a given partition.
     /// </summary>
     [JsonPropertyName("role")]
-    public PartitionRole Role { get; set; }
+    public PartitionRole? Role { get; set; }
 
     /// <summary>
     /// Describes the current health of the partition.
     /// </summary>
     [JsonPropertyName("health")]
-    public PartitionHealth Health { get; set; }
+    public PartitionHealth? Health { get; set; }
 
     /// <summary>
     /// Describes the current operational state of the partition within the cluster configuration.
     /// 
     /// </summary>
     [JsonPropertyName("state")]
-    public PartitionState State { get; set; }
+    public PartitionState? State { get; set; }
 
 }
 
@@ -25713,7 +25713,7 @@ public sealed class ProcessDefinitionResult
     /// 
     /// </summary>
     [JsonPropertyName("state")]
-    public ProcessDefinitionResultState State { get; set; }
+    public ProcessDefinitionResultState? State { get; set; }
 
 }
 
@@ -27831,7 +27831,7 @@ public sealed class ProcessInstanceResult
     /// Id of a process definition, from the model. Only ids of process definitions that are deployed are useful.
     /// </summary>
     [JsonPropertyName("processDefinitionId")]
-    public ProcessDefinitionId ProcessDefinitionId { get; set; }
+    public ProcessDefinitionId? ProcessDefinitionId { get; set; }
 
     /// <summary>
     /// The process definition name.
@@ -27881,7 +27881,7 @@ public sealed class ProcessInstanceResult
     /// Whether this process instance has a related incident or not.
     /// </summary>
     [JsonPropertyName("hasIncident")]
-    public bool HasIncident { get; set; }
+    public bool? HasIncident { get; set; }
 
     /// <summary>
     /// The unique identifier of the tenant.
@@ -27893,7 +27893,7 @@ public sealed class ProcessInstanceResult
     /// The key of this process instance.
     /// </summary>
     [JsonPropertyName("processInstanceKey")]
-    public ProcessInstanceKey ProcessInstanceKey { get; set; }
+    public ProcessInstanceKey? ProcessInstanceKey { get; set; }
 
     /// <summary>
     /// The process definition key.
@@ -27926,7 +27926,7 @@ public sealed class ProcessInstanceResult
     /// List of tags. Tags need to start with a letter; then alphanumerics, `_`, `-`, `:`, or `.`; length ≤ 100.
     /// </summary>
     [JsonPropertyName("tags")]
-    public List<Tag> Tags { get; set; } = null!;
+    public List<Tag>? Tags { get; set; }
 
     /// <summary>
     /// The business id associated with this process instance.
@@ -29693,7 +29693,7 @@ public sealed class SearchQueryPageResponse
     /// 
     /// </summary>
     [JsonPropertyName("hasMoreTotalItems")]
-    public bool HasMoreTotalItems { get; set; }
+    public bool? HasMoreTotalItems { get; set; }
 
     /// <summary>
     /// The cursor value for getting the previous page of results. Use this in the `before` field of an ensuing request.
@@ -30501,25 +30501,25 @@ public sealed class SystemConfigurationResponse
     /// Configuration for active Camunda components in the deployment.
     /// </summary>
     [JsonPropertyName("components")]
-    public ComponentsConfigurationResponse Components { get; set; } = null!;
+    public ComponentsConfigurationResponse? Components { get; set; }
 
     /// <summary>
     /// Configuration for deployment characteristics.
     /// </summary>
     [JsonPropertyName("deployment")]
-    public DeploymentConfigurationResponse Deployment { get; set; } = null!;
+    public DeploymentConfigurationResponse? Deployment { get; set; }
 
     /// <summary>
     /// Configuration for authentication and session management.
     /// </summary>
     [JsonPropertyName("authentication")]
-    public AuthenticationConfigurationResponse Authentication { get; set; } = null!;
+    public AuthenticationConfigurationResponse? Authentication { get; set; }
 
     /// <summary>
     /// Configuration for SaaS/cloud-specific settings.
     /// </summary>
     [JsonPropertyName("cloud")]
-    public CloudConfigurationResponse Cloud { get; set; } = null!;
+    public CloudConfigurationResponse? Cloud { get; set; }
 
 }
 
@@ -31134,7 +31134,7 @@ public sealed class TopologyResponse
     /// A list of brokers that are part of this cluster.
     /// </summary>
     [JsonPropertyName("brokers")]
-    public List<BrokerInfo> Brokers { get; set; } = null!;
+    public List<BrokerInfo>? Brokers { get; set; }
 
     /// <summary>
     /// The cluster Id.
@@ -31146,31 +31146,31 @@ public sealed class TopologyResponse
     /// The number of brokers in the cluster.
     /// </summary>
     [JsonPropertyName("clusterSize")]
-    public int ClusterSize { get; set; }
+    public int? ClusterSize { get; set; }
 
     /// <summary>
     /// The number of partitions are spread across the cluster.
     /// </summary>
     [JsonPropertyName("partitionsCount")]
-    public int PartitionsCount { get; set; }
+    public int? PartitionsCount { get; set; }
 
     /// <summary>
     /// The configured replication factor for this cluster.
     /// </summary>
     [JsonPropertyName("replicationFactor")]
-    public int ReplicationFactor { get; set; }
+    public int? ReplicationFactor { get; set; }
 
     /// <summary>
     /// The version of the Zeebe Gateway.
     /// </summary>
     [JsonPropertyName("gatewayVersion")]
-    public string GatewayVersion { get; set; } = null!;
+    public string? GatewayVersion { get; set; }
 
     /// <summary>
     /// ID of the last completed change
     /// </summary>
     [JsonPropertyName("lastCompletedChangeId")]
-    public string LastCompletedChangeId { get; set; } = null!;
+    public string? LastCompletedChangeId { get; set; }
 
 }
 
@@ -32361,13 +32361,13 @@ public sealed class UserTaskResult
     /// The candidate groups for this user task.
     /// </summary>
     [JsonPropertyName("candidateGroups")]
-    public List<string> CandidateGroups { get; set; } = null!;
+    public List<string>? CandidateGroups { get; set; }
 
     /// <summary>
     /// The candidate users for this user task.
     /// </summary>
     [JsonPropertyName("candidateUsers")]
-    public List<string> CandidateUsers { get; set; } = null!;
+    public List<string>? CandidateUsers { get; set; }
 
     /// <summary>
     /// The ID of the process definition.
@@ -32403,7 +32403,7 @@ public sealed class UserTaskResult
     /// The unique identifier of the tenant.
     /// </summary>
     [JsonPropertyName("tenantId")]
-    public TenantId TenantId { get; set; }
+    public TenantId? TenantId { get; set; }
 
     /// <summary>
     /// The external form reference.
@@ -32434,13 +32434,13 @@ public sealed class UserTaskResult
     /// 
     /// </summary>
     [JsonPropertyName("isSuspended")]
-    public bool IsSuspended { get; set; }
+    public bool? IsSuspended { get; set; }
 
     /// <summary>
     /// The key of the user task.
     /// </summary>
     [JsonPropertyName("userTaskKey")]
-    public UserTaskKey UserTaskKey { get; set; }
+    public UserTaskKey? UserTaskKey { get; set; }
 
     /// <summary>
     /// The key of the element instance.
@@ -32496,7 +32496,7 @@ public sealed class UserTaskResult
     /// List of tags. Tags need to start with a letter; then alphanumerics, `_`, `-`, `:`, or `.`; length ≤ 100.
     /// </summary>
     [JsonPropertyName("tags")]
-    public List<Tag> Tags { get; set; } = null!;
+    public List<Tag>? Tags { get; set; }
 
     /// <summary>
     /// The variables of this user task named in `includeVariables`, one entry per name
@@ -32515,7 +32515,7 @@ public sealed class UserTaskResult
     /// 
     /// </summary>
     [JsonPropertyName("variables")]
-    public List<VariableSearchResult> Variables { get; set; } = null!;
+    public List<VariableSearchResult>? Variables { get; set; }
 
 }
 
@@ -34545,19 +34545,19 @@ public sealed class VariableResultBase
     /// Name of this variable.
     /// </summary>
     [JsonPropertyName("name")]
-    public string Name { get; set; } = null!;
+    public string? Name { get; set; }
 
     /// <summary>
     /// Tenant ID of this variable.
     /// </summary>
     [JsonPropertyName("tenantId")]
-    public TenantId TenantId { get; set; }
+    public TenantId? TenantId { get; set; }
 
     /// <summary>
     /// The key for this variable.
     /// </summary>
     [JsonPropertyName("variableKey")]
-    public VariableKey VariableKey { get; set; }
+    public VariableKey? VariableKey { get; set; }
 
     /// <summary>
     /// The key of the scope where this variable is directly defined. For process-level
@@ -34567,13 +34567,13 @@ public sealed class VariableResultBase
     /// 
     /// </summary>
     [JsonPropertyName("scopeKey")]
-    public ScopeKey ScopeKey { get; set; }
+    public ScopeKey? ScopeKey { get; set; }
 
     /// <summary>
     /// The key of the process instance of this variable.
     /// </summary>
     [JsonPropertyName("processInstanceKey")]
-    public ProcessInstanceKey ProcessInstanceKey { get; set; }
+    public ProcessInstanceKey? ProcessInstanceKey { get; set; }
 
     /// <summary>
     /// The key of the root process instance. The root process instance is the top-level
@@ -34658,31 +34658,31 @@ public sealed class VariableSearchResult
     /// Value of this variable. Can be truncated.
     /// </summary>
     [JsonPropertyName("value")]
-    public string Value { get; set; } = null!;
+    public string? Value { get; set; }
 
     /// <summary>
     /// Whether the value is truncated or not.
     /// </summary>
     [JsonPropertyName("isTruncated")]
-    public bool IsTruncated { get; set; }
+    public bool? IsTruncated { get; set; }
 
     /// <summary>
     /// Name of this variable.
     /// </summary>
     [JsonPropertyName("name")]
-    public string Name { get; set; } = null!;
+    public string? Name { get; set; }
 
     /// <summary>
     /// Tenant ID of this variable.
     /// </summary>
     [JsonPropertyName("tenantId")]
-    public TenantId TenantId { get; set; }
+    public TenantId? TenantId { get; set; }
 
     /// <summary>
     /// The key for this variable.
     /// </summary>
     [JsonPropertyName("variableKey")]
-    public VariableKey VariableKey { get; set; }
+    public VariableKey? VariableKey { get; set; }
 
     /// <summary>
     /// The key of the scope where this variable is directly defined. For process-level
@@ -34692,13 +34692,13 @@ public sealed class VariableSearchResult
     /// 
     /// </summary>
     [JsonPropertyName("scopeKey")]
-    public ScopeKey ScopeKey { get; set; }
+    public ScopeKey? ScopeKey { get; set; }
 
     /// <summary>
     /// The key of the process instance of this variable.
     /// </summary>
     [JsonPropertyName("processInstanceKey")]
-    public ProcessInstanceKey ProcessInstanceKey { get; set; }
+    public ProcessInstanceKey? ProcessInstanceKey { get; set; }
 
     /// <summary>
     /// The key of the root process instance. The root process instance is the top-level

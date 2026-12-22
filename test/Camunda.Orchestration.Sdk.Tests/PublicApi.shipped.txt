@@ -6,9 +6,9 @@ TYPE Camunda.Orchestration.Sdk.ActivatedJob : sealed class
   PROP Camunda.Orchestration.Sdk.ElementId ElementId { get; }
   PROP Camunda.Orchestration.Sdk.ElementInstanceKey ElementInstanceKey { get; }
   PROP Camunda.Orchestration.Sdk.JobKey JobKey { get; }
-  PROP Camunda.Orchestration.Sdk.JobKindEnum Kind { get; }
+  PROP Camunda.Orchestration.Sdk.JobKindEnum? Kind { get; }
   PROP Camunda.Orchestration.Sdk.JobLeaseToken? JobLeaseToken { get; }
-  PROP Camunda.Orchestration.Sdk.JobListenerEventTypeEnum ListenerEventType { get; }
+  PROP Camunda.Orchestration.Sdk.JobListenerEventTypeEnum? ListenerEventType { get; }
   PROP Camunda.Orchestration.Sdk.ProcessDefinitionId ProcessDefinitionId { get; }
   PROP Camunda.Orchestration.Sdk.ProcessDefinitionKey ProcessDefinitionKey { get; }
   PROP Camunda.Orchestration.Sdk.ProcessInstanceKey ProcessInstanceKey { get; }
@@ -32,25 +32,25 @@ TYPE Camunda.Orchestration.Sdk.ActivatedJobResult : sealed class
   PROP Camunda.Orchestration.Sdk.ElementId ElementId { get; set; } [JsonPropertyName("elementId")]
   PROP Camunda.Orchestration.Sdk.ElementInstanceKey ElementInstanceKey { get; set; } [JsonPropertyName("elementInstanceKey")]
   PROP Camunda.Orchestration.Sdk.JobKey JobKey { get; set; } [JsonPropertyName("jobKey")]
-  PROP Camunda.Orchestration.Sdk.JobKindEnum Kind { get; set; } [JsonPropertyName("kind")]
+  PROP Camunda.Orchestration.Sdk.JobKindEnum? Kind { get; set; } [JsonPropertyName("kind")]
   PROP Camunda.Orchestration.Sdk.JobLeaseToken? JobLeaseToken { get; set; } [JsonPropertyName("jobLeaseToken")]
-  PROP Camunda.Orchestration.Sdk.JobListenerEventTypeEnum ListenerEventType { get; set; } [JsonPropertyName("listenerEventType")]
+  PROP Camunda.Orchestration.Sdk.JobListenerEventTypeEnum? ListenerEventType { get; set; } [JsonPropertyName("listenerEventType")]
   PROP Camunda.Orchestration.Sdk.ProcessDefinitionId ProcessDefinitionId { get; set; } [JsonPropertyName("processDefinitionId")]
   PROP Camunda.Orchestration.Sdk.ProcessDefinitionKey ProcessDefinitionKey { get; set; } [JsonPropertyName("processDefinitionKey")]
   PROP Camunda.Orchestration.Sdk.ProcessInstanceKey ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
   PROP Camunda.Orchestration.Sdk.ProcessInstanceKey? RootProcessInstanceKey { get; set; } [JsonPropertyName("rootProcessInstanceKey")]
   PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
   PROP Camunda.Orchestration.Sdk.UserTaskProperties? UserTask { get; set; } [JsonPropertyName("userTask")]
-  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.Tag> Tags { get; set; } [JsonPropertyName("tags")]
-  PROP System.Int32 Priority { get; set; } [JsonPropertyName("priority")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.Tag>? Tags { get; set; } [JsonPropertyName("tags")]
   PROP System.Int32 ProcessDefinitionVersion { get; set; } [JsonPropertyName("processDefinitionVersion")]
   PROP System.Int32 Retries { get; set; } [JsonPropertyName("retries")]
+  PROP System.Int32? Priority { get; set; } [JsonPropertyName("priority")]
   PROP System.Int64 Deadline { get; set; } [JsonPropertyName("deadline")]
   PROP System.Object CustomHeaders { get; set; } [JsonPropertyName("customHeaders")]
   PROP System.Object Variables { get; set; } [JsonPropertyName("variables")]
-  PROP System.String PhysicalTenantId { get; set; } [JsonPropertyName("physicalTenantId")]
   PROP System.String Type { get; set; } [JsonPropertyName("type")]
   PROP System.String Worker { get; set; } [JsonPropertyName("worker")]
+  PROP System.String? PhysicalTenantId { get; set; } [JsonPropertyName("physicalTenantId")]
 
 TYPE Camunda.Orchestration.Sdk.ActivatedProbeResult : sealed class
   CTOR ()
@@ -1388,8 +1388,8 @@ TYPE Camunda.Orchestration.Sdk.AuthenticatedCamundaUserResult : sealed class
 TYPE Camunda.Orchestration.Sdk.AuthenticationConfigurationResponse : sealed class
   CTOR ()
   PROP System.Boolean CanLogout { get; set; } [JsonPropertyName("canLogout")]
-  PROP System.Boolean IsCamundaGroupsEnabled { get; set; } [JsonPropertyName("isCamundaGroupsEnabled")]
   PROP System.Boolean IsLoginDelegated { get; set; } [JsonPropertyName("isLoginDelegated")]
+  PROP System.Boolean? IsCamundaGroupsEnabled { get; set; } [JsonPropertyName("isCamundaGroupsEnabled")]
 
 TYPE Camunda.Orchestration.Sdk.AuthorizationCreateResult : sealed class
   CTOR ()
@@ -1569,8 +1569,8 @@ TYPE Camunda.Orchestration.Sdk.BasicStringFilterProperty : sealed class
 
 TYPE Camunda.Orchestration.Sdk.BatchOperationCreatedResult : sealed class
   CTOR ()
-  PROP Camunda.Orchestration.Sdk.BatchOperationKey BatchOperationKey { get; set; } [JsonPropertyName("batchOperationKey")]
-  PROP Camunda.Orchestration.Sdk.BatchOperationTypeEnum BatchOperationType { get; set; } [JsonPropertyName("batchOperationType")]
+  PROP Camunda.Orchestration.Sdk.BatchOperationKey? BatchOperationKey { get; set; } [JsonPropertyName("batchOperationKey")]
+  PROP Camunda.Orchestration.Sdk.BatchOperationTypeEnum? BatchOperationType { get; set; } [JsonPropertyName("batchOperationType")]
 
 TYPE Camunda.Orchestration.Sdk.BatchOperationError : sealed class
   CTOR ()
@@ -1805,9 +1805,9 @@ TYPE Camunda.Orchestration.Sdk.BrokerInfo : sealed class
   PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.Partition> Partitions { get; set; } [JsonPropertyName("partitions")]
   PROP System.Int32 NodeId { get; set; } [JsonPropertyName("nodeId")]
   PROP System.Int32 Port { get; set; } [JsonPropertyName("port")]
-  PROP System.String BrokerId { get; set; } [JsonPropertyName("brokerId")]
   PROP System.String Host { get; set; } [JsonPropertyName("host")]
   PROP System.String Version { get; set; } [JsonPropertyName("version")]
+  PROP System.String? BrokerId { get; set; } [JsonPropertyName("brokerId")]
 
 TYPE Camunda.Orchestration.Sdk.BusinessId : struct interfaces=[Camunda.Orchestration.Sdk.ICamundaKey,System.IEquatable<Camunda.Orchestration.Sdk.BusinessId>]
   PROP System.String Value { get; }
@@ -2189,7 +2189,7 @@ TYPE Camunda.Orchestration.Sdk.CamundaUserResult : sealed class
   CTOR ()
   PROP Camunda.Orchestration.Sdk.Username? Username { get; set; } [JsonPropertyName("username")]
   PROP System.Boolean CanLogout { get; set; } [JsonPropertyName("canLogout")]
-  PROP System.Boolean IsAnonymous { get; set; } [JsonPropertyName("isAnonymous")]
+  PROP System.Boolean? IsAnonymous { get; set; } [JsonPropertyName("isAnonymous")]
   PROP System.Collections.Generic.Dictionary<System.String,System.String> C8Links { get; set; } [JsonPropertyName("c8Links")]
   PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.TenantResult> Tenants { get; set; } [JsonPropertyName("tenants")]
   PROP System.Collections.Generic.List<System.String> AuthorizedComponents { get; set; } [JsonPropertyName("authorizedComponents")]
@@ -2751,19 +2751,19 @@ TYPE Camunda.Orchestration.Sdk.ClusterVariableName : struct interfaces=[Camunda.
 
 TYPE Camunda.Orchestration.Sdk.ClusterVariableResult : sealed class
   CTOR ()
-  PROP Camunda.Orchestration.Sdk.ClusterVariableKindEnum Kind { get; set; } [JsonPropertyName("kind")]
+  PROP Camunda.Orchestration.Sdk.ClusterVariableKindEnum? Kind { get; set; } [JsonPropertyName("kind")]
   PROP Camunda.Orchestration.Sdk.ClusterVariableName Name { get; set; } [JsonPropertyName("name")]
   PROP Camunda.Orchestration.Sdk.ClusterVariableScopeEnum Scope { get; set; } [JsonPropertyName("scope")]
-  PROP System.Collections.Generic.Dictionary<System.String,System.Object> Metadata { get; set; } [JsonPropertyName("metadata")]
+  PROP System.Collections.Generic.Dictionary<System.String,System.Object>? Metadata { get; set; } [JsonPropertyName("metadata")]
   PROP System.String Value { get; set; } [JsonPropertyName("value")]
   PROP System.String? TenantId { get; set; } [JsonPropertyName("tenantId")]
 
 TYPE Camunda.Orchestration.Sdk.ClusterVariableResultBase : sealed class
   CTOR ()
-  PROP Camunda.Orchestration.Sdk.ClusterVariableKindEnum Kind { get; set; } [JsonPropertyName("kind")]
+  PROP Camunda.Orchestration.Sdk.ClusterVariableKindEnum? Kind { get; set; } [JsonPropertyName("kind")]
   PROP Camunda.Orchestration.Sdk.ClusterVariableName Name { get; set; } [JsonPropertyName("name")]
   PROP Camunda.Orchestration.Sdk.ClusterVariableScopeEnum Scope { get; set; } [JsonPropertyName("scope")]
-  PROP System.Collections.Generic.Dictionary<System.String,System.Object> Metadata { get; set; } [JsonPropertyName("metadata")]
+  PROP System.Collections.Generic.Dictionary<System.String,System.Object>? Metadata { get; set; } [JsonPropertyName("metadata")]
   PROP System.String? TenantId { get; set; } [JsonPropertyName("tenantId")]
 
 TYPE Camunda.Orchestration.Sdk.ClusterVariableScopeEnum : enum interfaces=[System.IComparable,System.IConvertible,System.IFormattable,System.ISpanFormattable]
@@ -2827,11 +2827,11 @@ TYPE Camunda.Orchestration.Sdk.ClusterVariableSearchQuerySortRequestField : enum
 
 TYPE Camunda.Orchestration.Sdk.ClusterVariableSearchResult : sealed class
   CTOR ()
-  PROP Camunda.Orchestration.Sdk.ClusterVariableKindEnum Kind { get; set; } [JsonPropertyName("kind")]
+  PROP Camunda.Orchestration.Sdk.ClusterVariableKindEnum? Kind { get; set; } [JsonPropertyName("kind")]
   PROP Camunda.Orchestration.Sdk.ClusterVariableName Name { get; set; } [JsonPropertyName("name")]
   PROP Camunda.Orchestration.Sdk.ClusterVariableScopeEnum Scope { get; set; } [JsonPropertyName("scope")]
   PROP System.Boolean IsTruncated { get; set; } [JsonPropertyName("isTruncated")]
-  PROP System.Collections.Generic.Dictionary<System.String,System.Object> Metadata { get; set; } [JsonPropertyName("metadata")]
+  PROP System.Collections.Generic.Dictionary<System.String,System.Object>? Metadata { get; set; } [JsonPropertyName("metadata")]
   PROP System.String Value { get; set; } [JsonPropertyName("value")]
   PROP System.String? TenantId { get; set; } [JsonPropertyName("tenantId")]
 
@@ -2973,10 +2973,10 @@ TYPE Camunda.Orchestration.Sdk.CreateProcessInstanceResult : sealed class
   PROP Camunda.Orchestration.Sdk.ProcessDefinitionKey ProcessDefinitionKey { get; set; } [JsonPropertyName("processDefinitionKey")]
   PROP Camunda.Orchestration.Sdk.ProcessInstanceKey ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
   PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
-  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.Tag> Tags { get; set; } [JsonPropertyName("tags")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.Tag>? Tags { get; set; } [JsonPropertyName("tags")]
   PROP System.Int32 ProcessDefinitionVersion { get; set; } [JsonPropertyName("processDefinitionVersion")]
   PROP System.Object Variables { get; set; } [JsonPropertyName("variables")]
-  PROP System.String ProcessName { get; set; } [JsonPropertyName("processName")]
+  PROP System.String? ProcessName { get; set; } [JsonPropertyName("processName")]
 
 TYPE Camunda.Orchestration.Sdk.CursorBackwardPagination : sealed class base=Camunda.Orchestration.Sdk.SearchQueryPageRequest
   CTOR ()
@@ -3057,11 +3057,11 @@ TYPE Camunda.Orchestration.Sdk.DecisionDefinitionResult : sealed class
   PROP Camunda.Orchestration.Sdk.DecisionDefinitionKey DecisionDefinitionKey { get; set; } [JsonPropertyName("decisionDefinitionKey")]
   PROP Camunda.Orchestration.Sdk.DecisionRequirementsKey DecisionRequirementsKey { get; set; } [JsonPropertyName("decisionRequirementsKey")]
   PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
-  PROP System.Int32 DecisionRequirementsVersion { get; set; } [JsonPropertyName("decisionRequirementsVersion")]
   PROP System.Int32 Version { get; set; } [JsonPropertyName("version")]
+  PROP System.Int32? DecisionRequirementsVersion { get; set; } [JsonPropertyName("decisionRequirementsVersion")]
   PROP System.String DecisionRequirementsId { get; set; } [JsonPropertyName("decisionRequirementsId")]
-  PROP System.String DecisionRequirementsName { get; set; } [JsonPropertyName("decisionRequirementsName")]
-  PROP System.String Name { get; set; } [JsonPropertyName("name")]
+  PROP System.String? DecisionRequirementsName { get; set; } [JsonPropertyName("decisionRequirementsName")]
+  PROP System.String? Name { get; set; } [JsonPropertyName("name")]
 
 TYPE Camunda.Orchestration.Sdk.DecisionDefinitionSearchQuery : sealed class
   CTOR ()
@@ -3204,7 +3204,7 @@ TYPE Camunda.Orchestration.Sdk.DecisionInstanceGetQueryResult : sealed class
   PROP Camunda.Orchestration.Sdk.BusinessId? BusinessId { get; set; } [JsonPropertyName("businessId")]
   PROP Camunda.Orchestration.Sdk.DecisionDefinitionId DecisionDefinitionId { get; set; } [JsonPropertyName("decisionDefinitionId")]
   PROP Camunda.Orchestration.Sdk.DecisionDefinitionKey DecisionDefinitionKey { get; set; } [JsonPropertyName("decisionDefinitionKey")]
-  PROP Camunda.Orchestration.Sdk.DecisionDefinitionKey RootDecisionDefinitionKey { get; set; } [JsonPropertyName("rootDecisionDefinitionKey")]
+  PROP Camunda.Orchestration.Sdk.DecisionDefinitionKey? RootDecisionDefinitionKey { get; set; } [JsonPropertyName("rootDecisionDefinitionKey")]
   PROP Camunda.Orchestration.Sdk.DecisionDefinitionTypeEnum DecisionDefinitionType { get; set; } [JsonPropertyName("decisionDefinitionType")]
   PROP Camunda.Orchestration.Sdk.DecisionEvaluationInstanceKey DecisionEvaluationInstanceKey { get; set; } [JsonPropertyName("decisionEvaluationInstanceKey")]
   PROP Camunda.Orchestration.Sdk.DecisionEvaluationKey DecisionEvaluationKey { get; set; } [JsonPropertyName("decisionEvaluationKey")]
@@ -3237,10 +3237,10 @@ TYPE Camunda.Orchestration.Sdk.DecisionInstanceResult : sealed class
   PROP Camunda.Orchestration.Sdk.BusinessId? BusinessId { get; set; } [JsonPropertyName("businessId")]
   PROP Camunda.Orchestration.Sdk.DecisionDefinitionId DecisionDefinitionId { get; set; } [JsonPropertyName("decisionDefinitionId")]
   PROP Camunda.Orchestration.Sdk.DecisionDefinitionKey DecisionDefinitionKey { get; set; } [JsonPropertyName("decisionDefinitionKey")]
-  PROP Camunda.Orchestration.Sdk.DecisionDefinitionKey RootDecisionDefinitionKey { get; set; } [JsonPropertyName("rootDecisionDefinitionKey")]
+  PROP Camunda.Orchestration.Sdk.DecisionDefinitionKey? RootDecisionDefinitionKey { get; set; } [JsonPropertyName("rootDecisionDefinitionKey")]
   PROP Camunda.Orchestration.Sdk.DecisionDefinitionTypeEnum DecisionDefinitionType { get; set; } [JsonPropertyName("decisionDefinitionType")]
-  PROP Camunda.Orchestration.Sdk.DecisionEvaluationInstanceKey DecisionEvaluationInstanceKey { get; set; } [JsonPropertyName("decisionEvaluationInstanceKey")]
-  PROP Camunda.Orchestration.Sdk.DecisionEvaluationKey DecisionEvaluationKey { get; set; } [JsonPropertyName("decisionEvaluationKey")]
+  PROP Camunda.Orchestration.Sdk.DecisionEvaluationInstanceKey? DecisionEvaluationInstanceKey { get; set; } [JsonPropertyName("decisionEvaluationInstanceKey")]
+  PROP Camunda.Orchestration.Sdk.DecisionEvaluationKey? DecisionEvaluationKey { get; set; } [JsonPropertyName("decisionEvaluationKey")]
   PROP Camunda.Orchestration.Sdk.DecisionInstanceStateEnum State { get; set; } [JsonPropertyName("state")]
   PROP Camunda.Orchestration.Sdk.ElementInstanceKey? ElementInstanceKey { get; set; } [JsonPropertyName("elementInstanceKey")]
   PROP Camunda.Orchestration.Sdk.ProcessDefinitionKey? ProcessDefinitionKey { get; set; } [JsonPropertyName("processDefinitionKey")]
@@ -3405,13 +3405,13 @@ TYPE Camunda.Orchestration.Sdk.DeleteResourceRequest : sealed class
 TYPE Camunda.Orchestration.Sdk.DeleteResourceResponse : sealed class
   CTOR ()
   PROP Camunda.Orchestration.Sdk.BatchOperationCreatedResult? BatchOperation { get; set; } [JsonPropertyName("batchOperation")]
-  PROP Camunda.Orchestration.Sdk.ResourceKey ResourceKey { get; set; } [JsonPropertyName("resourceKey")]
+  PROP Camunda.Orchestration.Sdk.ResourceKey? ResourceKey { get; set; } [JsonPropertyName("resourceKey")]
 
 TYPE Camunda.Orchestration.Sdk.DeploymentConfigurationResponse : sealed class
   CTOR ()
   PROP System.Boolean IsMultiTenancyEnabled { get; set; } [JsonPropertyName("isMultiTenancyEnabled")]
-  PROP System.Boolean IsTenantsApiEnabled { get; set; } [JsonPropertyName("isTenantsApiEnabled")]
-  PROP System.Boolean IsWaitStatesEnabled { get; set; } [JsonPropertyName("isWaitStatesEnabled")]
+  PROP System.Boolean? IsTenantsApiEnabled { get; set; } [JsonPropertyName("isTenantsApiEnabled")]
+  PROP System.Boolean? IsWaitStatesEnabled { get; set; } [JsonPropertyName("isWaitStatesEnabled")]
   PROP System.Int64 MaxRequestSize { get; set; } [JsonPropertyName("maxRequestSize")]
 
 TYPE Camunda.Orchestration.Sdk.DeploymentDecisionRequirementsResult : sealed class
@@ -3511,10 +3511,10 @@ TYPE Camunda.Orchestration.Sdk.DocumentCreationBatchResponse : sealed class
 
 TYPE Camunda.Orchestration.Sdk.DocumentCreationFailureDetail : sealed class
   CTOR ()
-  PROP System.Int32 Status { get; set; } [JsonPropertyName("status")]
+  PROP System.Int32? Status { get; set; } [JsonPropertyName("status")]
   PROP System.String Detail { get; set; } [JsonPropertyName("detail")]
   PROP System.String FileName { get; set; } [JsonPropertyName("fileName")]
-  PROP System.String Title { get; set; } [JsonPropertyName("title")]
+  PROP System.String? Title { get; set; } [JsonPropertyName("title")]
 
 TYPE Camunda.Orchestration.Sdk.DocumentId : struct interfaces=[Camunda.Orchestration.Sdk.ICamundaKey,System.IEquatable<Camunda.Orchestration.Sdk.DocumentId>]
   PROP System.String Value { get; }
@@ -3550,7 +3550,7 @@ TYPE Camunda.Orchestration.Sdk.DocumentMetadataResponse : sealed class
   PROP Camunda.Orchestration.Sdk.ProcessInstanceKey? ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
   PROP System.DateTimeOffset? ExpiresAt { get; set; } [JsonPropertyName("expiresAt")]
   PROP System.Int64 Size { get; set; } [JsonPropertyName("size")]
-  PROP System.Object CustomProperties { get; set; } [JsonPropertyName("customProperties")]
+  PROP System.Object? CustomProperties { get; set; } [JsonPropertyName("customProperties")]
   PROP System.String ContentType { get; set; } [JsonPropertyName("contentType")]
   PROP System.String FileName { get; set; } [JsonPropertyName("fileName")]
 
@@ -3558,7 +3558,7 @@ TYPE Camunda.Orchestration.Sdk.DocumentReference : sealed class
   CTOR ()
   PROP Camunda.Orchestration.Sdk.DocumentId DocumentId { get; set; } [JsonPropertyName("documentId")]
   PROP Camunda.Orchestration.Sdk.DocumentMetadataResponse Metadata { get; set; } [JsonPropertyName("metadata")]
-  PROP Camunda.Orchestration.Sdk.DocumentReferenceCamundaDocumentType CamundaDocumentType { get; set; } [JsonPropertyName("camunda.document.type")]
+  PROP Camunda.Orchestration.Sdk.DocumentReferenceCamundaDocumentType? CamundaDocumentType { get; set; } [JsonPropertyName("camunda.document.type")]
   PROP System.String StoreId { get; set; } [JsonPropertyName("storeId")]
   PROP System.String? ContentHash { get; set; } [JsonPropertyName("contentHash")]
 
@@ -3921,7 +3921,7 @@ TYPE Camunda.Orchestration.Sdk.EvaluateDecisionResult : sealed class
   PROP Camunda.Orchestration.Sdk.DecisionDefinitionId DecisionDefinitionId { get; set; } [JsonPropertyName("decisionDefinitionId")]
   PROP Camunda.Orchestration.Sdk.DecisionDefinitionId? FailedDecisionDefinitionId { get; set; } [JsonPropertyName("failedDecisionDefinitionId")]
   PROP Camunda.Orchestration.Sdk.DecisionDefinitionKey DecisionDefinitionKey { get; set; } [JsonPropertyName("decisionDefinitionKey")]
-  PROP Camunda.Orchestration.Sdk.DecisionEvaluationKey DecisionEvaluationKey { get; set; } [JsonPropertyName("decisionEvaluationKey")]
+  PROP Camunda.Orchestration.Sdk.DecisionEvaluationKey? DecisionEvaluationKey { get; set; } [JsonPropertyName("decisionEvaluationKey")]
   PROP Camunda.Orchestration.Sdk.DecisionInstanceKey DecisionInstanceKey { get; set; } [JsonPropertyName("decisionInstanceKey")]
   PROP Camunda.Orchestration.Sdk.DecisionRequirementsKey DecisionRequirementsKey { get; set; } [JsonPropertyName("decisionRequirementsKey")]
   PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
@@ -3950,7 +3950,7 @@ TYPE Camunda.Orchestration.Sdk.EvaluatedDecisionResult : sealed class
   CTOR ()
   PROP Camunda.Orchestration.Sdk.DecisionDefinitionId DecisionDefinitionId { get; set; } [JsonPropertyName("decisionDefinitionId")]
   PROP Camunda.Orchestration.Sdk.DecisionDefinitionKey DecisionDefinitionKey { get; set; } [JsonPropertyName("decisionDefinitionKey")]
-  PROP Camunda.Orchestration.Sdk.DecisionEvaluationInstanceKey DecisionEvaluationInstanceKey { get; set; } [JsonPropertyName("decisionEvaluationInstanceKey")]
+  PROP Camunda.Orchestration.Sdk.DecisionEvaluationInstanceKey? DecisionEvaluationInstanceKey { get; set; } [JsonPropertyName("decisionEvaluationInstanceKey")]
   PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
   PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.EvaluatedDecisionInputItem> EvaluatedInputs { get; set; } [JsonPropertyName("evaluatedInputs")]
   PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.MatchedDecisionRuleItem> MatchedRules { get; set; } [JsonPropertyName("matchedRules")]
@@ -3990,7 +3990,7 @@ TYPE Camunda.Orchestration.Sdk.ExpressionEvaluationRequest : sealed class interf
 TYPE Camunda.Orchestration.Sdk.ExpressionEvaluationResult : sealed class
   CTOR ()
   PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.ExpressionEvaluationWarningItem> Warnings { get; set; } [JsonPropertyName("warnings")]
-  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.ExpressionSecretReferenceItem> ReferencedSecrets { get; set; } [JsonPropertyName("referencedSecrets")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.ExpressionSecretReferenceItem>? ReferencedSecrets { get; set; } [JsonPropertyName("referencedSecrets")]
   PROP System.Object? Result { get; set; } [JsonPropertyName("result")]
   PROP System.String Expression { get; set; } [JsonPropertyName("expression")]
 
@@ -4520,10 +4520,10 @@ TYPE Camunda.Orchestration.Sdk.IncidentResolutionRequest : sealed class
 
 TYPE Camunda.Orchestration.Sdk.IncidentResult : sealed class
   CTOR ()
-  PROP Camunda.Orchestration.Sdk.ElementId ElementId { get; set; } [JsonPropertyName("elementId")]
-  PROP Camunda.Orchestration.Sdk.ElementInstanceKey ElementInstanceKey { get; set; } [JsonPropertyName("elementInstanceKey")]
+  PROP Camunda.Orchestration.Sdk.ElementId? ElementId { get; set; } [JsonPropertyName("elementId")]
+  PROP Camunda.Orchestration.Sdk.ElementInstanceKey? ElementInstanceKey { get; set; } [JsonPropertyName("elementInstanceKey")]
   PROP Camunda.Orchestration.Sdk.IncidentErrorTypeEnum ErrorType { get; set; } [JsonPropertyName("errorType")]
-  PROP Camunda.Orchestration.Sdk.IncidentKey IncidentKey { get; set; } [JsonPropertyName("incidentKey")]
+  PROP Camunda.Orchestration.Sdk.IncidentKey? IncidentKey { get; set; } [JsonPropertyName("incidentKey")]
   PROP Camunda.Orchestration.Sdk.IncidentStateEnum State { get; set; } [JsonPropertyName("state")]
   PROP Camunda.Orchestration.Sdk.JobKey? JobKey { get; set; } [JsonPropertyName("jobKey")]
   PROP Camunda.Orchestration.Sdk.ProcessDefinitionId ProcessDefinitionId { get; set; } [JsonPropertyName("processDefinitionId")]
@@ -4942,8 +4942,8 @@ TYPE Camunda.Orchestration.Sdk.JobSearchResult : sealed class
   PROP System.DateTimeOffset? Deadline { get; set; } [JsonPropertyName("deadline")]
   PROP System.DateTimeOffset? EndTime { get; set; } [JsonPropertyName("endTime")]
   PROP System.DateTimeOffset? LastUpdateTime { get; set; } [JsonPropertyName("lastUpdateTime")]
-  PROP System.Int32 Priority { get; set; } [JsonPropertyName("priority")]
   PROP System.Int32 Retries { get; set; } [JsonPropertyName("retries")]
+  PROP System.Int32? Priority { get; set; } [JsonPropertyName("priority")]
   PROP System.Int32? StorageOrdinal { get; set; } [JsonPropertyName("storageOrdinal")]
   PROP System.String Type { get; set; } [JsonPropertyName("type")]
   PROP System.String Worker { get; set; } [JsonPropertyName("worker")]
@@ -5103,8 +5103,8 @@ TYPE Camunda.Orchestration.Sdk.LeaseNotHonoredException : sealed class base=Camu
 
 TYPE Camunda.Orchestration.Sdk.LicenseResponse : sealed class
   CTOR ()
-  PROP System.Boolean IsCommercial { get; set; } [JsonPropertyName("isCommercial")]
   PROP System.Boolean ValidLicense { get; set; } [JsonPropertyName("validLicense")]
+  PROP System.Boolean? IsCommercial { get; set; } [JsonPropertyName("isCommercial")]
   PROP System.DateTimeOffset? ExpiresAt { get; set; } [JsonPropertyName("expiresAt")]
   PROP System.String LicenseType { get; set; } [JsonPropertyName("licenseType")]
 
@@ -5334,13 +5334,13 @@ TYPE Camunda.Orchestration.Sdk.MessageSubscriptionResult : sealed class
   PROP Camunda.Orchestration.Sdk.ElementInstanceKey? ElementInstanceKey { get; set; } [JsonPropertyName("elementInstanceKey")]
   PROP Camunda.Orchestration.Sdk.MessageSubscriptionKey MessageSubscriptionKey { get; set; } [JsonPropertyName("messageSubscriptionKey")]
   PROP Camunda.Orchestration.Sdk.MessageSubscriptionStateEnum MessageSubscriptionState { get; set; } [JsonPropertyName("messageSubscriptionState")]
-  PROP Camunda.Orchestration.Sdk.MessageSubscriptionTypeEnum MessageSubscriptionType { get; set; } [JsonPropertyName("messageSubscriptionType")]
+  PROP Camunda.Orchestration.Sdk.MessageSubscriptionTypeEnum? MessageSubscriptionType { get; set; } [JsonPropertyName("messageSubscriptionType")]
   PROP Camunda.Orchestration.Sdk.ProcessDefinitionId ProcessDefinitionId { get; set; } [JsonPropertyName("processDefinitionId")]
   PROP Camunda.Orchestration.Sdk.ProcessDefinitionKey? ProcessDefinitionKey { get; set; } [JsonPropertyName("processDefinitionKey")]
   PROP Camunda.Orchestration.Sdk.ProcessInstanceKey? ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
   PROP Camunda.Orchestration.Sdk.ProcessInstanceKey? RootProcessInstanceKey { get; set; } [JsonPropertyName("rootProcessInstanceKey")]
   PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
-  PROP System.Collections.Generic.Dictionary<System.String,System.String> ToolProperties { get; set; } [JsonPropertyName("toolProperties")]
+  PROP System.Collections.Generic.Dictionary<System.String,System.String>? ToolProperties { get; set; } [JsonPropertyName("toolProperties")]
   PROP System.DateTimeOffset LastUpdatedDate { get; set; } [JsonPropertyName("lastUpdatedDate")]
   PROP System.Int32? ProcessDefinitionVersion { get; set; } [JsonPropertyName("processDefinitionVersion")]
   PROP System.String MessageName { get; set; } [JsonPropertyName("messageName")]
@@ -5527,10 +5527,10 @@ TYPE Camunda.Orchestration.Sdk.OwnerTypeEnum : enum interfaces=[System.IComparab
 
 TYPE Camunda.Orchestration.Sdk.Partition : sealed class
   CTOR ()
-  PROP Camunda.Orchestration.Sdk.PartitionHealth Health { get; set; } [JsonPropertyName("health")]
-  PROP Camunda.Orchestration.Sdk.PartitionRole Role { get; set; } [JsonPropertyName("role")]
-  PROP Camunda.Orchestration.Sdk.PartitionState State { get; set; } [JsonPropertyName("state")]
-  PROP System.Int32 PartitionId { get; set; } [JsonPropertyName("partitionId")]
+  PROP Camunda.Orchestration.Sdk.PartitionHealth? Health { get; set; } [JsonPropertyName("health")]
+  PROP Camunda.Orchestration.Sdk.PartitionRole? Role { get; set; } [JsonPropertyName("role")]
+  PROP Camunda.Orchestration.Sdk.PartitionState? State { get; set; } [JsonPropertyName("state")]
+  PROP System.Int32? PartitionId { get; set; } [JsonPropertyName("partitionId")]
 
 TYPE Camunda.Orchestration.Sdk.PartitionBackupInfo : sealed class
   CTOR ()
@@ -5952,7 +5952,7 @@ TYPE Camunda.Orchestration.Sdk.ProcessDefinitionResult : sealed class
   CTOR ()
   PROP Camunda.Orchestration.Sdk.ProcessDefinitionId ProcessDefinitionId { get; set; } [JsonPropertyName("processDefinitionId")]
   PROP Camunda.Orchestration.Sdk.ProcessDefinitionKey ProcessDefinitionKey { get; set; } [JsonPropertyName("processDefinitionKey")]
-  PROP Camunda.Orchestration.Sdk.ProcessDefinitionResultState State { get; set; } [JsonPropertyName("state")]
+  PROP Camunda.Orchestration.Sdk.ProcessDefinitionResultState? State { get; set; } [JsonPropertyName("state")]
   PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
   PROP System.Boolean HasStartForm { get; set; } [JsonPropertyName("hasStartForm")]
   PROP System.Int32 Version { get; set; } [JsonPropertyName("version")]
@@ -6381,15 +6381,15 @@ TYPE Camunda.Orchestration.Sdk.ProcessInstanceResult : sealed class
   CTOR ()
   PROP Camunda.Orchestration.Sdk.BusinessId? BusinessId { get; set; } [JsonPropertyName("businessId")]
   PROP Camunda.Orchestration.Sdk.ElementInstanceKey? ParentElementInstanceKey { get; set; } [JsonPropertyName("parentElementInstanceKey")]
-  PROP Camunda.Orchestration.Sdk.ProcessDefinitionId ProcessDefinitionId { get; set; } [JsonPropertyName("processDefinitionId")]
+  PROP Camunda.Orchestration.Sdk.ProcessDefinitionId? ProcessDefinitionId { get; set; } [JsonPropertyName("processDefinitionId")]
   PROP Camunda.Orchestration.Sdk.ProcessDefinitionKey ProcessDefinitionKey { get; set; } [JsonPropertyName("processDefinitionKey")]
-  PROP Camunda.Orchestration.Sdk.ProcessInstanceKey ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
   PROP Camunda.Orchestration.Sdk.ProcessInstanceKey? ParentProcessInstanceKey { get; set; } [JsonPropertyName("parentProcessInstanceKey")]
+  PROP Camunda.Orchestration.Sdk.ProcessInstanceKey? ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
   PROP Camunda.Orchestration.Sdk.ProcessInstanceKey? RootProcessInstanceKey { get; set; } [JsonPropertyName("rootProcessInstanceKey")]
   PROP Camunda.Orchestration.Sdk.ProcessInstanceStateEnum State { get; set; } [JsonPropertyName("state")]
   PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
-  PROP System.Boolean HasIncident { get; set; } [JsonPropertyName("hasIncident")]
-  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.Tag> Tags { get; set; } [JsonPropertyName("tags")]
+  PROP System.Boolean? HasIncident { get; set; } [JsonPropertyName("hasIncident")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.Tag>? Tags { get; set; } [JsonPropertyName("tags")]
   PROP System.DateTimeOffset StartDate { get; set; } [JsonPropertyName("startDate")]
   PROP System.DateTimeOffset? EndDate { get; set; } [JsonPropertyName("endDate")]
   PROP System.DateTimeOffset? SuspendedDate { get; set; } [JsonPropertyName("suspendedDate")]
@@ -6857,7 +6857,7 @@ TYPE Camunda.Orchestration.Sdk.SearchQueryPageResponse : sealed class
   CTOR ()
   PROP Camunda.Orchestration.Sdk.EndCursor? EndCursor { get; set; } [JsonPropertyName("endCursor")]
   PROP Camunda.Orchestration.Sdk.StartCursor? StartCursor { get; set; } [JsonPropertyName("startCursor")]
-  PROP System.Boolean HasMoreTotalItems { get; set; } [JsonPropertyName("hasMoreTotalItems")]
+  PROP System.Boolean? HasMoreTotalItems { get; set; } [JsonPropertyName("hasMoreTotalItems")]
   PROP System.Int64 TotalItems { get; set; } [JsonPropertyName("totalItems")]
 
 TYPE Camunda.Orchestration.Sdk.SearchQueryRequest : sealed class
@@ -7040,10 +7040,10 @@ TYPE Camunda.Orchestration.Sdk.SuspendProcessInstanceRequest : sealed class
 
 TYPE Camunda.Orchestration.Sdk.SystemConfigurationResponse : sealed class
   CTOR ()
-  PROP Camunda.Orchestration.Sdk.AuthenticationConfigurationResponse Authentication { get; set; } [JsonPropertyName("authentication")]
-  PROP Camunda.Orchestration.Sdk.CloudConfigurationResponse Cloud { get; set; } [JsonPropertyName("cloud")]
-  PROP Camunda.Orchestration.Sdk.ComponentsConfigurationResponse Components { get; set; } [JsonPropertyName("components")]
-  PROP Camunda.Orchestration.Sdk.DeploymentConfigurationResponse Deployment { get; set; } [JsonPropertyName("deployment")]
+  PROP Camunda.Orchestration.Sdk.AuthenticationConfigurationResponse? Authentication { get; set; } [JsonPropertyName("authentication")]
+  PROP Camunda.Orchestration.Sdk.CloudConfigurationResponse? Cloud { get; set; } [JsonPropertyName("cloud")]
+  PROP Camunda.Orchestration.Sdk.ComponentsConfigurationResponse? Components { get; set; } [JsonPropertyName("components")]
+  PROP Camunda.Orchestration.Sdk.DeploymentConfigurationResponse? Deployment { get; set; } [JsonPropertyName("deployment")]
   PROP Camunda.Orchestration.Sdk.JobMetricsConfigurationResponse JobMetrics { get; set; } [JsonPropertyName("jobMetrics")]
 
 TYPE Camunda.Orchestration.Sdk.Tag : struct interfaces=[Camunda.Orchestration.Sdk.ICamundaKey,System.IEquatable<Camunda.Orchestration.Sdk.Tag>]
@@ -7244,13 +7244,13 @@ TYPE Camunda.Orchestration.Sdk.TlsConfig : sealed class
 
 TYPE Camunda.Orchestration.Sdk.TopologyResponse : sealed class
   CTOR ()
-  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.BrokerInfo> Brokers { get; set; } [JsonPropertyName("brokers")]
-  PROP System.Int32 ClusterSize { get; set; } [JsonPropertyName("clusterSize")]
-  PROP System.Int32 PartitionsCount { get; set; } [JsonPropertyName("partitionsCount")]
-  PROP System.Int32 ReplicationFactor { get; set; } [JsonPropertyName("replicationFactor")]
-  PROP System.String GatewayVersion { get; set; } [JsonPropertyName("gatewayVersion")]
-  PROP System.String LastCompletedChangeId { get; set; } [JsonPropertyName("lastCompletedChangeId")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.BrokerInfo>? Brokers { get; set; } [JsonPropertyName("brokers")]
+  PROP System.Int32? ClusterSize { get; set; } [JsonPropertyName("clusterSize")]
+  PROP System.Int32? PartitionsCount { get; set; } [JsonPropertyName("partitionsCount")]
+  PROP System.Int32? ReplicationFactor { get; set; } [JsonPropertyName("replicationFactor")]
   PROP System.String? ClusterId { get; set; } [JsonPropertyName("clusterId")]
+  PROP System.String? GatewayVersion { get; set; } [JsonPropertyName("gatewayVersion")]
+  PROP System.String? LastCompletedChangeId { get; set; } [JsonPropertyName("lastCompletedChangeId")]
 
 TYPE Camunda.Orchestration.Sdk.TransportConfig : sealed class
   CTOR ()
@@ -7524,15 +7524,15 @@ TYPE Camunda.Orchestration.Sdk.UserTaskResult : sealed class
   PROP Camunda.Orchestration.Sdk.ProcessDefinitionKey ProcessDefinitionKey { get; set; } [JsonPropertyName("processDefinitionKey")]
   PROP Camunda.Orchestration.Sdk.ProcessInstanceKey ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
   PROP Camunda.Orchestration.Sdk.ProcessInstanceKey? RootProcessInstanceKey { get; set; } [JsonPropertyName("rootProcessInstanceKey")]
-  PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
-  PROP Camunda.Orchestration.Sdk.UserTaskKey UserTaskKey { get; set; } [JsonPropertyName("userTaskKey")]
+  PROP Camunda.Orchestration.Sdk.TenantId? TenantId { get; set; } [JsonPropertyName("tenantId")]
+  PROP Camunda.Orchestration.Sdk.UserTaskKey? UserTaskKey { get; set; } [JsonPropertyName("userTaskKey")]
   PROP Camunda.Orchestration.Sdk.UserTaskStateEnum State { get; set; } [JsonPropertyName("state")]
-  PROP System.Boolean IsSuspended { get; set; } [JsonPropertyName("isSuspended")]
+  PROP System.Boolean? IsSuspended { get; set; } [JsonPropertyName("isSuspended")]
   PROP System.Collections.Generic.Dictionary<System.String,System.String> CustomHeaders { get; set; } [JsonPropertyName("customHeaders")]
-  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.Tag> Tags { get; set; } [JsonPropertyName("tags")]
-  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.VariableSearchResult> Variables { get; set; } [JsonPropertyName("variables")]
-  PROP System.Collections.Generic.List<System.String> CandidateGroups { get; set; } [JsonPropertyName("candidateGroups")]
-  PROP System.Collections.Generic.List<System.String> CandidateUsers { get; set; } [JsonPropertyName("candidateUsers")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.Tag>? Tags { get; set; } [JsonPropertyName("tags")]
+  PROP System.Collections.Generic.List<Camunda.Orchestration.Sdk.VariableSearchResult>? Variables { get; set; } [JsonPropertyName("variables")]
+  PROP System.Collections.Generic.List<System.String>? CandidateGroups { get; set; } [JsonPropertyName("candidateGroups")]
+  PROP System.Collections.Generic.List<System.String>? CandidateUsers { get; set; } [JsonPropertyName("candidateUsers")]
   PROP System.DateTimeOffset CreationDate { get; set; } [JsonPropertyName("creationDate")]
   PROP System.DateTimeOffset? CompletionDate { get; set; } [JsonPropertyName("completionDate")]
   PROP System.DateTimeOffset? DueDate { get; set; } [JsonPropertyName("dueDate")]
@@ -7969,12 +7969,12 @@ TYPE Camunda.Orchestration.Sdk.VariableResult : sealed class
 
 TYPE Camunda.Orchestration.Sdk.VariableResultBase : sealed class
   CTOR ()
-  PROP Camunda.Orchestration.Sdk.ProcessInstanceKey ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
+  PROP Camunda.Orchestration.Sdk.ProcessInstanceKey? ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
   PROP Camunda.Orchestration.Sdk.ProcessInstanceKey? RootProcessInstanceKey { get; set; } [JsonPropertyName("rootProcessInstanceKey")]
-  PROP Camunda.Orchestration.Sdk.ScopeKey ScopeKey { get; set; } [JsonPropertyName("scopeKey")]
-  PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
-  PROP Camunda.Orchestration.Sdk.VariableKey VariableKey { get; set; } [JsonPropertyName("variableKey")]
-  PROP System.String Name { get; set; } [JsonPropertyName("name")]
+  PROP Camunda.Orchestration.Sdk.ScopeKey? ScopeKey { get; set; } [JsonPropertyName("scopeKey")]
+  PROP Camunda.Orchestration.Sdk.TenantId? TenantId { get; set; } [JsonPropertyName("tenantId")]
+  PROP Camunda.Orchestration.Sdk.VariableKey? VariableKey { get; set; } [JsonPropertyName("variableKey")]
+  PROP System.String? Name { get; set; } [JsonPropertyName("name")]
 
 TYPE Camunda.Orchestration.Sdk.VariableScopeCollisionException : sealed class base=Camunda.Orchestration.Sdk.TypedVariablesException interfaces=[System.Runtime.Serialization.ISerializable]
   CTOR (System.String variableName, System.Collections.Generic.IReadOnlyList<System.String> scopeKeys)
@@ -8009,14 +8009,14 @@ TYPE Camunda.Orchestration.Sdk.VariableSearchQuerySortRequestField : enum interf
 
 TYPE Camunda.Orchestration.Sdk.VariableSearchResult : sealed class
   CTOR ()
-  PROP Camunda.Orchestration.Sdk.ProcessInstanceKey ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
+  PROP Camunda.Orchestration.Sdk.ProcessInstanceKey? ProcessInstanceKey { get; set; } [JsonPropertyName("processInstanceKey")]
   PROP Camunda.Orchestration.Sdk.ProcessInstanceKey? RootProcessInstanceKey { get; set; } [JsonPropertyName("rootProcessInstanceKey")]
-  PROP Camunda.Orchestration.Sdk.ScopeKey ScopeKey { get; set; } [JsonPropertyName("scopeKey")]
-  PROP Camunda.Orchestration.Sdk.TenantId TenantId { get; set; } [JsonPropertyName("tenantId")]
-  PROP Camunda.Orchestration.Sdk.VariableKey VariableKey { get; set; } [JsonPropertyName("variableKey")]
-  PROP System.Boolean IsTruncated { get; set; } [JsonPropertyName("isTruncated")]
-  PROP System.String Name { get; set; } [JsonPropertyName("name")]
-  PROP System.String Value { get; set; } [JsonPropertyName("value")]
+  PROP Camunda.Orchestration.Sdk.ScopeKey? ScopeKey { get; set; } [JsonPropertyName("scopeKey")]
+  PROP Camunda.Orchestration.Sdk.TenantId? TenantId { get; set; } [JsonPropertyName("tenantId")]
+  PROP Camunda.Orchestration.Sdk.VariableKey? VariableKey { get; set; } [JsonPropertyName("variableKey")]
+  PROP System.Boolean? IsTruncated { get; set; } [JsonPropertyName("isTruncated")]
+  PROP System.String? Name { get; set; } [JsonPropertyName("name")]
+  PROP System.String? Value { get; set; } [JsonPropertyName("value")]
 
 TYPE Camunda.Orchestration.Sdk.VariableValidationException : sealed class base=Camunda.Orchestration.Sdk.TypedVariablesException interfaces=[System.Runtime.Serialization.ISerializable]
   CTOR (System.Type dtoType, System.Collections.Generic.IReadOnlyList<System.String> missingVariableNames)
