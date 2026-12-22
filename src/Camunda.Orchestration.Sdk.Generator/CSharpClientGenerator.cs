@@ -1905,13 +1905,13 @@ internal static partial class CSharpClientGenerator
                 if (op.IsMultipart)
                 {
                     sb.AppendLine($"            await EventualPoller.PollAsync(\"{safeOpId}\", {isGetLiteral},");
-                    sb.AppendLine($"                async () => {{ await InvokeWithRetryAsync(() => SendMultipartAsync<object>(path, content, {rootServerArg}ct), \"{safeOpId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, ct); return new object(); }},");
+                    sb.AppendLine($"                async attemptCt => {{ await InvokeWithRetryAsync(() => SendMultipartAsync<object>(path, content, {rootServerArg}attemptCt), \"{safeOpId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, attemptCt); return new object(); }},");
                     sb.AppendLine($"                consistency!, _logger, _timeProvider, ct);");
                 }
                 else
                 {
                     sb.AppendLine($"            await EventualPoller.PollAsync(\"{safeOpId}\", {isGetLiteral},");
-                    sb.AppendLine($"                async () => {{ await SendVoidAsync({httpMethod}, path, {bodyArg}, {rootServerArg}ct); return new object(); }},");
+                    sb.AppendLine($"                async attemptCt => {{ await SendVoidAsync({httpMethod}, path, {bodyArg}, {rootServerArg}attemptCt); return new object(); }},");
                     sb.AppendLine($"                consistency!, _logger, _timeProvider, ct);");
                 }
                 sb.AppendLine("            return;");
@@ -1921,19 +1921,19 @@ internal static partial class CSharpClientGenerator
                 if (op.IsMultipart)
                 {
                     sb.AppendLine($"            return await EventualPoller.PollAsync(\"{safeOpId}\", {isGetLiteral},");
-                    sb.AppendLine($"                () => InvokeWithRetryAsync(() => SendMultipartAsync<{op.ResponseTypeName}>(path, content, {rootServerArg}ct), \"{safeOpId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, ct),");
+                    sb.AppendLine($"                attemptCt => InvokeWithRetryAsync(() => SendMultipartAsync<{op.ResponseTypeName}>(path, content, {rootServerArg}attemptCt), \"{safeOpId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, attemptCt),");
                     sb.AppendLine($"                consistency!, _logger, _timeProvider, ct);");
                 }
                 else if (op.IsBinaryResponse)
                 {
                     sb.AppendLine($"            return await EventualPoller.PollAsync(\"{safeOpId}\", {isGetLiteral},");
-                    sb.AppendLine($"                () => InvokeWithRetryAsync(() => SendBinaryAsync({httpMethod}, path, {bodyArg}, {rootServerArg}ct), \"{safeOpId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, ct),");
+                    sb.AppendLine($"                attemptCt => InvokeWithRetryAsync(() => SendBinaryAsync({httpMethod}, path, {bodyArg}, {rootServerArg}attemptCt), \"{safeOpId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, attemptCt),");
                     sb.AppendLine($"                consistency!, _logger, _timeProvider, ct);");
                 }
                 else
                 {
                     sb.AppendLine($"            return await EventualPoller.PollAsync(\"{safeOpId}\", {isGetLiteral},");
-                    sb.AppendLine($"                () => InvokeWithRetryAsync(() => SendAsync<{op.ResponseTypeName}>({httpMethod}, path, {bodyArg}, {rootServerArg}ct), \"{safeOpId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, ct),");
+                    sb.AppendLine($"                attemptCt => InvokeWithRetryAsync(() => SendAsync<{op.ResponseTypeName}>({httpMethod}, path, {bodyArg}, {rootServerArg}attemptCt), \"{safeOpId}\", {op.IsExemptFromBackpressure.ToString().ToLowerInvariant()}, attemptCt),");
                     sb.AppendLine($"                consistency!, _logger, _timeProvider, ct);");
                 }
             }
