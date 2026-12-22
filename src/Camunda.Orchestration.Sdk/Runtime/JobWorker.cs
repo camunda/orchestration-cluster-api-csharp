@@ -570,9 +570,9 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
     private int ActivationErrorDelayMs(Exception ex)
     {
         var status = ActivationStatus(ex);
-        var errorClass = IsBackpressureRejection(ex)
-            ? ActivateErrorClass.Backpressure
-            : PollState.Classify(status);
+        // Backpressure (429, 503 RESOURCE_EXHAUSTED) is a transient error here: it extends the
+        // error streak and backs off exponentially, like any other non-auth failure.
+        var errorClass = PollState.Classify(status);
         var o = _poll.Step(PollEvent.ActivateError, errorClass: errorClass);
         var waitMs = Draw(o);
         if (errorClass == ActivateErrorClass.Auth || _client.AuthBackoff.IsRejected)
@@ -862,8 +862,8 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                 {
                     // The broker is shedding load (429, or 503/500 RESOURCE_EXHAUSTED).
                     // The client has already retried and fed the backpressure manager;
-                    // log quietly and back off for the poll interval rather than
-                    // treating it as an error (#479). It also halves the activation limit.
+                    // log quietly rather than as an error (#479) and back off
+                    // exponentially like any transient activation error. It also halves the activation limit.
                     OnActivationBackpressure();
                     if (_logger.IsEnabled(LogLevel.Debug))
                         _logger.LogDebug("JobWorker '{Name}': activation backpressured ({Message}); backing off",
