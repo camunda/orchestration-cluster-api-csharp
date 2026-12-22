@@ -13,9 +13,6 @@ internal static class ContractDefaults
     public const int PollErrorBaseMs = 2_000;
     public const int PollErrorCapMs = 60_000;
 
-    /// <summary>The shortest backpressure hold of the poll loop.</summary>
-    public const int MinBackpressureHoldMs = PollIntervalMs;
-
     public const int AuthBaseMs = 2_000;
     public const int AuthCapMs = 60_000;
 
@@ -40,7 +37,6 @@ internal enum ActivateErrorClass
 {
     Transient,
     Auth,
-    Backpressure,
 }
 
 internal enum PollPacing
@@ -49,7 +45,6 @@ internal enum PollPacing
     Empty,
     Error,
     AuthHold,
-    BackpressureHold,
 }
 
 internal enum PollEvent
@@ -64,7 +59,7 @@ internal readonly record struct PollOutput(int MinMs, int MaxMs, PollPacing Paci
 
 /// <summary>
 /// Activation poll pacing: a full batch re-polls at once, an empty one waits the poll interval,
-/// a transient error backs off exponentially (with equal jitter), auth and backpressure hold.
+/// a transient error (including 429 backpressure) backs off exponentially (with equal jitter), auth holds.
 /// </summary>
 internal struct PollState
 {
@@ -92,11 +87,9 @@ internal struct PollState
         };
     }
 
-    /// <summary>Classifies a failed activation: 401/403 auth, 429 or 503 RESOURCE_EXHAUSTED backpressure, else transient.</summary>
-    public static ActivateErrorClass Classify(long status, bool resourceExhausted = false) =>
-        status is 401 or 403 ? ActivateErrorClass.Auth
-        : status == 429 || (status == 503 && resourceExhausted) ? ActivateErrorClass.Backpressure
-        : ActivateErrorClass.Transient;
+    /// <summary>Classifies a failed activation: 401/403 auth, anything else (429 included) transient.</summary>
+    public static ActivateErrorClass Classify(long status) =>
+        status is 401 or 403 ? ActivateErrorClass.Auth : ActivateErrorClass.Transient;
 
     /// <summary>Re-poll once at least the activation floor of slots is free and the worker runs.</summary>
     public static bool ShouldRepoll(in WorkerSlotState s) =>
@@ -120,10 +113,6 @@ internal struct PollState
             case PollEvent.ActivateError when errorClass == ActivateErrorClass.Auth:
                 Pacing = PollPacing.AuthHold;
                 WaitMinMs = WaitMaxMs = floor;
-                break;
-            case PollEvent.ActivateError when errorClass == ActivateErrorClass.Backpressure:
-                Pacing = PollPacing.BackpressureHold;
-                WaitMinMs = WaitMaxMs = Kernel.Floored(ContractDefaults.MinBackpressureHoldMs, floor);
                 break;
             case PollEvent.ActivateError:
                 var next = Streak == 0 ? ErrorBaseMs

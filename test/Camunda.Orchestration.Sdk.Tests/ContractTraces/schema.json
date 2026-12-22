@@ -1979,15 +1979,10 @@
                               "status": {
                                 "type": "integer"
                               },
-                              "title": {
-                                "type": "string",
-                                "description": "Problem title of the answer, when it carries one (RESOURCE_EXHAUSTED on a 503 is backpressure)"
-                              },
                               "class": {
                                 "enum": [
                                   "transient",
-                                  "auth",
-                                  "backpressure"
+                                  "auth"
                                 ]
                               }
                             }
@@ -3185,6 +3180,104 @@
                             "$ref": "#/$defs/transportPoolState"
                           }
                         }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "event",
+                          "output",
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "event": {
+                            "type": "object",
+                            "required": [
+                              "attempt",
+                              "baseMs",
+                              "deadlineMs",
+                              "kind",
+                              "maxDelayMs",
+                              "nowMs",
+                              "type"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "type": {
+                                "const": "rejectionStep"
+                              },
+                              "kind": {
+                                "description": "jobCommand: a terminal job command (complete / fail / throw error); ordinary: a user's request (Pool_Rejection_Step Kind)",
+                                "enum": [
+                                  "jobCommand",
+                                  "ordinary"
+                                ]
+                              },
+                              "attempt": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100
+                              },
+                              "nowMs": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "deadlineMs": {
+                                "description": "the job's lease deadline on the nowMs clock; 0 = unknown",
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "baseMs": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 600000
+                              },
+                              "maxDelayMs": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 600000
+                              }
+                            }
+                          },
+                          "output": {
+                            "type": "object",
+                            "required": [
+                              "action",
+                              "delayMs",
+                              "nextAttempt",
+                              "reason"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "action": {
+                                "enum": [
+                                  "retry",
+                                  "giveUp"
+                                ]
+                              },
+                              "reason": {
+                                "enum": [
+                                  "none",
+                                  "terminal",
+                                  "exhausted"
+                                ]
+                              },
+                              "delayMs": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 600000
+                              },
+                              "nextAttempt": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100
+                              }
+                            }
+                          },
+                          "state": {
+                            "$ref": "#/$defs/transportPoolState"
+                          }
+                        }
                       }
                     ]
                   }
@@ -3539,8 +3632,7 @@
         "immediate",
         "empty",
         "error",
-        "authHold",
-        "backpressureHold"
+        "authHold"
       ]
     },
     "pollState": {

@@ -408,8 +408,8 @@ public class ContractTraceReplayTests
                     o = p.Step(PollEvent.ActivateOk, nJobs: Long(ev, "nJobs"));
                     break;
                 case "activateError":
-                    // The class is derived from the status and problem title, then checked against the trace.
-                    var cls = PollState.Classify(Long(ev, "status"), ev["title"]?.GetValue<string>() == "RESOURCE_EXHAUSTED");
+                    // The class is derived from the status, then checked against the trace.
+                    var cls = PollState.Classify(Long(ev, "status"));
                     Assert.Equal(Str(ev, "class"), Camel(cls));
                     o = p.Step(PollEvent.ActivateError, errorClass: cls);
                     break;
