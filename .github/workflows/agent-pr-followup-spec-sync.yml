@@ -30,7 +30,7 @@ jobs:
       pull-requests: write     # attempt labels and the outcome comment
       issues: write            # PR comments go through the Issues API
       actions: read            # read the failing run's log
-    uses: camunda/sdk-infra/.github/workflows/sdk-agent-pr-followup.yml@80bde385181f698726bd7f6c812ecc794d768a29 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-agent-pr-followup.yml@3443640d6649e9d382229f2617b855121cf355bc # v1
     # Explicit rather than `inherit`: the shared workflow needs only Vault auth,
     # and this job hands the repo to an LLM agent.
     secrets:

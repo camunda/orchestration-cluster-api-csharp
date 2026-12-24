@@ -28,7 +28,7 @@ jobs:
       contents: read
       security-events: read
       id-token: write   # Vault login in the gate's read-only collect job
-    uses: camunda/sdk-infra/.github/workflows/sdk-security-gate.yml@80bde385181f698726bd7f6c812ecc794d768a29 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-security-gate.yml@3443640d6649e9d382229f2617b855121cf355bc # v1
     with:
       # Keep SECURITY_GATE_MODE on the publish job in step with this.
       mode: enforce
@@ -112,7 +112,7 @@ jobs:
         run: dotnet test test/Camunda.Orchestration.Sdk.Tests --configuration Release --no-build --verbosity normal
 
       - name: Start Integration Stack
-        uses: camunda/sdk-infra/actions/start-camunda@80bde385181f698726bd7f6c812ecc794d768a29 # v1
+        uses: camunda/sdk-infra/actions/start-camunda@3443640d6649e9d382229f2617b855121cf355bc # v1
         with:
           stack: ${{ matrix.stack }}
           docker-dir: docker
@@ -122,7 +122,7 @@ jobs:
 
       - name: Stop Integration Stack
         if: always()
-        uses: camunda/sdk-infra/actions/stop-camunda@80bde385181f698726bd7f6c812ecc794d768a29 # v1
+        uses: camunda/sdk-infra/actions/stop-camunda@3443640d6649e9d382229f2617b855121cf355bc # v1
         with:
           stack: ${{ matrix.stack }}
           docker-dir: docker
@@ -272,7 +272,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: camunda/sdk-infra/.github/workflows/sdk-slack-notify.yml@80bde385181f698726bd7f6c812ecc794d768a29 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-slack-notify.yml@3443640d6649e9d382229f2617b855121cf355bc # v1
     with:
       repo-name: orchestration-cluster-api-csharp
       workflow-name: Release
@@ -294,7 +294,7 @@ jobs:
       pull-requests: read    # an earlier fix PR that is still open
       copilot-requests: write
       id-token: write        # Vault JWT for the App key that opens the fix PR
-    uses: camunda/sdk-infra/.github/workflows/sdk-release-failure-analysis.yml@80bde385181f698726bd7f6c812ecc794d768a29 # v1
+    uses: camunda/sdk-infra/.github/workflows/sdk-release-failure-analysis.yml@3443640d6649e9d382229f2617b855121cf355bc # v1
     with:
       repo-name: orchestration-cluster-api-csharp
       slack-channel-id: ${{ vars.SLACK_SDK_ALERTS_CHANNEL_ID }}
