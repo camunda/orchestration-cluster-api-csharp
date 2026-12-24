@@ -522,7 +522,7 @@ public enum DocumentReferenceCamundaDocumentType
 }
 
 /// <summary>
-/// Type of element as defined set of values.
+/// Type of element as defined set of values. `SEQUENCE_FLOW` is deprecated and is never returned, because sequence flows are not element instances. Use `GET /v2/process-instances/{processInstanceKey}/sequence-flows` to get sequence flows.
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ElementInstanceFilterFieldsType
@@ -584,7 +584,7 @@ public enum ElementInstanceFilterFieldsType
 }
 
 /// <summary>
-/// Type of element as defined set of values.
+/// Type of element as defined set of values. `SEQUENCE_FLOW` is deprecated and is never returned, because sequence flows are not element instances. Use `GET /v2/process-instances/{processInstanceKey}/sequence-flows` to get sequence flows.
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ElementInstanceFilterType
@@ -646,7 +646,7 @@ public enum ElementInstanceFilterType
 }
 
 /// <summary>
-/// Type of element as defined set of values.
+/// Type of element as defined set of values. `SEQUENCE_FLOW` is deprecated and is never returned, because sequence flows are not element instances. Use `GET /v2/process-instances/{processInstanceKey}/sequence-flows` to get sequence flows.
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ElementInstanceResultType
@@ -16142,7 +16142,7 @@ public sealed class ElementInstanceFilter
     public ElementInstanceStateFilterProperty? State { get; set; }
 
     /// <summary>
-    /// Type of element as defined set of values.
+    /// Type of element as defined set of values. `SEQUENCE_FLOW` is deprecated and is never returned, because sequence flows are not element instances. Use `GET /v2/process-instances/{processInstanceKey}/sequence-flows` to get sequence flows.
     /// </summary>
     [JsonPropertyName("type")]
     public ElementInstanceFilterType? Type { get; set; }
@@ -16264,7 +16264,7 @@ public sealed class ElementInstanceFilterFields
     public ElementInstanceStateFilterProperty? State { get; set; }
 
     /// <summary>
-    /// Type of element as defined set of values.
+    /// Type of element as defined set of values. `SEQUENCE_FLOW` is deprecated and is never returned, because sequence flows are not element instances. Use `GET /v2/process-instances/{processInstanceKey}/sequence-flows` to get sequence flows.
     /// </summary>
     [JsonPropertyName("type")]
     public ElementInstanceFilterFieldsType? Type { get; set; }
@@ -16547,7 +16547,7 @@ public sealed class ElementInstanceResult
     public string ElementName { get; set; } = null!;
 
     /// <summary>
-    /// Type of element as defined set of values.
+    /// Type of element as defined set of values. `SEQUENCE_FLOW` is deprecated and is never returned, because sequence flows are not element instances. Use `GET /v2/process-instances/{processInstanceKey}/sequence-flows` to get sequence flows.
     /// </summary>
     [JsonPropertyName("type")]
     public ElementInstanceResultType Type { get; set; }
