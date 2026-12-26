@@ -135,6 +135,14 @@ public static class ConfigurationHydrator
         {
             rawMap[ConfigKeys.AuthStrategy] = "OAUTH";
         }
+        else if (!userSetStrategy &&
+            rawMap.GetValueOrDefault(ConfigKeys.AuthStrategy) == "NONE" &&
+            !string.IsNullOrEmpty(rawMap.GetValueOrDefault(ConfigKeys.BearerToken)))
+        {
+            // Only a static bearer token is configured: select BEARER. OAuth detection above
+            // keeps precedence.
+            rawMap[ConfigKeys.AuthStrategy] = "BEARER";
+        }
 
         // Validate auth strategy
         var authStrategyRaw = rawMap.GetValueOrDefault(ConfigKeys.AuthStrategy, "NONE")!.Trim().ToUpperInvariant();
@@ -144,7 +152,7 @@ public static class ConfigurationHydrator
             {
                 Code = ConfigErrorCode.InvalidEnum,
                 Key = ConfigKeys.AuthStrategy,
-                Message = $"Invalid auth strategy '{authStrategyRaw}'. Expected NONE|OAUTH|BASIC."
+                Message = $"Invalid auth strategy '{authStrategyRaw}'. Expected NONE|OAUTH|BASIC|BEARER."
             });
             authStrategy = AuthStrategy.None;
         }
@@ -181,6 +189,18 @@ public static class ConfigurationHydrator
                 {
                     Code = ConfigErrorCode.MissingRequired,
                     Message = $"Missing required configuration for BASIC: {string.Join(", ", missing)}"
+                });
+            }
+        }
+        else if (authStrategy == AuthStrategy.Bearer)
+        {
+            if (string.IsNullOrWhiteSpace(rawMap.GetValueOrDefault(ConfigKeys.BearerToken)))
+            {
+                errors.Add(new ConfigErrorDetail
+                {
+                    Code = ConfigErrorCode.MissingRequired,
+                    Key = ConfigKeys.BearerToken,
+                    Message = $"Missing required configuration for BEARER: {ConfigKeys.BearerToken}"
                 });
             }
         }
@@ -421,6 +441,9 @@ public static class ConfigurationHydrator
                         Username = rawMap.GetValueOrDefault(ConfigKeys.BasicAuthUsername),
                         Password = rawMap.GetValueOrDefault(ConfigKeys.BasicAuthPassword),
                     }
+                    : null,
+                Bearer = authStrategy == AuthStrategy.Bearer
+                    ? new BearerAuthConfig { Token = rawMap.GetValueOrDefault(ConfigKeys.BearerToken)?.Trim() }
                     : null,
             },
             Validation = validation,
