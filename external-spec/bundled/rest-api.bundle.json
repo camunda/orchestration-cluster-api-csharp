@@ -31728,7 +31728,8 @@
                 "$ref": "#/components/schemas/DecisionInstanceFilter"
               }
             ],
-            "description": "The decision instance filter.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\n"
+            "minProperties": 1,
+            "description": "The decision instance filter. At least one property must be set.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\n"
           },
           "operationReference": {
             "$ref": "#/components/schemas/OperationReference"
@@ -31749,7 +31750,8 @@
                 "$ref": "#/components/schemas/ProcessInstanceFilter"
               }
             ],
-            "description": "The process instance filter.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\nThis also applies to the properties of each `$or` branch and to the `value` of each\n`variables` entry.\n"
+            "minProperties": 1,
+            "description": "The process instance filter. At least one property must be set.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\nThis also applies to the properties of each `$or` branch and to the `value` of each\n`variables` entry.\n"
           },
           "operationReference": {
             "$ref": "#/components/schemas/OperationReference"
@@ -31776,7 +31778,8 @@
                 "$ref": "#/components/schemas/ProcessInstanceFilter"
               }
             ],
-            "description": "The process instance filter.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\nThis also applies to the properties of each `$or` branch and to the `value` of each\n`variables` entry.\n"
+            "minProperties": 1,
+            "description": "The process instance filter. At least one property must be set.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\nThis also applies to the properties of each `$or` branch and to the `value` of each\n`variables` entry.\n"
           },
           "operationReference": {
             "$ref": "#/components/schemas/OperationReference"
@@ -31803,7 +31806,8 @@
                 "$ref": "#/components/schemas/ProcessInstanceFilter"
               }
             ],
-            "description": "The process instance filter.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\nThis also applies to the properties of each `$or` branch and to the `value` of each\n`variables` entry.\n"
+            "minProperties": 1,
+            "description": "The process instance filter. At least one property must be set.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\nThis also applies to the properties of each `$or` branch and to the `value` of each\n`variables` entry.\n"
           },
           "operationReference": {
             "$ref": "#/components/schemas/OperationReference"
@@ -31823,7 +31827,8 @@
                 "$ref": "#/components/schemas/ProcessInstanceFilter"
               }
             ],
-            "description": "The process instance filter.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\nThis also applies to the properties of each `$or` branch and to the `value` of each\n`variables` entry.\n"
+            "minProperties": 1,
+            "description": "The process instance filter. At least one property must be set.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\nThis also applies to the properties of each `$or` branch and to the `value` of each\n`variables` entry.\n"
           },
           "migrationPlan": {
             "allOf": [
@@ -31884,7 +31889,8 @@
                 "$ref": "#/components/schemas/ProcessInstanceFilter"
               }
             ],
-            "description": "The process instance filter.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\nThis also applies to the properties of each `$or` branch and to the `value` of each\n`variables` entry.\n"
+            "minProperties": 1,
+            "description": "The process instance filter. At least one property must be set.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\nThis also applies to the properties of each `$or` branch and to the `value` of each\n`variables` entry.\n"
           },
           "moveInstructions": {
             "type": "array",
@@ -31945,7 +31951,8 @@
                 "$ref": "#/components/schemas/ProcessInstanceFilter"
               }
             ],
-            "description": "The process instance filter.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\nThis also applies to the properties of each `$or` branch and to the `value` of each\n`variables` entry.\n"
+            "minProperties": 1,
+            "description": "The process instance filter. At least one property must be set.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\nThis also applies to the properties of each `$or` branch and to the `value` of each\n`variables` entry.\n"
           },
           "operationReference": {
             "$ref": "#/components/schemas/OperationReference"
@@ -31966,7 +31973,8 @@
                 "$ref": "#/components/schemas/ProcessInstanceFilter"
               }
             ],
-            "description": "The process instance filter.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\nThis also applies to the properties of each `$or` branch and to the `value` of each\n`variables` entry.\n"
+            "minProperties": 1,
+            "description": "The process instance filter. At least one property must be set.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\nThis also applies to the properties of each `$or` branch and to the `value` of each\n`variables` entry.\n"
           },
           "operationReference": {
             "$ref": "#/components/schemas/OperationReference"
@@ -42697,6 +42705,7 @@
                 "$ref": "#/components/schemas/JobFilter"
               }
             ],
+            "minProperties": 1,
             "description": "The job filter. At least one dimension must be set.\nA property whose `$in` or `$notIn` list contains `null`, or that has no usable value\nat all (for example, `{\"$in\": []}`), is rejected with a `400 Bad Request` error\nrather than being silently ignored.\nAn empty list next to another operator (for example, `{\"$eq\": \"1\", \"$in\": []}`) is\naccepted and the empty list is ignored.\n"
           },
           "changeset": {

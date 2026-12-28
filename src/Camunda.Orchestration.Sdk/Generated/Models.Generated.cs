@@ -14099,7 +14099,7 @@ internal sealed class DecisionEvaluationKeyFilterPropertyJsonConverter : global:
 public sealed class DecisionInstanceDeletionBatchOperationRequest
 {
     /// <summary>
-    /// The decision instance filter.
+    /// The decision instance filter. At least one property must be set.
     /// A property whose `$in` or `$notIn` list contains `null`, or that has no usable value
     /// at all (for example, `{&quot;$in&quot;: []}`), is rejected with a `400 Bad Request` error
     /// rather than being silently ignored.
@@ -26364,7 +26364,7 @@ public sealed class ProcessInstanceCallHierarchyEntry
 public sealed class ProcessInstanceCancellationBatchOperationRequest
 {
     /// <summary>
-    /// The process instance filter.
+    /// The process instance filter. At least one property must be set.
     /// A property whose `$in` or `$notIn` list contains `null`, or that has no usable value
     /// at all (for example, `{&quot;$in&quot;: []}`), is rejected with a `400 Bad Request` error
     /// rather than being silently ignored.
@@ -26923,7 +26923,7 @@ public sealed class ProcessInstanceCreationTerminateInstruction : ProcessInstanc
 public sealed class ProcessInstanceDeletionBatchOperationRequest
 {
     /// <summary>
-    /// The process instance filter.
+    /// The process instance filter. At least one property must be set.
     /// A property whose `$in` or `$notIn` list contains `null`, or that has no usable value
     /// at all (for example, `{&quot;$in&quot;: []}`), is rejected with a `400 Bad Request` error
     /// rather than being silently ignored.
@@ -27323,7 +27323,7 @@ public sealed class ProcessInstanceFilterFields
 public sealed class ProcessInstanceIncidentResolutionBatchOperationRequest
 {
     /// <summary>
-    /// The process instance filter.
+    /// The process instance filter. At least one property must be set.
     /// A property whose `$in` or `$notIn` list contains `null`, or that has no usable value
     /// at all (for example, `{&quot;$in&quot;: []}`), is rejected with a `400 Bad Request` error
     /// rather than being silently ignored.
@@ -27542,7 +27542,7 @@ public sealed class ProcessInstanceMigrationBatchOperationPlan
 public sealed class ProcessInstanceMigrationBatchOperationRequest
 {
     /// <summary>
-    /// The process instance filter.
+    /// The process instance filter. At least one property must be set.
     /// A property whose `$in` or `$notIn` list contains `null`, or that has no usable value
     /// at all (for example, `{&quot;$in&quot;: []}`), is rejected with a `400 Bad Request` error
     /// rather than being silently ignored.
@@ -27636,7 +27636,7 @@ public sealed class ProcessInstanceModificationActivateInstruction
 public sealed class ProcessInstanceModificationBatchOperationRequest
 {
     /// <summary>
-    /// The process instance filter.
+    /// The process instance filter. At least one property must be set.
     /// A property whose `$in` or `$notIn` list contains `null`, or that has no usable value
     /// at all (for example, `{&quot;$in&quot;: []}`), is rejected with a `400 Bad Request` error
     /// rather than being silently ignored.
@@ -27950,7 +27950,7 @@ public sealed class ProcessInstanceResult
 public sealed class ProcessInstanceResumptionBatchOperationRequest
 {
     /// <summary>
-    /// The process instance filter.
+    /// The process instance filter. At least one property must be set.
     /// A property whose `$in` or `$notIn` list contains `null`, or that has no usable value
     /// at all (for example, `{&quot;$in&quot;: []}`), is rejected with a `400 Bad Request` error
     /// rather than being silently ignored.
@@ -28277,7 +28277,7 @@ internal sealed class ProcessInstanceStateFilterPropertyJsonConverter : global::
 public sealed class ProcessInstanceSuspensionBatchOperationRequest
 {
     /// <summary>
-    /// The process instance filter.
+    /// The process instance filter. At least one property must be set.
     /// A property whose `$in` or `$notIn` list contains `null`, or that has no usable value
     /// at all (for example, `{&quot;$in&quot;: []}`), is rejected with a `400 Bad Request` error
     /// rather than being silently ignored.
