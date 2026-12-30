@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Enum ElementInstanceFilterFieldsType | Camunda C# SDK ">
       
-      <meta name="description" content="Type of element as defined set of values.">
+      <meta name="description" content="Type of element as defined set of values. SEQUENCE_FLOW is deprecated and is never returned, because sequence flows are not element instances. Use GET /v2/process-instances/{processInstanceKey}/sequence-flows to get sequence flows.">
       <link rel="icon" href="../favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -105,7 +105,7 @@
   <dl><dt>Assembly</dt><dd>Camunda.Orchestration.Sdk.dll</dd></dl>
   </div>
 
-  <div class="markdown summary"><p>Type of element as defined set of values.</p>
+  <div class="markdown summary"><p>Type of element as defined set of values. <code>SEQUENCE_FLOW</code> is deprecated and is never returned, because sequence flows are not element instances. Use <code>GET /v2/process-instances/{processInstanceKey}/sequence-flows</code> to get sequence flows.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -208,7 +208,8 @@ SCRIPTTASK = 24</code></dt>
 SENDTASK = 25</code></dt>
   
   <dd></dd>
-    <dt id="Camunda_Orchestration_Sdk_ElementInstanceFilterFieldsType_SEQUENCEFLOW"><code>[JsonPropertyName(&quot;SEQUENCE_FLOW&quot;)]
+    <dt id="Camunda_Orchestration_Sdk_ElementInstanceFilterFieldsType_SEQUENCEFLOW"><code>[Obsolete(&quot;Deprecated since 8.11.0&quot;)]
+[JsonPropertyName(&quot;SEQUENCE_FLOW&quot;)]
 SEQUENCEFLOW = 20</code></dt>
   
   <dd></dd>
