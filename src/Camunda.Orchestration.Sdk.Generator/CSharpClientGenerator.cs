@@ -1079,20 +1079,7 @@ internal static partial class CSharpClientGenerator
                 sb.AppendLine($"[JsonConverter(typeof(JsonStringEnumConverter))]");
                 sb.AppendLine($"public enum {typeName}");
                 sb.AppendLine("{");
-                var wireValues = EnumStringValues(schema).ToList();
-                var numbers = enumLedger.Assign(typeName, wireValues);
-                for (var i = 0; i < wireValues.Count; i++)
-                {
-                    var e = wireValues[i];
-                    var enumName = ToPascalCase(e);
-                    var deprecatedVersion = metadata.GetDeprecatedEnumMemberVersion(name, e);
-                    if (deprecatedVersion != null)
-                    {
-                        sb.AppendLine($"    [Obsolete(\"Deprecated since {SafeEmit.SafeCSharpStringLiteral(deprecatedVersion)}\")]");
-                    }
-                    sb.AppendLine($"    [JsonPropertyName(\"{SafeEmit.SafeCSharpStringLiteral(e)}\")]");
-                    sb.AppendLine($"    {enumName} = {numbers[i]},");
-                }
+                EmitEnumMembers(sb, typeName, schema, enumLedger, e => metadata.GetDeprecatedEnumMemberVersion(name, e));
                 sb.AppendLine("}");
                 sb.AppendLine();
                 continue;
@@ -2991,17 +2978,52 @@ internal static partial class CSharpClientGenerator
         sb.AppendLine($"[JsonConverter(typeof(JsonStringEnumConverter))]");
         sb.AppendLine($"public enum {enumTypeName}");
         sb.AppendLine("{");
-        var wireValues = EnumStringValues(propSchema).ToList();
+        EmitEnumMembers(sb, enumTypeName, propSchema, enumLedger);
+        sb.AppendLine("}");
+        sb.AppendLine();
+    }
+
+    /// <summary>
+    /// Emits the members of a string enum. Shared by component and inline enums so both
+    /// mark deprecated members <c>[Obsolete]</c>. The spec metadata lists component schemas
+    /// only, so <paramref name="metadataVersion"/> is null for inline enums and the
+    /// deprecation is read from the schema's own <c>x-deprecated-enum-members</c>.
+    /// </summary>
+    private static void EmitEnumMembers(
+        StringBuilder sb, string enumTypeName, IOpenApiSchema schema, EnumValueLedger enumLedger,
+        Func<string, string?>? metadataVersion = null)
+    {
+        var deprecatedMembers = DeprecatedEnumMembers(schema);
+        var wireValues = EnumStringValues(schema).ToList();
         var numbers = enumLedger.Assign(enumTypeName, wireValues);
         for (var i = 0; i < wireValues.Count; i++)
         {
             var e = wireValues[i];
-            var enumName = ToPascalCase(e);
+            var deprecatedVersion = metadataVersion?.Invoke(e) ?? deprecatedMembers.GetValueOrDefault(e);
+            if (deprecatedVersion != null)
+            {
+                sb.AppendLine($"    [Obsolete(\"Deprecated since {SafeEmit.SafeCSharpStringLiteral(deprecatedVersion)}\")]");
+            }
             sb.AppendLine($"    [JsonPropertyName(\"{SafeEmit.SafeCSharpStringLiteral(e)}\")]");
-            sb.AppendLine($"    {enumName} = {numbers[i]},");
+            sb.AppendLine($"    {ToPascalCase(e)} = {numbers[i]},");
         }
-        sb.AppendLine("}");
-        sb.AppendLine();
+    }
+
+    /// <summary>
+    /// Reads <c>x-deprecated-enum-members</c> from a schema: wire value → deprecatedInVersion.
+    /// </summary>
+    private static Dictionary<string, string> DeprecatedEnumMembers(IOpenApiSchema schema)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (schema.Extensions?.TryGetValue("x-deprecated-enum-members", out var extension) == true
+            && extension is JsonNodeExtension { Node: System.Text.Json.Nodes.JsonArray members })
+        {
+            foreach (var member in members)
+            {
+                result[member!["name"]!.GetValue<string>()] = member["deprecatedInVersion"]!.GetValue<string>();
+            }
+        }
+        return result;
     }
 
     /// <summary>
