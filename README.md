@@ -333,14 +333,16 @@ Auth strategy is auto-detected from environment variables when not explicitly se
 
 ### Connecting to a remote Nano (>= 0.16.0)
 
-Nano 0.16.0 and later only accept non-loopback connections when the server is started with `NANOBPM_API_TOKEN`, and every remote request must then present that token as a bearer token:
+Nano 0.16.0 and later only accept non-loopback connections when the server is started with `NANOBPM_API_TOKEN`, and every remote request must then present that token as a bearer token.
+
+The token is reusable and is sent on every request, so never send it over plaintext HTTP: anyone who can observe the traffic can capture it. Put a TLS-terminating reverse proxy in front of Nano and point the SDK at its `https://` address, or reach Nano through an encrypted tunnel:
 
 ```bash
 # Server side
 NANOBPM_API_TOKEN=my-secret-token nano ...
 
 # Client side
-export CAMUNDA_REST_ADDRESS=http://nano-host:8080
+export CAMUNDA_REST_ADDRESS=https://nano.example.com   # TLS endpoint in front of Nano
 export CAMUNDA_AUTH_STRATEGY=BEARER   # optional: inferred when only the token is set
 export CAMUNDA_BEARER_TOKEN=my-secret-token
 ```
