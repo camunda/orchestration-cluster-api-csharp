@@ -17,6 +17,7 @@ internal static class ConfigKeys
     public const string ClientSecret = "CAMUNDA_CLIENT_SECRET";
     public const string BasicAuthUsername = "CAMUNDA_BASIC_AUTH_USERNAME";
     public const string BasicAuthPassword = "CAMUNDA_BASIC_AUTH_PASSWORD";
+    public const string BearerToken = "CAMUNDA_BEARER_TOKEN";
     public const string OAuthUrl = "CAMUNDA_OAUTH_URL";
     public const string OAuthGrantType = "CAMUNDA_OAUTH_GRANT_TYPE";
     public const string OAuthScope = "CAMUNDA_OAUTH_SCOPE";
@@ -111,11 +112,12 @@ internal static class ConfigSchema
         new() { EnvVar = ConfigKeys.TokenAudience, Default = "zeebe.camunda.io", ConfigPaths = ["TokenAudience"], Doc = "Token audience for OAuth flows." },
         new() { EnvVar = ConfigKeys.DefaultTenantId, Default = "<default>", ConfigPaths = ["DefaultTenantId"], Doc = "Default tenant id applied when none is provided." },
         new() { EnvVar = ConfigKeys.TenantIds, ConfigPaths = ["TenantIds"], Doc = "Comma-separated tenant ids job workers activate for; overrides the single default tenant id." },
-        new() { EnvVar = ConfigKeys.AuthStrategy, Type = ConfigValueType.Enum, Choices = ["NONE", "OAUTH", "BASIC"], Default = "NONE", ConfigPaths = ["Auth:Strategy"], Doc = "Authentication strategy." },
+        new() { EnvVar = ConfigKeys.AuthStrategy, Type = ConfigValueType.Enum, Choices = ["NONE", "OAUTH", "BASIC", "BEARER"], Default = "NONE", ConfigPaths = ["Auth:Strategy"], Doc = "Authentication strategy." },
         new() { EnvVar = ConfigKeys.ClientId, ConfigPaths = ["Auth:ClientId", "OAuth:ClientId"], Doc = "OAuth client id (required when strategy is OAUTH)." },
         new() { EnvVar = ConfigKeys.ClientSecret, Secret = true, ConfigPaths = ["Auth:ClientSecret", "OAuth:ClientSecret"], Doc = "OAuth client secret (required when strategy is OAUTH)." },
         new() { EnvVar = ConfigKeys.BasicAuthUsername, ConfigPaths = ["Auth:BasicUsername"], Doc = "Basic auth username (required when strategy is BASIC)." },
         new() { EnvVar = ConfigKeys.BasicAuthPassword, Secret = true, ConfigPaths = ["Auth:BasicPassword"], Doc = "Basic auth password (required when strategy is BASIC)." },
+        new() { EnvVar = ConfigKeys.BearerToken, Secret = true, ConfigPaths = ["Auth:BearerToken"], Doc = "Static bearer token sent as Authorization: Bearer <token> (required when strategy is BEARER; selects BEARER when the strategy is unset and OAuth is not configured)." },
         new() { EnvVar = ConfigKeys.OAuthUrl, Default = "https://login.cloud.camunda.io/oauth/token", ConfigPaths = ["OAuth:Url"], Doc = "OAuth token URL." },
         new() { EnvVar = ConfigKeys.OAuthGrantType, Default = "client_credentials", ConfigPaths = ["OAuth:GrantType"], Doc = "OAuth grant type." },
         new() { EnvVar = ConfigKeys.OAuthScope, ConfigPaths = ["OAuth:Scope"], Doc = "Optional OAuth scope." },

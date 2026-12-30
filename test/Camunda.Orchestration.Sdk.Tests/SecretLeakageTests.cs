@@ -36,6 +36,9 @@ public class SecretLeakageTests
     // sentinel too: logging the token, or the whole token response, must fail these tests.
     private const string AccessTokenSentinel = "sentinel-dddddddddddd";
 
+    // Static bearer token (strategy BEARER).
+    private const string BearerTokenSentinel = "sentinel-eeeeeeeeeeee";
+
     private static CamundaConfig OAuthConfigWithSentinel() => new()
     {
         RestAddress = "https://mock.local",
@@ -249,6 +252,56 @@ public class SecretLeakageTests
     }
 
     [Fact]
+    public async Task Bearer_auth_never_leaks_the_token_on_success_or_failure()
+    {
+        var logs = new CapturingLoggerFactory();
+        var handler = new MockHttpMessageHandler();
+        var authorizationHeaders = new List<string?>();
+
+        handler.Enqueue(req =>
+        {
+            authorizationHeaders.Add(req.Headers.TryGetValues("Authorization", out var v) ? string.Join(',', v) : null);
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+        handler.Enqueue(req =>
+        {
+            authorizationHeaders.Add(req.Headers.TryGetValues("Authorization", out var v) ? string.Join(',', v) : null);
+            return new HttpResponseMessage(HttpStatusCode.Unauthorized)
+            {
+                Content = new StringContent("{\"title\":\"Unauthorized\"}", Encoding.UTF8, "application/json"),
+            };
+        });
+
+        using var camunda = new CamundaClient(new CamundaOptions
+        {
+            Env = new Dictionary<string, string?>(),
+            Config = new Dictionary<string, string>
+            {
+                [ConfigKeys.RestAddress] = "https://mock.local",
+                [ConfigKeys.AuthStrategy] = "BEARER",
+                [ConfigKeys.BearerToken] = BearerTokenSentinel,
+                [ConfigKeys.HttpRetryMaxAttempts] = "1",
+            },
+            HttpMessageHandler = handler,
+            LoggerFactory = logs,
+        });
+
+        await camunda.CancelBatchOperationAsync(BatchOperationKey.AssumeExists("123"));
+        var failure = await Record.ExceptionAsync(
+            () => camunda.CancelBatchOperationAsync(BatchOperationKey.AssumeExists("123")));
+
+        Assert.NotNull(failure);
+
+        // Not vacuous: both requests really carried the bearer credential.
+        Assert.Equal(2, authorizationHeaders.Count);
+        Assert.All(authorizationHeaders, h => Assert.Equal("Bearer " + BearerTokenSentinel, h));
+
+        AssertNoSentinel(logs.AllOutput);
+        AssertNoSentinel(failure!.ToString());
+        AssertNoSentinel(camunda.ToString()!);
+    }
+
+    [Fact]
     public void No_configuration_object_prints_its_values()
     {
         var config = new CamundaConfig
@@ -258,6 +311,7 @@ public class SecretLeakageTests
             {
                 Strategy = AuthStrategy.Basic,
                 Basic = new BasicAuthConfig { Username = "sentinel-user", Password = BasicPasswordSentinel },
+                Bearer = new BearerAuthConfig { Token = BearerTokenSentinel },
             },
             OAuth = new OAuthConfig { ClientId = "sentinel-client-id", ClientSecret = ClientSecretSentinel },
             Tls = new TlsConfig { Key = "sentinel-pem-key", KeyPassphrase = KeyPassphraseSentinel },
@@ -268,6 +322,7 @@ public class SecretLeakageTests
         // Sanity: the walk really reached the secret-bearing leaves.
         Assert.Contains(nodes, n => n is BasicAuthConfig);
         Assert.Contains(nodes, n => n is OAuthConfig);
+        Assert.Contains(nodes, n => n is BearerAuthConfig);
         Assert.Contains(nodes, n => n is TlsConfig);
 
         foreach (var node in nodes)
@@ -304,6 +359,7 @@ public class SecretLeakageTests
         Assert.DoesNotContain(BasicPasswordSentinel, haystack, StringComparison.Ordinal);
         Assert.DoesNotContain(KeyPassphraseSentinel, haystack, StringComparison.Ordinal);
         Assert.DoesNotContain(AccessTokenSentinel, haystack, StringComparison.Ordinal);
+        Assert.DoesNotContain(BearerTokenSentinel, haystack, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -7,7 +7,10 @@ public enum AuthStrategy
 {
     None,
     OAuth,
-    Basic
+    Basic,
+
+    /// <summary>Static bearer token sent as <c>Authorization: Bearer &lt;token&gt;</c> (no refresh).</summary>
+    Bearer
 }
 
 /// <summary>
@@ -98,6 +101,15 @@ public sealed class AuthConfig
 {
     public AuthStrategy Strategy { get; init; } = AuthStrategy.None;
     public BasicAuthConfig? Basic { get; init; }
+    public BearerAuthConfig? Bearer { get; init; }
+}
+
+/// <summary>
+/// Static bearer token configuration (strategy BEARER). The token is a secret.
+/// </summary>
+public sealed class BearerAuthConfig
+{
+    public string? Token { get; init; }
 }
 
 public sealed class BasicAuthConfig
