@@ -567,6 +567,7 @@ public enum ElementInstanceFilterFieldsType
     PARALLELGATEWAY = 18,
     [JsonPropertyName("EVENT_BASED_GATEWAY")]
     EVENTBASEDGATEWAY = 19,
+    [Obsolete("Deprecated since 8.11.0")]
     [JsonPropertyName("SEQUENCE_FLOW")]
     SEQUENCEFLOW = 20,
     [JsonPropertyName("MULTI_INSTANCE_BODY")]
@@ -629,6 +630,7 @@ public enum ElementInstanceFilterType
     PARALLELGATEWAY = 18,
     [JsonPropertyName("EVENT_BASED_GATEWAY")]
     EVENTBASEDGATEWAY = 19,
+    [Obsolete("Deprecated since 8.11.0")]
     [JsonPropertyName("SEQUENCE_FLOW")]
     SEQUENCEFLOW = 20,
     [JsonPropertyName("MULTI_INSTANCE_BODY")]
@@ -691,6 +693,7 @@ public enum ElementInstanceResultType
     PARALLELGATEWAY = 18,
     [JsonPropertyName("EVENT_BASED_GATEWAY")]
     EVENTBASEDGATEWAY = 19,
+    [Obsolete("Deprecated since 8.11.0")]
     [JsonPropertyName("SEQUENCE_FLOW")]
     SEQUENCEFLOW = 20,
     [JsonPropertyName("MULTI_INSTANCE_BODY")]
@@ -1348,6 +1351,7 @@ public enum TenantGroupSearchQuerySortRequestField
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum TenantSearchQuerySortRequestField
 {
+    [Obsolete("Deprecated since 8.10.0")]
     [JsonPropertyName("key")]
     Key = 0,
     [JsonPropertyName("name")]
