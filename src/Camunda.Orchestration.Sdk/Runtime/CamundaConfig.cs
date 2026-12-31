@@ -47,6 +47,9 @@ public sealed class CamundaConfig
     /// through it before it is sent.
     /// </summary>
     public TransportConfig Transport { get; init; } = new();
+
+    /// <summary>The optional client-side cap on initiating calls; off by default.</summary>
+    public InitiationConfig Initiation { get; init; } = new();
     public BackpressureConfig Backpressure { get; init; } = new();
     public OAuthConfig OAuth { get; init; } = new();
     public AuthConfig Auth { get; init; } = new();
@@ -116,6 +119,37 @@ public enum TransportOverflow
 
     /// <summary>Raise <see cref="TransportPoolExhaustedException"/> at once.</summary>
     FailFast,
+}
+
+/// <summary>
+/// The optional cap on initiating calls (createProcessInstance, createDeployment, publishMessage,
+/// broadcastSignal) in flight from this client. A refused call is never sent and raises
+/// <see cref="BackpressureException"/>.
+/// </summary>
+public sealed class InitiationConfig
+{
+    /// <summary>Initiating calls in flight at once (<c>CAMUNDA_SDK_INITIATION_MAX_IN_FLIGHT</c>); 0 means no cap.</summary>
+    public int MaxInFlight { get; init; } = ConfigSchema.IntDefault(ConfigKeys.InitiationMaxInFlight);
+
+    /// <summary>
+    /// A call over the cap: <see cref="InitiationOverflowMode.FailFast"/> raises at once,
+    /// <see cref="InitiationOverflowMode.Block"/> waits up to <see cref="MaxWaitMs"/>
+    /// (<c>CAMUNDA_SDK_INITIATION_OVERFLOW</c>).
+    /// </summary>
+    public InitiationOverflowMode Overflow { get; init; } = InitiationOverflowMode.FailFast;
+
+    /// <summary>With <see cref="InitiationOverflowMode.Block"/>, the longest wait for a slot in ms (<c>CAMUNDA_SDK_INITIATION_MAX_WAIT_MS</c>).</summary>
+    public int MaxWaitMs { get; init; } = ConfigSchema.IntDefault(ConfigKeys.InitiationMaxWaitMs);
+}
+
+/// <summary>What an initiating call over the initiation cap does.</summary>
+public enum InitiationOverflowMode
+{
+    /// <summary>Raise <see cref="BackpressureException"/> at once.</summary>
+    FailFast,
+
+    /// <summary>Wait for a free slot, up to <see cref="InitiationConfig.MaxWaitMs"/>.</summary>
+    Block,
 }
 
 public sealed class BackpressureConfig

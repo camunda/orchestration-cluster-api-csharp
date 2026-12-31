@@ -199,6 +199,9 @@ CAMUNDA_OAUTH_URL=https://login.cloud.camunda.io/oauth/token
 | `HttpRetry:MaxDelayMs` | `CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS` |
 | `HttpRetry:RetryUnknownOutcome` | `CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME` |
 | `HttpRetry:RetryInitiationBackpressure` | `CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE` |
+| `Initiation:MaxInFlight` | `CAMUNDA_SDK_INITIATION_MAX_IN_FLIGHT` |
+| `Initiation:Overflow` | `CAMUNDA_SDK_INITIATION_OVERFLOW` |
+| `Initiation:MaxWaitMs` | `CAMUNDA_SDK_INITIATION_MAX_WAIT_MS` |
 | `Transport:MaxInFlight` | `CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT` |
 | `Transport:Overflow` | `CAMUNDA_SDK_HTTP_OVERFLOW` |
 | `Transport:MaxWaitMs` | `CAMUNDA_SDK_HTTP_MAX_WAIT_MS` |
@@ -315,6 +318,9 @@ The SDK uses environment variables for configuration, matching the [JS SDK](http
 | `CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS` | HTTP retry max backoff cap (ms) | `2000` |
 | `CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME` | Resend `createProcessInstance` after an unknown outcome (500/502/504, timeout or reset after send); off raises `OutcomeUnknownException` | `false` |
 | `CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE` | Retry initiating calls (`createProcessInstance`, `createDeployment`, `publishMessage`, `broadcastSignal`) answered 429/503; off sends them once and raises `BackpressureException` | `false` |
+| `CAMUNDA_SDK_INITIATION_MAX_IN_FLIGHT` | Optional cap on initiating calls in flight from this client (`0`: no cap) | `0` |
+| `CAMUNDA_SDK_INITIATION_OVERFLOW` | An initiating call over that cap: `FAIL_FAST` or `BLOCK` | `FAIL_FAST` |
+| `CAMUNDA_SDK_INITIATION_MAX_WAIT_MS` | With `BLOCK`, the longest wait (ms) for a slot | `0` |
 | `CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT` | Transport pool cap: REST requests in flight at once; the HTTP connection pool is sized from it | `256` |
 | `CAMUNDA_SDK_HTTP_OVERFLOW` | A request over the cap: `BLOCK` waits for a slot, `FAIL_FAST` raises `TransportPoolExhaustedException` at once | `BLOCK` |
 | `CAMUNDA_SDK_HTTP_MAX_WAIT_MS` | With `BLOCK`, the longest wait for a slot before `TransportPoolExhaustedException` (ms) | `30000` |
@@ -456,6 +462,8 @@ Initiating calls start new work on the cluster: `CreateProcessInstanceAsync`, `C
 "No hidden queue" means the SDK does not retry backpressure rejections. Admission control is separate: with an adaptive backpressure profile (the default `BALANCED`), initiating calls still take a permit from the shared concurrency gate and their 429/503 responses tighten it, so a call can wait for a permit before it is sent. Use `CAMUNDA_SDK_BACKPRESSURE_PROFILE=LEGACY` to disable that gate.
 
 To retry them instead, set `CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE=true` (or `HttpRetry:RetryInitiationBackpressure`). A 429/503 is then retried with the backoff and budget above (`CAMUNDA_SDK_HTTP_RETRY_*`); once the budget is spent the call still throws `BackpressureException`. This is the Camunda SDK contract decision `initiate.retry-backpressure` ([orchestration-cluster-api-ada#99](https://github.com/camunda/orchestration-cluster-api-ada/issues/99)). To override the setting for specific calls (in either direction), wrap them in `using (CamundaClient.OverrideInitiationBackpressureRetry(true)) { ... }`; the override applies to initiating calls in the current async flow until disposed. Other statuses, job commands and all non-initiating calls are unchanged.
+
+To limit how many initiating calls this client has in flight, set `CAMUNDA_SDK_INITIATION_MAX_IN_FLIGHT` (or `Initiation:MaxInFlight`); the default `0` means no cap. A call holds its slot until it ends, retries included. A call over the cap throws `BackpressureException` at once (`CAMUNDA_SDK_INITIATION_OVERFLOW=FAIL_FAST`, the default), or with `BLOCK` waits up to `CAMUNDA_SDK_INITIATION_MAX_WAIT_MS` (default `0`) for a slot and then throws. A call refused this way was never sent: `Attempts` is `0`, and `Status` and `InnerException` are null.
 
 #### Job commands
 
@@ -949,7 +957,7 @@ The handler return value determines the job outcome:
 | Return `null` | Auto-complete with no variables |
 | Return `JobCompletionRequest` | Complete with structured result (corrections, denial) |
 | Throw `BpmnErrorException` | Trigger a BPMN error boundary event (optionally with variables, or from a full `JobErrorRequest`) |
-| Throw `JobFailureException` | Fail with custom retries / back-off / variables, or from a full `JobFailRequest` |
+| Throw `JobFailureException` | Fail with custom retries / back-off / variables, or from a full `JobFailRequest`. Without `Retries`, `retries - 1` |
 | Throw any other exception | Auto-fail with `retries - 1` |
 
 **Behaviour change:** if the handler itself already sent a terminal command for its own job

@@ -1,7 +1,7 @@
 # Camunda_Contract golden traces (vendored)
 
 Copied unchanged from
-https://github.com/camunda/orchestration-cluster-api-ada/tree/371e430410ed001c61f857a2ef39a5f9f2651c61/spec
+https://github.com/camunda/orchestration-cluster-api-ada/tree/791be38b34a4cd49fa6ef042d16aac0f08cd73a2/spec
 (every `spec/traces/*.json` and `spec/schema.json`): the machines `slots`,
 `backpressure`, `lease`, `rpc_gate`, `retry`, `http_gate`, `settle` (the REST /
 Falcon job-command settle lifecycle,

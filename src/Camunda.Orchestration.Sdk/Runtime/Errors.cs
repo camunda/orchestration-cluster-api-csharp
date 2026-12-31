@@ -60,11 +60,20 @@ public sealed class OutcomeUnknownException : CamundaSdkException
 /// (<c>CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE</c>) it is retried within the HTTP retry budget
 /// and this is raised once the budget is spent. <see cref="Exception.InnerException"/> is the last
 /// underlying failure.
+/// <para>Also thrown when the client's own cap on initiating calls
+/// (<c>CAMUNDA_SDK_INITIATION_MAX_IN_FLIGHT</c>) refuses the call. It was then never sent:
+/// <see cref="Attempts"/> is 0, and the status and inner exception are null.</para>
 /// </summary>
 public sealed class BackpressureException : CamundaSdkException
 {
     /// <summary>The number of attempts made.</summary>
     public int Attempts { get; init; }
+
+    /// <summary>A call refused locally by the initiation limiter: never sent.</summary>
+    internal BackpressureException(string message, string operationId)
+        : base(message, operationId)
+    {
+    }
 
     public BackpressureException(string message, string? operationId, int? status, int attempts, Exception inner)
         : base(message, operationId, status, inner)
@@ -198,7 +207,10 @@ public sealed class BpmnErrorException : Exception
 /// </summary>
 public sealed class JobFailureException : Exception
 {
-    /// <summary>How many retries the job should have remaining. <c>null</c> = server decides.</summary>
+    /// <summary>
+    /// How many retries the job should have remaining. <c>null</c> (or negative) = the job's
+    /// current retries minus one.
+    /// </summary>
     public int? Retries { get; }
 
     /// <summary>Retry back-off in milliseconds. <c>null</c> = immediate retry.</summary>

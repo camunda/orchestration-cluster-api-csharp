@@ -32,9 +32,6 @@ internal static class HttpRetryExecutor
     {
         var attempt = 1;
         var sawUnknown = false;
-        // Any initiating call (not only non-idempotent ones) whose earlier attempt had an unknown
-        // outcome must not later be reported as "not applied" backpressure.
-        var initiationSawUnknown = false;
         int? lastStatus = null;
 
         while (true)
@@ -56,7 +53,7 @@ internal static class HttpRetryExecutor
                     // races with the cancel may already have created the resource.
                     if (job is null && unknownOutcome is { } cancelPolicy
                         && (sawUnknown || (ex is not OperationCanceledException && IsOutcomeUnknownOrdinary(ex))))
-                        throw Unknown(cancelPolicy, attempt, ex,
+                        throw Unknown(cancelPolicy.OperationId, attempt, ex,
                             StatusOf(ex) ?? lastStatus);
                     throw;
                 }
@@ -69,67 +66,42 @@ internal static class HttpRetryExecutor
                 if (job is null)
                 {
                     var ordinaryStatus = OrdinaryStatus(ex);
-                    decision = Kernel.Step(
-                        CallClass.Ordinary, attempt, ordinaryStatus, RequestSent(ex),
-                        config.MaxAttempts, config.BaseDelayMs, config.MaxDelayMs);
+                    var idempotent = unknownOutcome is null;
+                    var retryUnknown = unknownOutcome is { Retry: true };
+                    // Fail-fast on backpressure (initiate.fail-fast / initiate.retry-backpressure,
+                    // #719) and no resend after an unknown outcome (call.no-retry-after-unknown,
+                    // #717) are the kernel's; the opt-ins are its inputs.
+                    decision = initiation is null
+                        ? Kernel.Step(
+                            CallClass.Ordinary, attempt, ordinaryStatus, RequestSent(ex),
+                            config.MaxAttempts, config.BaseDelayMs, config.MaxDelayMs,
+                            sawUnknown: sawUnknown, idempotent: idempotent, retryUnknownOutcome: retryUnknown)
+                        : Kernel.InitiationStep(
+                            attempt, ordinaryStatus, RequestSent(ex),
+                            config.MaxAttempts, config.BaseDelayMs, config.MaxDelayMs,
+                            sawUnknown, idempotent, retryUnknown, initiation.RetryBackpressure);
 
-                    // An initiating call rejected with backpressure fails fast unless opted in
-                    // (initiate.fail-fast / initiate.retry-backpressure, #719): no hidden queue.
-                    var initiationBackpressure = initiation is not null && Kernel.IsBackpressureStatus(ordinaryStatus);
-                    if (initiationBackpressure && !initiation!.RetryBackpressure)
-                        decision = new KernelRetryDecision(RetryAction.GiveUp, GiveUpReason.Terminal, 0, attempt);
-
-                    // A non-idempotent call may already have been applied: never resend it after
-                    // an unknown outcome unless opted in, and surface the distinct error (#717).
-                    if (unknownOutcome is { } policy)
+                    if (IsOutcomeUnknownOrdinary(ex))
                     {
-                        var unknownNow = IsOutcomeUnknownOrdinary(ex);
-                        if (unknownNow && policy.Retry
-                            && attempt < Math.Clamp(config.MaxAttempts, 1, KernelLimits.MaxAttempts)
-                            && decision.Action != RetryAction.Retry)
+                        sawUnknown = true;
+                        lastStatus = StatusOf(ex) ?? lastStatus;
+                    }
+
+                    if (decision.Action == RetryAction.GiveUp
+                        && (unknownOutcome?.OperationId ?? initiation?.OperationId) is { } operationId)
+                    {
+                        // Once any attempt may have landed, the caller must reconcile, however the
+                        // last attempt failed.
+                        if (decision.Reason == GiveUpReason.OutcomeUnknown)
                         {
-                            // Opted in: an unknown outcome (e.g. a plain 500, terminal for ordinary
-                            // calls) may use the remaining budget.
-                            decision = new KernelRetryDecision(
-                                RetryAction.Retry, decision.Reason,
-                                Kernel.RetryDelayMs(attempt, config.BaseDelayMs, config.MaxDelayMs), attempt + 1);
+                            LogGiveUp(logger, attempt, decision, ex);
+                            throw Unknown(operationId, attempt, ex, StatusOf(ex));
                         }
-                        sawUnknown |= unknownNow;
-                        if (unknownNow && StatusOf(ex) is { } us)
-                            lastStatus = us;
-                        // Once any attempt had an unknown outcome, every way the call ends without
-                        // success needs reconciliation: report it however the last attempt failed.
-                        if (sawUnknown && (!policy.Retry || decision.Action != RetryAction.Retry))
+                        if (initiation is not null && Kernel.IsBackpressureStatus(ordinaryStatus))
                         {
-                            if (logger.IsEnabled(LogLevel.Debug))
-                                logger.LogDebug("Not retrying {Operation} after attempt {Attempt}: unknown outcome",
-                                    policy.OperationId, attempt);
-                            throw Unknown(policy, attempt, ex, StatusOf(ex));
+                            LogGiveUp(logger, attempt, decision, ex);
+                            throw Backpressure(initiation, attempt, ex);
                         }
-                    }
-
-                    if (initiationBackpressure && decision.Action != RetryAction.Retry && initiationSawUnknown)
-                    {
-                        if (logger.IsEnabled(LogLevel.Debug))
-                            logger.LogDebug("Not retrying {Operation} after attempt {Attempt}: backpressure after an unknown outcome",
-                                initiation!.OperationId, attempt);
-                        throw Unknown(new UnknownOutcomePolicy(initiation!.OperationId, false), attempt, ex,
-                            StatusOf(ex) ?? lastStatus);
-                    }
-
-                    if (initiationBackpressure && decision.Action != RetryAction.Retry)
-                    {
-                        if (logger.IsEnabled(LogLevel.Debug))
-                            logger.LogDebug("Not retrying {Operation} after attempt {Attempt}: backpressure",
-                                initiation!.OperationId, attempt);
-                        throw Backpressure(initiation!, attempt, ex);
-                    }
-
-                    if (initiation is not null && IsOutcomeUnknownOrdinary(ex))
-                    {
-                        initiationSawUnknown = true;
-                        if (StatusOf(ex) is { } ius)
-                            lastStatus = ius;
                     }
                 }
                 else if (PoolRejected(ex))
@@ -166,9 +138,7 @@ internal static class HttpRetryExecutor
 
                 if (decision.Action != RetryAction.Retry)
                 {
-                    if (logger.IsEnabled(LogLevel.Debug))
-                        logger.LogDebug("Not retrying after attempt {Attempt} ({Reason}): {Error}",
-                            attempt, decision.Reason, ex.GetType().Name);
+                    LogGiveUp(logger, attempt, decision, ex);
                     throw;
                 }
 
@@ -190,7 +160,7 @@ internal static class HttpRetryExecutor
                 }
                 catch (OperationCanceledException oce) when (sawUnknown && unknownOutcome is not null)
                 {
-                    throw Unknown(unknownOutcome, attempt, oce, lastStatus);
+                    throw Unknown(unknownOutcome.OperationId, attempt, oce, lastStatus);
                 }
 
                 // The delay can resume later than planned (e.g. thread-pool pressure): recheck the
@@ -207,10 +177,17 @@ internal static class HttpRetryExecutor
         }
     }
 
-    private static OutcomeUnknownException Unknown(UnknownOutcomePolicy policy, int attempts, Exception ex, int? status) =>
-        new($"{policy.OperationId}: outcome unknown after {attempts} attempt(s) ({ex.Message}); "
+    private static void LogGiveUp(ILogger logger, int attempt, KernelRetryDecision decision, Exception ex)
+    {
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("Not retrying after attempt {Attempt} ({Reason}): {Error}",
+                attempt, decision.Reason, ex.GetType().Name);
+    }
+
+    private static OutcomeUnknownException Unknown(string operationId, int attempts, Exception ex, int? status) =>
+        new($"{operationId}: outcome unknown after {attempts} attempt(s) ({ex.Message}); "
             + "the request may have been applied, reconcile before retrying",
-            policy.OperationId, status, attempts, ex);
+            operationId, status, attempts, ex);
 
     private static BackpressureException Backpressure(InitiationPolicy policy, int attempts, Exception ex) =>
         new($"{policy.OperationId}: rejected with backpressure after {attempts} attempt(s) ({ex.Message}); "

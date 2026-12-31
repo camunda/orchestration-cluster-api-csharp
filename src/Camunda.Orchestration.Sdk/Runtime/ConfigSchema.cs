@@ -1,3 +1,5 @@
+using Camunda.Orchestration.Sdk.Contract;
+
 namespace Camunda.Orchestration.Sdk;
 
 /// <summary>
@@ -33,6 +35,9 @@ internal static class ConfigKeys
     public const string HttpRetryMaxDelayMs = "CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS";
     public const string RetryUnknownOutcome = "CAMUNDA_SDK_RETRY_UNKNOWN_OUTCOME";
     public const string InitiationRetryBackpressure = "CAMUNDA_SDK_INITIATION_RETRY_BACKPRESSURE";
+    public const string InitiationMaxInFlight = "CAMUNDA_SDK_INITIATION_MAX_IN_FLIGHT";
+    public const string InitiationOverflow = "CAMUNDA_SDK_INITIATION_OVERFLOW";
+    public const string InitiationMaxWaitMs = "CAMUNDA_SDK_INITIATION_MAX_WAIT_MS";
     public const string HttpMaxInFlight = "CAMUNDA_SDK_HTTP_MAX_IN_FLIGHT";
     public const string HttpOverflow = "CAMUNDA_SDK_HTTP_OVERFLOW";
     public const string HttpMaxWaitMs = "CAMUNDA_SDK_HTTP_MAX_WAIT_MS";
@@ -134,11 +139,14 @@ internal static class ConfigSchema
         new() { EnvVar = ConfigKeys.LogLevel, Default = "error", ConfigPaths = ["LogLevel"], Doc = "SDK log level." },
         new() { EnvVar = ConfigKeys.UserAgent, ConfigPaths = ["UserAgent"], Doc = "Application user agent appended after the SDK identifier (camunda-orchestration-sdk-csharp/<version>) in the User-Agent header." },
         new() { EnvVar = ConfigKeys.Validation, Default = "req:none,res:none", ConfigPaths = ["Validation"], Doc = "Validation mini-language controlling req/res modes." },
-        new() { EnvVar = ConfigKeys.HttpRetryMaxAttempts, Type = ConfigValueType.Int, Default = "3", ConfigPaths = ["HttpRetry:MaxAttempts"], Doc = "Maximum total HTTP attempts for transient failures." },
-        new() { EnvVar = ConfigKeys.HttpRetryBaseDelayMs, Type = ConfigValueType.Int, Default = "100", ConfigPaths = ["HttpRetry:BaseDelayMs"], Doc = "Base delay (ms) for HTTP retry backoff." },
-        new() { EnvVar = ConfigKeys.HttpRetryMaxDelayMs, Type = ConfigValueType.Int, Default = "2000", ConfigPaths = ["HttpRetry:MaxDelayMs"], Doc = "Maximum delay cap (ms) for HTTP retry backoff." },
-        new() { EnvVar = ConfigKeys.RetryUnknownOutcome, Type = ConfigValueType.Bool, Default = "false", ConfigPaths = ["HttpRetry:RetryUnknownOutcome"], Doc = "When true, resend non-idempotent calls (createProcessInstance) after an unknown outcome (500/502/504, timeout or reset after send) within the retry budget. Off by default: such a failure raises OutcomeUnknownException." },
-        new() { EnvVar = ConfigKeys.InitiationRetryBackpressure, Type = ConfigValueType.Bool, Default = "false", ConfigPaths = ["HttpRetry:RetryInitiationBackpressure"], Doc = "When true, retry initiating calls (createProcessInstance, createDeployment, publishMessage, broadcastSignal) answered 429/503 with the HTTP retry backoff and budget. Off by default: such a call is sent once and raises BackpressureException." },
+        new() { EnvVar = ConfigKeys.HttpRetryMaxAttempts, Type = ConfigValueType.Int, Default = Contract("call.maxAttempts"), ConfigPaths = ["HttpRetry:MaxAttempts"], Doc = "Maximum total HTTP attempts for transient failures." },
+        new() { EnvVar = ConfigKeys.HttpRetryBaseDelayMs, Type = ConfigValueType.Int, Default = Contract("call.retryBaseMs"), ConfigPaths = ["HttpRetry:BaseDelayMs"], Doc = "Base delay (ms) for HTTP retry backoff." },
+        new() { EnvVar = ConfigKeys.HttpRetryMaxDelayMs, Type = ConfigValueType.Int, Default = Contract("call.retryMaxMs"), ConfigPaths = ["HttpRetry:MaxDelayMs"], Doc = "Maximum delay cap (ms) for HTTP retry backoff." },
+        new() { EnvVar = ConfigKeys.RetryUnknownOutcome, Type = ConfigValueType.Bool, Default = Contract("call.retryUnknownOutcome"), ConfigPaths = ["HttpRetry:RetryUnknownOutcome"], Doc = "When true, resend non-idempotent calls (createProcessInstance) after an unknown outcome (500/502/504, timeout or reset after send) within the retry budget. Off by default: such a failure raises OutcomeUnknownException." },
+        new() { EnvVar = ConfigKeys.InitiationRetryBackpressure, Type = ConfigValueType.Bool, Default = Contract("initiation.retryBackpressure"), ConfigPaths = ["HttpRetry:RetryInitiationBackpressure"], Doc = "When true, retry initiating calls (createProcessInstance, createDeployment, publishMessage, broadcastSignal) answered 429/503 with the HTTP retry backoff and budget. Off by default: such a call is sent once and raises BackpressureException." },
+        new() { EnvVar = ConfigKeys.InitiationMaxInFlight, Type = ConfigValueType.Int, Default = Contract("initiation.maxInFlight"), ConfigPaths = ["Initiation:MaxInFlight"], Doc = "Optional cap on initiating calls (createProcessInstance, createDeployment, publishMessage, broadcastSignal) in flight from this client. 0 or an invalid value: no cap." },
+        new() { EnvVar = ConfigKeys.InitiationOverflow, Type = ConfigValueType.Enum, Choices = ["FAIL_FAST", "BLOCK"], Default = Contract("initiation.overflow"), ConfigPaths = ["Initiation:Overflow"], Doc = "An initiating call over the initiation cap: FAIL_FAST raises BackpressureException at once, BLOCK waits for a free slot up to CAMUNDA_SDK_INITIATION_MAX_WAIT_MS. An unknown value means FAIL_FAST." },
+        new() { EnvVar = ConfigKeys.InitiationMaxWaitMs, Type = ConfigValueType.Int, Default = Contract("initiation.maxWaitMs"), ConfigPaths = ["Initiation:MaxWaitMs"], Doc = "With BLOCK overflow, how long (ms) an initiating call over the cap waits for a slot before it raises BackpressureException. An invalid value means 0." },
         new() { EnvVar = ConfigKeys.HttpMaxInFlight, Type = ConfigValueType.Int, Default = "256", ConfigPaths = ["Transport:MaxInFlight"], Doc = "Transport pool cap: REST requests admitted in flight at once (1..10000). The HTTP connection pool is sized from it, so no admitted request waits inside the HTTP library." },
         new() { EnvVar = ConfigKeys.HttpOverflow, Type = ConfigValueType.Enum, Choices = ["BLOCK", "FAIL_FAST"], Default = "BLOCK", ConfigPaths = ["Transport:Overflow"], Doc = "A REST request over the transport pool cap: BLOCK waits for a free slot up to CAMUNDA_SDK_HTTP_MAX_WAIT_MS, FAIL_FAST raises TransportPoolExhaustedException at once." },
         new() { EnvVar = ConfigKeys.HttpMaxWaitMs, Type = ConfigValueType.Int, Default = "30000", ConfigPaths = ["Transport:MaxWaitMs"], Doc = "With BLOCK overflow, how long (ms) a request over the cap waits for a slot before it raises TransportPoolExhaustedException." },
@@ -152,8 +160,8 @@ internal static class ConfigSchema
         new() { EnvVar = ConfigKeys.BackpressureFloor, Type = ConfigValueType.Int, Default = "1", ConfigPaths = ["Backpressure:Floor"], Doc = "Minimum floor concurrency when degraded." },
         new() { EnvVar = ConfigKeys.BackpressureSevereThreshold, Type = ConfigValueType.Int, Default = "3", ConfigPaths = ["Backpressure:SevereThreshold"], Doc = "Consecutive events required to enter severe state." },
         new() { EnvVar = ConfigKeys.EventualPollDefaultMs, Type = ConfigValueType.Int, Default = "500", ConfigPaths = ["Eventual:PollDefaultMs"], Doc = "Default poll interval (ms) for eventually consistent endpoints." },
-        new() { EnvVar = ConfigKeys.JobCommandRetryUnfenced, Type = ConfigValueType.Enum, Choices = ["off", "within-lease"], Default = "off", ConfigPaths = ["JobCommandRetry:UnfencedFailAndError"], Doc = "Retry of failJob/throwError without a job lease token after an unknown outcome: off (never) or within-lease (until the job deadline minus the lease margin)." },
-        new() { EnvVar = ConfigKeys.JobCommandRetryLeaseMarginMs, Type = ConfigValueType.Int, Default = "2000", ConfigPaths = ["JobCommandRetry:LeaseMarginMs"], Doc = "Margin (ms) before the job deadline at which within-lease retries of unfenced failJob/throwError stop." },
+        new() { EnvVar = ConfigKeys.JobCommandRetryUnfenced, Type = ConfigValueType.Enum, Choices = ["off", "within-lease"], Default = Contract("jobCommandRetry.unfencedFailAndError"), ConfigPaths = ["JobCommandRetry:UnfencedFailAndError"], Doc = "Retry of failJob/throwError without a job lease token after an unknown outcome: off (never) or within-lease (until the job deadline minus the lease margin)." },
+        new() { EnvVar = ConfigKeys.JobCommandRetryLeaseMarginMs, Type = ConfigValueType.Int, Default = Contract("jobCommandRetry.leaseMarginMs"), ConfigPaths = ["JobCommandRetry:LeaseMarginMs"], Doc = "Margin (ms) before the job deadline at which within-lease retries of unfenced failJob/throwError stop." },
         new() { EnvVar = ConfigKeys.WorkerTimeout, Type = ConfigValueType.Int, ConfigPaths = ["Worker:Timeout"], Doc = "Default job timeout (ms) for all workers." },
         new() { EnvVar = ConfigKeys.WorkerMaxConcurrentJobs, Type = ConfigValueType.Int, ConfigPaths = ["Worker:MaxConcurrentJobs"], Doc = "Default max parallel jobs for all workers." },
         new() { EnvVar = ConfigKeys.WorkerRequestTimeout, Type = ConfigValueType.SignedInt, ConfigPaths = ["Worker:RequestTimeout"], Doc = "Default long-poll timeout (ms) for all workers; a negative value disables long polling." },
@@ -168,6 +176,16 @@ internal static class ConfigSchema
         new() { EnvVar = ConfigKeys.MtlsKeyPassphrase, Secret = true, Doc = "Optional passphrase for encrypted private key." },
         new() { EnvVar = ConfigKeys.MtlsRevocationMode, Type = ConfigValueType.Enum, Choices = ["nocheck", "online", "offline"], Default = "nocheck", Doc = "Revocation checking for server chains validated against the custom CA: nocheck (default; private CAs without CRL/OCSP keep working), online or offline (opt-in)." },
     ];
+
+    /// <summary>The contract's default for <paramref name="key"/> in canonical string form, so it is never restated here.</summary>
+    private static string Contract(string key) => ContractConfig.Default(key) switch
+    {
+        bool b => b ? "true" : "false",
+        int i => i.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        "Fail_Fast" => "FAIL_FAST",
+        "Off" => "off",
+        var other => throw new InvalidOperationException($"No canonical form for the contract default '{other}' of '{key}'."),
+    };
 
     private static readonly Dictionary<string, ConfigKeyDescriptor> ByEnvVar =
         All.ToDictionary(d => d.EnvVar, StringComparer.Ordinal);

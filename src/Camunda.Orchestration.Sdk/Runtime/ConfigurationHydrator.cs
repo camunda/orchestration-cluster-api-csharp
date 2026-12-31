@@ -1,3 +1,4 @@
+using Camunda.Orchestration.Sdk.Contract;
 using Microsoft.Extensions.Configuration;
 
 namespace Camunda.Orchestration.Sdk;
@@ -412,6 +413,18 @@ public static class ConfigurationHydrator
         var retryUnknownOutcome = ParseSchemaBool(ConfigKeys.RetryUnknownOutcome);
         var retryInitiationBackpressure = ParseSchemaBool(ConfigKeys.InitiationRetryBackpressure);
 
+        // The initiation limiter's keys follow the contract's own (lenient) parsing rules.
+        object ResolveContract(string contractKey, string key) =>
+            ContractConfig.Resolve(contractKey, rawMap.GetValueOrDefault(key));
+        var initiation = new InitiationConfig
+        {
+            MaxInFlight = (int)ResolveContract("initiation.maxInFlight", ConfigKeys.InitiationMaxInFlight),
+            Overflow = ResolveContract("initiation.overflow", ConfigKeys.InitiationOverflow) is "Block"
+                ? InitiationOverflowMode.Block
+                : InitiationOverflowMode.FailFast,
+            MaxWaitMs = (int)ResolveContract("initiation.maxWaitMs", ConfigKeys.InitiationMaxWaitMs),
+        };
+
         // Parse optional worker defaults
         int? workerTimeout = rawMap.ContainsKey(ConfigKeys.WorkerTimeout)
             ? ParseInt(ConfigKeys.WorkerTimeout, 0)
@@ -470,6 +483,7 @@ public static class ConfigurationHydrator
                 Overflow = httpOverflow,
                 MaxWaitMs = httpMaxWaitMs,
             },
+            Initiation = initiation,
             Backpressure = new BackpressureConfig
             {
                 Enabled = profile != "LEGACY",

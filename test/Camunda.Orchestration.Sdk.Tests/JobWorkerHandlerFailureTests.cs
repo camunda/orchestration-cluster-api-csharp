@@ -81,6 +81,30 @@ public class JobWorkerHandlerFailureTests
         Assert.Equal(expectedRetries, doc.RootElement.GetProperty("retries").GetInt32());
     }
 
+    /// <summary>A fail's retries come from the kernel (<c>FailRetries</c>): the asked value, else one consumed.</summary>
+    [Theory]
+    [InlineData(null, 3, 2)]
+    [InlineData(null, 0, 0)]
+    [InlineData(-1, 3, 2)]
+    [InlineData(0, 3, 0)]
+    [InlineData(9, 3, 9)]
+    public async Task Requested_fail_sends_the_kernels_retry_count(int? asked, int jobRetries, int expectedRetries)
+    {
+        var handler = new WorkerStubHandler(JobJson(jobKey: "555", retries: jobRetries));
+        using var client = new CamundaClient(new CamundaOptions { Config = Config(), HttpMessageHandler = handler });
+
+        await using var worker = client.CreateJobWorker(
+            new JobWorkerConfig { JobType = "failure-test", JobTimeoutMs = 30_000, MaxConcurrentJobs = 1 },
+            (_, _) => throw new JobFailureException("asked to fail", asked));
+
+        var command = await handler.Command.WaitAsync(TimeSpan.FromSeconds(5));
+        await worker.StopAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Equal("/v2/jobs/555/failure", command.Path);
+        using var doc = JsonDocument.Parse(command.Body);
+        Assert.Equal(expectedRetries, doc.RootElement.GetProperty("retries").GetInt32());
+    }
+
     [Fact]
     public async Task Worker_regains_capacity_and_keeps_polling_after_a_handler_exception()
     {
