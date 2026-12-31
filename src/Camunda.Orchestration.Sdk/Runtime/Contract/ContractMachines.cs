@@ -670,8 +670,9 @@ internal struct TransportPoolState
 
 /// <summary>
 /// The contract's configuration defaults and env-var parsing rules (Ada <c>spec/defaults.json</c>):
-/// the value each key resolves to, unset or from its environment variable. A pure resolver the
-/// defaults traces replay against; <see cref="ConfigurationHydrator"/> is the SDK's own config surface.
+/// the value each key resolves to, unset or from its environment variable. <see cref="ConfigSchema"/>
+/// takes its defaults for these keys from here, and <see cref="ConfigurationHydrator"/> resolves the
+/// initiation limiter's keys with it.
 /// </summary>
 internal static class ContractConfig
 {

@@ -2120,6 +2120,7 @@ TYPE Camunda.Orchestration.Sdk.CamundaConfig : sealed class
   PROP Camunda.Orchestration.Sdk.BackpressureConfig Backpressure { get; init; }
   PROP Camunda.Orchestration.Sdk.EventualConfig? Eventual { get; init; }
   PROP Camunda.Orchestration.Sdk.HttpRetryConfig HttpRetry { get; init; }
+  PROP Camunda.Orchestration.Sdk.InitiationConfig Initiation { get; init; }
   PROP Camunda.Orchestration.Sdk.JobCommandRetryConfig JobCommandRetry { get; init; }
   PROP Camunda.Orchestration.Sdk.OAuthConfig OAuth { get; init; }
   PROP Camunda.Orchestration.Sdk.TlsConfig? Tls { get; init; }
@@ -4597,6 +4598,17 @@ TYPE Camunda.Orchestration.Sdk.IncidentStateFilterProperty : sealed class
 
 TYPE Camunda.Orchestration.Sdk.InferredAncestorKeyInstruction : sealed class base=Camunda.Orchestration.Sdk.AncestorScopeInstruction
   CTOR ()
+
+TYPE Camunda.Orchestration.Sdk.InitiationConfig : sealed class
+  CTOR ()
+  PROP Camunda.Orchestration.Sdk.InitiationOverflowMode Overflow { get; init; }
+  PROP System.Int32 MaxInFlight { get; init; }
+  PROP System.Int32 MaxWaitMs { get; init; }
+
+TYPE Camunda.Orchestration.Sdk.InitiationOverflowMode : enum interfaces=[System.IComparable,System.IConvertible,System.IFormattable,System.ISpanFormattable]
+  underlying=System.Int32
+  MEMBER FailFast = 0
+  MEMBER Block = 1
 
 TYPE Camunda.Orchestration.Sdk.IntegerFilterProperty : sealed class
   ATTR JsonConverter Camunda.Orchestration.Sdk.IntegerFilterPropertyJsonConverter

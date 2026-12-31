@@ -3954,6 +3954,25 @@
             }
           }
         },
+        "sdkDivergences": {
+          "description": "Reviewed, accepted divergences of other SDKs from a spec/defaults.json key or a spec/traces/defaults.json case. check-decisions.py fails when a named key or case no longer exists, so the list cannot go stale.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sdk", "kind", "behavior", "reason", "decidedIn"],
+            "oneOf": [{"required": ["key"]}, {"required": ["case"]}],
+            "properties": {
+              "sdk": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+              "key": {"description": "A key of spec/defaults.json.", "type": "string", "minLength": 1},
+              "case": {"description": "A case name of spec/traces/defaults.json.", "type": "string", "minLength": 1},
+              "kind": {"enum": ["accepted", "not-applicable"]},
+              "behavior": {"description": "What the SDK does instead.", "type": "string", "minLength": 1},
+              "reason": {"type": "string", "minLength": 1},
+              "decidedIn": {"type": "string", "pattern": "^https://github\\.com/.+/(issues|pull)/[0-9]+$"}
+            }
+          }
+        },
         "allow": {
           "type": "array",
           "items": {

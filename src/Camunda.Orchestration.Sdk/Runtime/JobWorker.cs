@@ -897,23 +897,121 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         var settlement = new JobSettlement();
         try
         {
-            var result = await _handler(job, ct).ConfigureAwait(false);
+            var handled = await RunHandlerAsync(job, ct).ConfigureAwait(false);
 
-            // The handler already sent complete, fail or throwError for this job itself: its
-            // outcome is succeeded or unknown, so never follow up with an automatic complete (#586).
+            // The lease ended while the handler ran: nothing may settle this activation any more.
             if (ledger.IsLost(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds()))
             {
-                LogLeaseLost(job, "completion");
-                return;
-            }
-            if (ledger.CommandSent)
-            {
-                if (_logger.IsEnabled(LogLevel.Debug))
-                    _logger.LogDebug("JobWorker '{Name}': handler already sent a command for job {JobKey}; skipping automatic completion",
-                        _name, job.JobKey);
+                LogLeaseLost(job, handled.Error is null ? "completion" : "follow-up command");
                 return;
             }
 
+            // The kernel decides which command, if any, settles the job, and a fail's retries. A
+            // command the handler already sent itself has succeeded or has an unknown outcome,
+            // so it suppresses the worker's own (#584, #586).
+            var decision = HandlerKernel.Decide(
+                handled.Outcome, handled.Kind, ledger.CommandSent, job.Retries, handled.Fail?.Retries ?? -1);
+            switch (decision.Command)
+            {
+                case HandlerCommand.Complete:
+                    await SafeCompleteAsync(job, handled.Result, settlement, ledger, ct).ConfigureAwait(false);
+                    break;
+                case HandlerCommand.Throw:
+                    await SafeThrowErrorAsync(job, handled.BpmnError!, settlement, ledger).ConfigureAwait(false);
+                    break;
+                case HandlerCommand.Fail:
+                    if (handled.Outcome == HandlerOutcome.Raised)
+                        _logger.LogError(handled.Error, "JobWorker '{Name}': handler failed for job {JobKey}", _name, job.JobKey);
+                    var request = handled.Fail ?? new JobFailRequest { ErrorMessage = handled.Error!.Message };
+                    request.Retries = decision.Retries;
+                    await SafeFailAsync(job, request, settlement, ledger).ConfigureAwait(false);
+                    break;
+                default:
+                    LogNothingSent(job, decision);
+                    break;
+            }
+        }
+        finally
+        {
+            FinishSettlement(settlement, ledger);
+        }
+    }
+
+    /// <summary>How a handler ended, in the kernel's terms, with what the command it asks for carries.</summary>
+    private readonly record struct HandledJob(
+        HandlerOutcome Outcome,
+        SettlementKind Kind = SettlementKind.Complete,
+        object? Result = null,
+        JobFailRequest? Fail = null,
+        JobErrorRequest? BpmnError = null,
+        Exception? Error = null);
+
+    /// <summary>
+    /// Runs the handler and classifies how it ended. <see cref="BpmnErrorException"/> and
+    /// <see cref="JobFailureException"/> are how a handler asks for a throw or a fail, so they are
+    /// settlements it returned, not raises.
+    /// </summary>
+    private async Task<HandledJob> RunHandlerAsync(ActivatedJob job, CancellationToken ct)
+    {
+        try
+        {
+            return new(HandlerOutcome.Returned, Result: await _handler(job, ct).ConfigureAwait(false));
+        }
+        catch (BpmnErrorException ex)
+        {
+            return new(HandlerOutcome.Returned, SettlementKind.Throw, BpmnError: ex.Request, Error: ex);
+        }
+        catch (JobFailureException ex)
+        {
+            return new(HandlerOutcome.Returned, SettlementKind.Fail, Fail: ex.Request, Error: ex);
+        }
+        catch (OperationCanceledException ex) when (ct.IsCancellationRequested)
+        {
+            // The worker is stopping: leave the job to be re-activated after its timeout.
+            return new(HandlerOutcome.Returned, SettlementKind.Leave, Error: ex);
+        }
+        catch (Exception ex) when (JobCommandFailure.Targets(ex, _client.InstanceId, job.JobKey.Value))
+        {
+            // The handler's own command for this job failed; the client already logged it (#584).
+            return new(HandlerOutcome.CommandError, Error: ex);
+        }
+        catch (Exception ex)
+        {
+            return new(HandlerOutcome.Raised, Error: ex);
+        }
+    }
+
+    private void LogNothingSent(ActivatedJob job, HandlerDecision decision)
+    {
+        if (!_logger.IsEnabled(LogLevel.Debug))
+            return;
+        switch (decision.Reason)
+        {
+            case HandlerReason.SkipLedger:
+                _logger.LogDebug("JobWorker '{Name}': a command for job {JobKey} was already sent; skipping the worker's own {Command}",
+                    _name, job.JobKey, decision.Suppressed);
+                break;
+            case HandlerReason.CommandError:
+                _logger.LogDebug("JobWorker '{Name}': handler's job command for job {JobKey} failed; not following up with failJob",
+                    _name, job.JobKey);
+                break;
+            default:
+                LogShutdown(job);
+                break;
+        }
+    }
+
+    private void LogShutdown(ActivatedJob job)
+    {
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug("JobWorker '{Name}': job {JobKey} cancelled due to worker shutdown",
+                _name, job.JobKey);
+    }
+
+    private async Task SafeCompleteAsync(ActivatedJob job, object? result, JobSettlement settlement, JobCommandLedger ledger, CancellationToken ct)
+    {
+        try
+        {
             // If the handler returned a full JobCompletionRequest (e.g. with
             // corrections or a denial), forward it as-is. Otherwise treat the
             // return value as output variables.
@@ -930,85 +1028,42 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
                 completionRequest.JobLeaseToken = lease;
             }
 
-            try
-            {
-                using (JobCommandScope.Enter(job.Deadline, _jobCommandRetry))
-                    await SendJobCommandAsync(settlement, ledger, () => _client.CompleteJobAsync(job.JobKey, completionRequest, ct: ct)).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested)
-                && TryLogUnappliedJobCommand(ex, job, "complete"))
-            {
-                // Outcome unknown or job not found: never follow up with failJob (#579).
-                return;
-            }
-            catch (JobLeaseLostException)
-            {
-                // The lease expired or was superseded before completion: the stale complete was
-                // refused locally so it cannot settle another worker's activation (#606).
-                if (_logger.IsEnabled(LogLevel.Warning))
-                    _logger.LogWarning("JobWorker '{Name}': lease of job {JobKey} expired or was superseded; completion not sent",
-                        _name, job.JobKey);
-                return;
-            }
-            catch (Exception ex) when (HttpRetryExecutor.IsNotApplied(ex))
-            {
-                // The handler succeeded; only reporting it failed (retries exhausted on 429/503,
-                // or a connection failure before sending). The client already logged the warning.
-                // Never follow up with failJob: the job times out and is re-activated (#584).
-                if (_logger.IsEnabled(LogLevel.Debug))
-                    _logger.LogDebug("JobWorker '{Name}': completion of job {JobKey} not applied; it will be re-activated after its timeout",
-                        _name, job.JobKey);
-                return;
-            }
-            catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
-            {
-                // Permanent completion failure (e.g. HTTP 400, serialization error). This is an
-                // error from the SDK's own job command, not from the handler, so it must never be
-                // turned into failJob (#584): log it; the job times out and is re-activated.
-                _logger.LogError(ex, "JobWorker '{Name}': failed to complete job {JobKey}; it will be re-activated after its timeout",
-                    _name, job.JobKey);
-                return;
-            }
+            using (JobCommandScope.Enter(job.Deadline, _jobCommandRetry))
+                await SendJobCommandAsync(settlement, ledger, () => _client.CompleteJobAsync(job.JobKey, completionRequest, ct: ct)).ConfigureAwait(false);
 
             if (_logger.IsEnabled(LogLevel.Debug))
                 _logger.LogDebug("JobWorker '{Name}': completed job {JobKey}", _name, job.JobKey);
         }
-        catch (Exception) when (CommandAlreadySent(ledger, job))
-        {
-            // A command for this job may already have landed; never follow it up (#584).
-        }
-        catch (BpmnErrorException ex)
-        {
-            await SafeThrowErrorAsync(job, ex.Request, settlement, ledger);
-        }
-        catch (JobFailureException ex)
-        {
-            await SafeFailAsync(job, ex.Request, settlement, ledger);
-        }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            // Worker is stopping — don't fail the job; it will be re-activated after timeout
-            if (_logger.IsEnabled(LogLevel.Debug))
-                _logger.LogDebug("JobWorker '{Name}': job {JobKey} cancelled due to worker shutdown",
-                    _name, job.JobKey);
+            LogShutdown(job);
         }
-        catch (Exception ex) when (JobCommandFailure.Targets(ex, _client.InstanceId, job.JobKey.Value))
+        catch (Exception ex) when (TryLogUnappliedJobCommand(ex, job, "complete"))
         {
-            // The handler issued a job command for its own job and it failed. The client already
-            // logged it; a follow-up failJob would just fail the same way or race the first
-            // command (#584). The job times out and is re-activated.
+            // Outcome unknown or job not found: never follow up with failJob (#579).
+        }
+        catch (JobLeaseLostException)
+        {
+            // The lease expired or was superseded before completion: the stale complete was
+            // refused locally so it cannot settle another worker's activation (#606).
+            LogLeaseLost(job, "completion");
+        }
+        catch (Exception ex) when (HttpRetryExecutor.IsNotApplied(ex))
+        {
+            // The handler succeeded; only reporting it failed (retries exhausted on 429/503,
+            // or a connection failure before sending). The client already logged the warning.
+            // Never follow up with failJob: the job times out and is re-activated (#584).
             if (_logger.IsEnabled(LogLevel.Debug))
-                _logger.LogDebug("JobWorker '{Name}': handler's job command for job {JobKey} failed; not following up with failJob",
+                _logger.LogDebug("JobWorker '{Name}': completion of job {JobKey} not applied; it will be re-activated after its timeout",
                     _name, job.JobKey);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "JobWorker '{Name}': handler failed for job {JobKey}", _name, job.JobKey);
-            await SafeFailAsync(job, new JobFailRequest { ErrorMessage = ex.Message, Retries = Math.Max(0, job.Retries - 1) }, settlement, ledger);
-        }
-        finally
-        {
-            FinishSettlement(settlement, ledger);
+            // Permanent completion failure (e.g. HTTP 400, serialization error). This is an
+            // error from the SDK's own job command, not from the handler, so it must never be
+            // turned into failJob (#584): log it; the job times out and is re-activated.
+            _logger.LogError(ex, "JobWorker '{Name}': failed to complete job {JobKey}; it will be re-activated after its timeout",
+                _name, job.JobKey);
         }
     }
 
@@ -1017,21 +1072,6 @@ public sealed class JobWorker : IAsyncDisposable, IDisposable
         if (_logger.IsEnabled(LogLevel.Warning))
             _logger.LogWarning("JobWorker '{Name}': lease of job {JobKey} expired or was superseded; {What} not sent",
                 _name, job.JobKey, what);
-    }
-
-    private bool CommandAlreadySent(JobCommandLedger ledger, ActivatedJob job)
-    {
-        if (ledger.IsLost(_timeProvider.GetUtcNow().ToUnixTimeMilliseconds()))
-        {
-            LogLeaseLost(job, "follow-up command");
-            return true;
-        }
-        if (!ledger.CommandSent)
-            return false;
-        if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("JobWorker '{Name}': a command for job {JobKey} was already sent; not following up with failJob or throwError",
-                _name, job.JobKey);
-        return true;
     }
 
     // `request` is a worker-owned copy; the runtime only injects what it owns (the lease token).

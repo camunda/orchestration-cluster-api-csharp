@@ -31,9 +31,13 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     private readonly BackpressureManager _bp;
     private readonly TimeProvider _timeProvider;
     private readonly TransportPool _pool;
+    private readonly InitiationLimiter _initiation;
 
     /// <summary>The client's transport pool (test seam).</summary>
     internal TransportPool Pool => _pool;
+
+    /// <summary>The client's initiation limiter (test seam).</summary>
+    internal InitiationLimiter Initiation => _initiation;
 
     /// <summary>
     /// Receives each REST call's <c>queuedMs</c> (admission until the innermost SDK handler) and
@@ -90,6 +94,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         // Every REST call is admitted through the kernel's transport pool machine, and our own
         // HTTP connection pool is sized from it (transport.capacity / transport.reuse).
         _pool = new TransportPool(_config.Transport, _timeProvider);
+        _initiation = new InitiationLimiter(_config.Initiation, _timeProvider);
 
         AuthHandler? authHandler = null;
         if (options.HttpClient != null)
@@ -176,6 +181,11 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
         if (HttpRetryExecutor.JobCommandOperationIds.Contains(operationId))
             return await InvokeJobCommandWithRetryAsync(operation, operationId, ct);
 
+        // The optional cap on initiating calls, held for the whole call. Asked before the
+        // backpressure gate, so a rejected call neither waits for a permit nor holds one.
+        var initiating = HttpRetryExecutor.InitiatingOperationIds.Contains(operationId);
+        using var initiationSlot = initiating ? await _initiation.AcquireAsync(operationId, ct) : null;
+
         var permit = exempt ? default : await _bp.AcquireAsync(ct);
         try
         {
@@ -201,7 +211,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
                 unknownOutcome: HttpRetryExecutor.NonIdempotentOperationIds.Contains(operationId)
                     ? new UnknownOutcomePolicy(operationId, retryUnknownOutcome ?? _config.HttpRetry.RetryUnknownOutcome)
                     : null,
-                initiation: HttpRetryExecutor.InitiatingOperationIds.Contains(operationId)
+                initiation: initiating
                     ? new InitiationPolicy(
                         operationId,
                         InitiationBackpressureOverride.Value ?? _config.HttpRetry.RetryInitiationBackpressure)
