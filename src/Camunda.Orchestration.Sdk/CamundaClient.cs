@@ -1049,6 +1049,7 @@ public partial class CamundaClient : IDisposable, IEngineClockTarget
     {
         if (_ownsHttpClient)
             _httpClient.Dispose();
+        _initiation.Dispose();
         _bp.Dispose();
         GC.SuppressFinalize(this);
     }

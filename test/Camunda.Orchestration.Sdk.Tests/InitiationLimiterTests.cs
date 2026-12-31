@@ -147,6 +147,110 @@ public class InitiationLimiterTests
         Assert.Equal(1, handler.Requests);
     }
 
+    /// <summary>A cancelled call reports its cancellation, never backpressure, and takes no slot.</summary>
+    [Theory]
+    [InlineData("FAIL_FAST", true)]
+    [InlineData("FAIL_FAST", false)]
+    [InlineData("BLOCK", true)]
+    [InlineData("BLOCK", false)]
+    public async Task AlreadyCancelledCall_ReportsCancellation(string overflow, bool full)
+    {
+        using var handler = new HoldingHandler();
+        // MAX_WAIT_MS stays 0, so BLOCK also refuses at once when full.
+        using var client = CreateClient(handler,
+            ("CAMUNDA_SDK_INITIATION_MAX_IN_FLIGHT", "1"),
+            ("CAMUNDA_SDK_INITIATION_OVERFLOW", overflow));
+        using var held = full ? await client.Initiation.AcquireAsync("publishMessage", CancellationToken.None) : null;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => Call(client, "publishMessage", new CancellationToken(canceled: true)));
+        Assert.Equal(0, handler.Requests);
+        Assert.Equal(full ? 1 : 0, client.Initiation.InFlight);
+    }
+
+    /// <summary>
+    /// With a caller-owned HttpClient nothing else ends the call that holds the slot, so disposing
+    /// the client must fault the queued ones itself.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DisposingTheClient_FaultsQueuedAndLaterCalls(bool disposeAsync)
+    {
+        using var handler = new HoldingHandler();
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("http://mock.local/v2/") };
+        var client = new CamundaClient(new CamundaOptions
+        {
+            HttpClient = http,
+            Config = new Dictionary<string, string>
+            {
+                ["CAMUNDA_REST_ADDRESS"] = "http://mock.local/v2",
+                ["CAMUNDA_AUTH_STRATEGY"] = "NONE",
+                // The backpressure gate is off, so only the limiter can refuse.
+                ["CAMUNDA_SDK_BACKPRESSURE_PROFILE"] = "LEGACY",
+                ["CAMUNDA_SDK_INITIATION_MAX_IN_FLIGHT"] = "1",
+                ["CAMUNDA_SDK_INITIATION_OVERFLOW"] = "BLOCK",
+                ["CAMUNDA_SDK_INITIATION_MAX_WAIT_MS"] = "600000",
+            },
+        });
+
+        var first = Call(client, "publishMessage");
+        await handler.ArrivedAsync();
+        var queued = new[] { Call(client, "publishMessage"), Call(client, "publishMessage") };
+        Assert.All(queued, q => Assert.False(q.IsCompleted));
+
+        if (disposeAsync)
+            await client.DisposeAsync();
+        else
+            client.Dispose();
+
+        foreach (var call in queued)
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => call.WaitAsync(SafetyNet));
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => Call(client, "publishMessage").WaitAsync(SafetyNet));
+
+        // The call in flight ends normally and still gives its slot back.
+        handler.Finish();
+        await Assert.ThrowsAsync<HttpSdkException>(() => first.WaitAsync(SafetyNet));
+        Assert.Equal(1, handler.Requests);
+        Assert.Equal(0, client.Initiation.InFlight);
+    }
+
+    /// <summary>
+    /// A woken waiter must measure its wait under the admission lock: a value read before it could
+    /// be stale once the lock is taken, and admit a call past its deadline.
+    /// </summary>
+    [Fact]
+    public async Task WokenWaiter_ReadsTheClockUnderTheAdmissionLock()
+    {
+        var clock = new ProbingClock();
+        var limiter = new InitiationLimiter(
+            new InitiationConfig { MaxInFlight = 1, Overflow = InitiationOverflowMode.Block, MaxWaitMs = 600_000 }, clock);
+        var holder = await limiter.AcquireAsync("op", CancellationToken.None);
+        var waiter = limiter.AcquireAsync("op", CancellationToken.None).AsTask();
+        Assert.False(waiter.IsCompleted);
+
+        // From here every clock read is the waiter's retry. Another thread can take the limiter's
+        // lock during that read only if the read is outside it; the bound just ends the probe, so a
+        // slow machine cannot fail this test.
+        bool? lockWasFree = null;
+        clock.OnRead = () => lockWasFree = Task.Run(() => limiter.InFlight).Wait(TimeSpan.FromMilliseconds(500));
+        holder.Dispose();
+
+        using var lease = await waiter.WaitAsync(SafetyNet);
+        Assert.False(lockWasFree);
+    }
+
+    private sealed class ProbingClock : TimeProvider
+    {
+        public Action? OnRead { get; set; }
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            OnRead?.Invoke();
+            return DateTimeOffset.UnixEpoch;
+        }
+    }
+
     [Fact]
     public async Task OnlyInitiatingCallsAreCapped_AndTheDefaultHasNoCap()
     {

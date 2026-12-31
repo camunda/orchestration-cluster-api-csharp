@@ -264,6 +264,7 @@ public partial class CamundaClient : IAsyncDisposable
 
         if (_ownsHttpClient)
             _httpClient.Dispose();
+        _initiation.Dispose();
         await _bp.DisposeAsync().ConfigureAwait(false);
         GC.SuppressFinalize(this);
     }
