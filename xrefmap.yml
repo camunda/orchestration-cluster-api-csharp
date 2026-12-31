@@ -17968,6 +17968,18 @@ references:
   commentId: Overload:Camunda.Orchestration.Sdk.CamundaConfig.HttpRetry
   fullName: Camunda.Orchestration.Sdk.CamundaConfig.HttpRetry
   nameWithType: CamundaConfig.HttpRetry
+- uid: Camunda.Orchestration.Sdk.CamundaConfig.Initiation
+  name: Initiation
+  href: api/Camunda.Orchestration.Sdk.CamundaConfig.Initiation.html#Camunda_Orchestration_Sdk_CamundaConfig_Initiation
+  commentId: P:Camunda.Orchestration.Sdk.CamundaConfig.Initiation
+  fullName: Camunda.Orchestration.Sdk.CamundaConfig.Initiation
+  nameWithType: CamundaConfig.Initiation
+- uid: Camunda.Orchestration.Sdk.CamundaConfig.Initiation*
+  name: Initiation
+  href: api/Camunda.Orchestration.Sdk.CamundaConfig.Initiation.html
+  commentId: Overload:Camunda.Orchestration.Sdk.CamundaConfig.Initiation
+  fullName: Camunda.Orchestration.Sdk.CamundaConfig.Initiation
+  nameWithType: CamundaConfig.Initiation
 - uid: Camunda.Orchestration.Sdk.CamundaConfig.JobCommandRetry
   name: JobCommandRetry
   href: api/Camunda.Orchestration.Sdk.CamundaConfig.JobCommandRetry.html#Camunda_Orchestration_Sdk_CamundaConfig_JobCommandRetry
@@ -35611,6 +35623,66 @@ references:
   commentId: T:Camunda.Orchestration.Sdk.InferredAncestorKeyInstruction
   fullName: Camunda.Orchestration.Sdk.InferredAncestorKeyInstruction
   nameWithType: InferredAncestorKeyInstruction
+- uid: Camunda.Orchestration.Sdk.InitiationConfig
+  name: InitiationConfig
+  href: api/Camunda.Orchestration.Sdk.InitiationConfig.html
+  commentId: T:Camunda.Orchestration.Sdk.InitiationConfig
+  fullName: Camunda.Orchestration.Sdk.InitiationConfig
+  nameWithType: InitiationConfig
+- uid: Camunda.Orchestration.Sdk.InitiationConfig.MaxInFlight
+  name: MaxInFlight
+  href: api/Camunda.Orchestration.Sdk.InitiationConfig.MaxInFlight.html#Camunda_Orchestration_Sdk_InitiationConfig_MaxInFlight
+  commentId: P:Camunda.Orchestration.Sdk.InitiationConfig.MaxInFlight
+  fullName: Camunda.Orchestration.Sdk.InitiationConfig.MaxInFlight
+  nameWithType: InitiationConfig.MaxInFlight
+- uid: Camunda.Orchestration.Sdk.InitiationConfig.MaxInFlight*
+  name: MaxInFlight
+  href: api/Camunda.Orchestration.Sdk.InitiationConfig.MaxInFlight.html
+  commentId: Overload:Camunda.Orchestration.Sdk.InitiationConfig.MaxInFlight
+  fullName: Camunda.Orchestration.Sdk.InitiationConfig.MaxInFlight
+  nameWithType: InitiationConfig.MaxInFlight
+- uid: Camunda.Orchestration.Sdk.InitiationConfig.MaxWaitMs
+  name: MaxWaitMs
+  href: api/Camunda.Orchestration.Sdk.InitiationConfig.MaxWaitMs.html#Camunda_Orchestration_Sdk_InitiationConfig_MaxWaitMs
+  commentId: P:Camunda.Orchestration.Sdk.InitiationConfig.MaxWaitMs
+  fullName: Camunda.Orchestration.Sdk.InitiationConfig.MaxWaitMs
+  nameWithType: InitiationConfig.MaxWaitMs
+- uid: Camunda.Orchestration.Sdk.InitiationConfig.MaxWaitMs*
+  name: MaxWaitMs
+  href: api/Camunda.Orchestration.Sdk.InitiationConfig.MaxWaitMs.html
+  commentId: Overload:Camunda.Orchestration.Sdk.InitiationConfig.MaxWaitMs
+  fullName: Camunda.Orchestration.Sdk.InitiationConfig.MaxWaitMs
+  nameWithType: InitiationConfig.MaxWaitMs
+- uid: Camunda.Orchestration.Sdk.InitiationConfig.Overflow
+  name: Overflow
+  href: api/Camunda.Orchestration.Sdk.InitiationConfig.Overflow.html#Camunda_Orchestration_Sdk_InitiationConfig_Overflow
+  commentId: P:Camunda.Orchestration.Sdk.InitiationConfig.Overflow
+  fullName: Camunda.Orchestration.Sdk.InitiationConfig.Overflow
+  nameWithType: InitiationConfig.Overflow
+- uid: Camunda.Orchestration.Sdk.InitiationConfig.Overflow*
+  name: Overflow
+  href: api/Camunda.Orchestration.Sdk.InitiationConfig.Overflow.html
+  commentId: Overload:Camunda.Orchestration.Sdk.InitiationConfig.Overflow
+  fullName: Camunda.Orchestration.Sdk.InitiationConfig.Overflow
+  nameWithType: InitiationConfig.Overflow
+- uid: Camunda.Orchestration.Sdk.InitiationOverflowMode
+  name: InitiationOverflowMode
+  href: api/Camunda.Orchestration.Sdk.InitiationOverflowMode.html
+  commentId: T:Camunda.Orchestration.Sdk.InitiationOverflowMode
+  fullName: Camunda.Orchestration.Sdk.InitiationOverflowMode
+  nameWithType: InitiationOverflowMode
+- uid: Camunda.Orchestration.Sdk.InitiationOverflowMode.Block
+  name: Block
+  href: api/Camunda.Orchestration.Sdk.InitiationOverflowMode.html#Camunda_Orchestration_Sdk_InitiationOverflowMode_Block
+  commentId: F:Camunda.Orchestration.Sdk.InitiationOverflowMode.Block
+  fullName: Camunda.Orchestration.Sdk.InitiationOverflowMode.Block
+  nameWithType: InitiationOverflowMode.Block
+- uid: Camunda.Orchestration.Sdk.InitiationOverflowMode.FailFast
+  name: FailFast
+  href: api/Camunda.Orchestration.Sdk.InitiationOverflowMode.html#Camunda_Orchestration_Sdk_InitiationOverflowMode_FailFast
+  commentId: F:Camunda.Orchestration.Sdk.InitiationOverflowMode.FailFast
+  fullName: Camunda.Orchestration.Sdk.InitiationOverflowMode.FailFast
+  nameWithType: InitiationOverflowMode.FailFast
 - uid: Camunda.Orchestration.Sdk.IntegerFilterProperty
   name: IntegerFilterProperty
   href: api/Camunda.Orchestration.Sdk.IntegerFilterProperty.html
